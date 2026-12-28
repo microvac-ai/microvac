@@ -1,14 +1,14 @@
 // @vitest-environment jsdom
 import { Context } from "@deepseek-ai/cordis";
-import { act, createElement, useState } from "react";
+import { act, createElement, lazy, useState, type ComponentType } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Navigate, Route, Routes } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { markKernelSettled, markKernelStarting } from "../kernel/readiness";
 import { microvacUi } from "../ui-module";
 import { PageCount, PageNavEntry, PageSlot } from "./PageSlot";
-import { PageRegistry } from "./registry";
+import { PageRegistry, setSwitchedOffPlugins } from "./registry";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -24,6 +24,7 @@ afterEach(async () => {
   act(() => root?.unmount());
   root = undefined;
   for (const fiber of fibers.splice(0)) await act(async () => void (await fiber.dispose()));
+  setSwitchedOffPlugins([]);
   markKernelSettled();
   document.body.innerHTML = "";
   vi.restoreAllMocks();
@@ -105,6 +106,26 @@ describe("PageSlot", () => {
     );
     render(createElement(PageSlot, { slot: "decisions", fallback: createElement(Upstream) }));
     expect(container.textContent).toBe("upstream page");
+  });
+
+  it("stays on the route while a lazy plugin page loads, even when the fallback is a redirect", async () => {
+    let load!: (module: { default: ComponentType }) => void;
+    const LazyPage = lazy(() => new Promise<{ default: ComponentType }>((resolve) => { load = resolve; }));
+    const ctx = await kernel();
+    await act(async () => void ctx.pages.provide("publications", { id: "publications", component: LazyPage }));
+    const slot = createElement(PageSlot, { slot: "publications", fallback: createElement(Navigate, { to: "/elsewhere", replace: true }) });
+    await act(async () => {
+      root = createRoot(container);
+      root.render(
+        createElement(MemoryRouter, { initialEntries: ["/publications"] },
+          createElement(Routes, null,
+            createElement(Route, { path: "/publications", element: slot }),
+            createElement(Route, { path: "/elsewhere", element: createElement("p", null, "redirected") }))),
+      );
+    });
+    expect(container.textContent).toBe("");
+    await act(async () => load({ default: () => createElement("p", null, "publications page") }));
+    expect(container.textContent).toBe("publications page");
   });
 
   it("waits for the kernel instead of flashing the upstream page, then shows the plugin's", async () => {
@@ -197,5 +218,27 @@ describe("PageNavEntry", () => {
     expect(container.textContent).toBe("Blocked 5");
     await act(async () => void (await fiber.dispose()));
     expect(container.innerHTML).toBe("");
+  });
+});
+
+describe("a plugin switched off for the selected company", () => {
+  it("loses its page and its entry, and gets them back", async () => {
+    const ctx = await kernel();
+    ctx.pages.provide("sales", {
+      id: "@microvac/plugin-sales",
+      component: () => createElement("p", null, "sales page"),
+      navigation: { label: "Sales", icon: () => null, to: "/sales" },
+    });
+    render(
+      createElement("div", null,
+        createElement(PageSlot, { slot: "sales", fallback: createElement(Upstream) }),
+        createElement(PageNavEntry, { slot: "sales", companyId: "c1", children: (entry) => createElement("a", null, entry.label) }),
+      ),
+    );
+    expect(container.textContent).toBe("sales pageSales");
+    act(() => setSwitchedOffPlugins(["@microvac/plugin-sales"]));
+    expect(container.textContent).toBe("upstream page");
+    act(() => setSwitchedOffPlugins([]));
+    expect(container.textContent).toBe("sales pageSales");
   });
 });

@@ -1,0 +1,19 @@
+{
+  "minTokens": 70,
+  "format": [
+    "typescript",
+    "tsx"
+  ],
+  "ignore": [
+    "**/node_modules/**",
+    "**/dist/**",
+    "**/__tests__/**",
+    "**/*.test.ts",
+    "**/*.test.tsx",
+    "**/*.spec.ts",
+    "**/*.d.ts"
+  ],
+  "reporters": [
+    "console"
+  ]
+}

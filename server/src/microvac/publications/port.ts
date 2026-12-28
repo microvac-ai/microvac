@@ -1,48 +1,65 @@
 import type { Context } from "@deepseek-ai/cordis";
 import { and, eq, inArray } from "drizzle-orm";
 import type { Db } from "@paperclipai/db";
-import { publications } from "@paperclipai/db";
+import { publications, publicationVerdicts } from "@paperclipai/db";
 import {
-  approvePhase,
-  authorizeSend,
-  createPublication,
-  InvalidPublicationTransitionError,
-  isPublicationType,
-  isPublicationValidationPhase,
-  markContentChanged,
-  proposeScheduledDate,
-  recordOutcome,
-  requestRework,
-  startValidation,
-  type PublicationOutcome,
-  type PublicationPhaseApprovals,
-  type PublicationState,
-  type PublicationStatus,
-  type PublicationType,
-  type PublicationValidationPhase,
+  applyStagedContentWrite,
+  approveStage,
+  CONTENT_STAGE_OUTCOMES,
+  createContentStagePublication,
+  currentReviewStage,
+  InvalidContentStageTransitionError,
+  isContentStagePublicationType,
+  isPublicationVerdictDecision,
+  nextUnapprovedStage,
+  planSend,
+  recordStageOutcome,
+  reopenRejected,
+  rejectCurrentStage,
+  reworkCurrentStage,
+  submitForReview,
+  type ContentStageApprovals,
+  type ContentStageOutcome,
+  type ContentStagePublicationType,
+  type ContentStageState,
+  type ContentStageStatus,
+  type PublicationStageId,
+  type PublicationVerdictDecision,
 } from "@paperclipai/shared";
 import { badRequest, conflict, forbidden, notFound, unprocessable } from "../../errors.js";
 import { logActivity, publishActivity, type ActivityPublication } from "../../services/activity-log.js";
 import { logger } from "../../middleware/logger.js";
+import {
+  ensureAuthorTask,
+  lotKeyOf,
+  resolveEffectiveAuthor,
+  wakeAuthorTaskAssignee,
+  type PublicationAuthorTaskWakeDeps,
+} from "./author-task.js";
 
 /**
- * Publications V1 service (MON-1676, plan of MON-1545), the server side of
- * the `publications` plugin's backend gating (MON-1838, ADR 0037, following
- * the `taskRoutingPort` pattern: MON-1837 lets a bundled plugin open a port
- * that starts and stops with it, and the business logic — direct database
- * access, transactions, optimistic locking — stays here rather than moving
- * into the plugin package, since it is not swappable third-party logic).
- * Owns every write to the `publications` table: this is the only place
- * status, phaseApprovals or version are computed. Callers (routes) never
- * compute or pass guarded state; they pass the client-provided fields (type,
- * content) and an expected version, and read back what the guard in
- * packages/shared/src/microvac/publications.ts decided.
+ * Publications service (MON-1676, plan of MON-1545; cut over from
+ * Publications V1 to the ADR 0042 content-stage model in MON-2104), the
+ * server side of the `publications` plugin's backend gating (MON-1838, ADR
+ * 0037, following the `taskRoutingPort` pattern: MON-1837 lets a bundled
+ * plugin open a port that starts and stops with it, and the business logic
+ * — direct database access, transactions, optimistic locking — stays here
+ * rather than moving into the plugin package, since it is not swappable
+ * third-party logic). Owns every write to the `publications` table: this is
+ * the only place status, stageApprovals or version are computed. Callers
+ * (routes) never compute or pass guarded state; they pass the
+ * client-provided fields (type, content) and an expected version, and read
+ * back what the guard in
+ * packages/shared/src/microvac/publication-content-stages.ts decided.
  *
  * Concurrency: every mutation is a single `UPDATE ... WHERE version =
  * :expectedVersion` inside the same transaction as its `logActivity` entry
  * (pattern: decision-retention.ts archive/revive). A publication is locked
  * with `for("update")` before its guard runs so two concurrent requests
- * never compute the next state from the same stale row.
+ * never compute the next state from the same stale row — this is also what
+ * makes two simultaneous verdicts on the same version resolve to exactly
+ * one winner and one 409 (ADR 0042 acceptance criterion, exercised in
+ * routes.test.ts).
  *
  * Activation: `publicationsActive()` reports whether the `publications`
  * plugin is currently running; the routes (`./routes.js`) answer 404 while
@@ -63,9 +80,9 @@ export type PublicationMutationActor = {
   /**
    * Whether this actor is a human, board-authenticated session (not an agent
    * run), per the deployment-mode-corrected actor classification in
-   * server/src/routes/authz.ts (`req.actor.type === "board"`). Send
-   * authorization is reserved to this class of actor (ticket requirement:
-   * distinct from editorial validation, no connector, no actual send).
+   * server/src/routes/authz.ts (`req.actor.type === "board"`). Verdicts
+   * (approve/rework/reject/reopen) and planning a send are reserved to this
+   * class of actor (ADR 0042: "reserved to a human actor").
    *
    * MON-1677 verified the `local_trusted` deployment-mode semantics this
    * depends on: with no login, `actorMiddleware` only grants a bearer-less
@@ -77,7 +94,7 @@ export type PublicationMutationActor = {
    * rejected, never elevated to "human". See
    * local-agent-process-boundary.test.ts (process-spawning unit coverage)
    * and send-authorization-local-trusted.test.ts (this guarantee exercised
-   * end to end through `authorize-send`).
+   * end to end through the predecessor of `plan`).
    */
   isHuman: boolean;
 };
@@ -85,11 +102,13 @@ export type PublicationMutationActor = {
 export interface Publication {
   id: string;
   companyId: string;
-  type: PublicationType;
-  status: PublicationStatus;
-  phaseApprovals: PublicationPhaseApprovals;
+  type: ContentStagePublicationType;
+  status: ContentStageStatus;
+  stageApprovals: ContentStageApprovals;
   content: Record<string, unknown>;
   scheduledAt: Date | null;
+  proposedAt: Date | null;
+  requestedScheduledAt: Date | null;
   outcomeLink: string | null;
   version: number;
   createdByAgentId: string | null;
@@ -103,15 +122,52 @@ export type PublicationItemResult<T> =
   | { ok: true; id: string; publication: T }
   | { ok: false; id: string; error: string; code: string };
 
+/** One row of the append-only `publication_verdicts` log (ADR 0042 "Verdicts", MON-2103). */
+export interface PublicationVerdict {
+  id: string;
+  companyId: string;
+  publicationId: string;
+  stage: PublicationStageId;
+  publicationVersion: number;
+  decision: PublicationVerdictDecision;
+  comment: string | null;
+  contentSnapshot: Record<string, unknown>;
+  actorType: "user" | "agent";
+  actorUserId: string | null;
+  actorAgentId: string | null;
+  runId: string | null;
+  createdAt: Date;
+}
+
+function toVerdict(row: typeof publicationVerdicts.$inferSelect): PublicationVerdict {
+  return {
+    id: row.id,
+    companyId: row.companyId,
+    publicationId: row.publicationId,
+    stage: row.stage,
+    publicationVersion: row.publicationVersion,
+    decision: row.decision,
+    comment: row.comment ?? null,
+    contentSnapshot: row.contentSnapshot ?? {},
+    actorType: row.actorType,
+    actorUserId: row.actorUserId ?? null,
+    actorAgentId: row.actorAgentId ?? null,
+    runId: row.runId ?? null,
+    createdAt: row.createdAt,
+  };
+}
+
 function toPublication(row: typeof publications.$inferSelect): Publication {
   return {
     id: row.id,
     companyId: row.companyId,
     type: row.type,
     status: row.status,
-    phaseApprovals: row.phaseApprovals ?? {},
+    stageApprovals: row.stageApprovals ?? {},
     content: row.content ?? {},
     scheduledAt: row.scheduledAt ?? null,
+    proposedAt: row.proposedAt ?? null,
+    requestedScheduledAt: row.status === "scheduled" && row.requestedScheduledAt && row.requestedScheduledAt.getTime() > Date.now() ? row.requestedScheduledAt : null,
     outcomeLink: row.outcomeLink ?? null,
     version: row.version,
     createdByAgentId: row.createdByAgentId ?? null,
@@ -122,12 +178,12 @@ function toPublication(row: typeof publications.$inferSelect): Publication {
   };
 }
 
-function guardedState(row: typeof publications.$inferSelect): PublicationState {
-  return { type: row.type, status: row.status, phaseApprovals: row.phaseApprovals ?? {} };
+function guardedState(row: typeof publications.$inferSelect): ContentStageState {
+  return { type: row.type, status: row.status, stageApprovals: row.stageApprovals ?? {} };
 }
 
 function transitionError(err: unknown): never {
-  if (err instanceof InvalidPublicationTransitionError) {
+  if (err instanceof InvalidContentStageTransitionError) {
     throw unprocessable(err.message, { code: "invalid_publication_transition" });
   }
   throw err;
@@ -185,11 +241,41 @@ function publishPostCommit(postCommitPublications: ActivityPublication[]) {
   }
 }
 
-export type BulkDecision =
-  | { id: string; expectedVersion: number; decision: "approve"; phase: string }
-  | { id: string; expectedVersion: number; decision: "rework"; affectedPhases: string[] };
+export type BulkDecision = {
+  id: string;
+  expectedVersion: number;
+  decision: PublicationVerdictDecision;
+  comment?: string | null;
+};
 
-export function publicationsService(db: Db) {
+/** Resolves one verdict decision against a guarded state, returning the stage it judged alongside the next state. Pure — no I/O — so `recordVerdict` can keep its transaction free of branching on decision kind beyond this one call. */
+function resolveVerdict(state: ContentStageState, decision: PublicationVerdictDecision): { stage: PublicationStageId; next: ContentStageState } {
+  switch (decision) {
+    case "approve": {
+      const stage = currentReviewStage(state);
+      if (!stage) throw new InvalidContentStageTransitionError(`Cannot approve: publication is at status "${state.status}", not under stage review`);
+      return { stage, next: approveStage(state, stage) };
+    }
+    case "rework": {
+      const stage = currentReviewStage(state);
+      const next = reworkCurrentStage(state);
+      return { stage: stage as PublicationStageId, next };
+    }
+    case "reject": {
+      const stage = currentReviewStage(state);
+      const next = rejectCurrentStage(state);
+      return { stage: stage as PublicationStageId, next };
+    }
+    case "reopen": {
+      const stage = nextUnapprovedStage(state);
+      const next = reopenRejected(state);
+      if (!stage) throw new InvalidContentStageTransitionError("Cannot reopen: could not determine which stage to resume");
+      return { stage, next };
+    }
+  }
+}
+
+export function publicationsService(db: Db, deps: { authorTaskWake?: PublicationAuthorTaskWakeDeps } = {}) {
   async function get(companyId: string, id: string): Promise<Publication | null> {
     const [row] = await db.select().from(publications).where(and(eq(publications.id, id), eq(publications.companyId, companyId)));
     return row ? toPublication(row) : null;
@@ -200,14 +286,24 @@ export function publicationsService(db: Db) {
     return rows.map(toPublication);
   }
 
+  /** Reads the append-only verdict log for one publication, oldest first (ADR 0042 "Verdicts", MON-2103). */
+  async function listVerdicts(companyId: string, publicationId: string): Promise<PublicationVerdict[]> {
+    const rows = await db
+      .select()
+      .from(publicationVerdicts)
+      .where(and(eq(publicationVerdicts.companyId, companyId), eq(publicationVerdicts.publicationId, publicationId)))
+      .orderBy(publicationVerdicts.createdAt);
+    return rows.map(toVerdict);
+  }
+
   async function create(input: {
     companyId: string;
     type: string;
     content?: Record<string, unknown>;
     actor: PublicationMutationActor;
   }): Promise<Publication> {
-    if (!isPublicationType(input.type)) throw badRequest(`Unknown publication type "${input.type}"`);
-    const state = createPublication(input.type);
+    if (!isContentStagePublicationType(input.type)) throw badRequest(`Unknown publication type "${input.type}"`);
+    const state = createContentStagePublication(input.type);
     const postCommitPublications: ActivityPublication[] = [];
     const created = await db.transaction(async (tx) => {
       const txDb = tx as unknown as Db;
@@ -215,7 +311,7 @@ export function publicationsService(db: Db) {
         companyId: input.companyId,
         type: state.type,
         status: state.status,
-        phaseApprovals: state.phaseApprovals,
+        stageApprovals: state.stageApprovals,
         content: input.content ?? {},
         createdByAgentId: input.actor.agentId,
         createdByUserId: input.actor.userId,
@@ -234,14 +330,14 @@ export function publicationsService(db: Db) {
     return created;
   }
 
-  /** Single guarded transition, locked and version-checked in one transaction. */
+  /** Single guarded transition, locked and version-checked in one transaction. `apply` reads the raw row (not just the guarded state) so a transition like `submit` can inspect `content` for a blank stage field. */
   async function transition(input: {
     companyId: string;
     id: string;
     expectedVersion: number;
     actor: PublicationMutationActor;
     action: string;
-    apply: (state: PublicationState) => PublicationState;
+    apply: (row: typeof publications.$inferSelect) => ContentStageState;
     details?: Record<string, unknown>;
   }): Promise<Publication> {
     const postCommitPublications: ActivityPublication[] = [];
@@ -254,15 +350,15 @@ export function publicationsService(db: Db) {
       if (row.version !== input.expectedVersion) {
         throw conflict("Publication version changed. Read the current version before retrying.", { code: "publication_version_conflict" });
       }
-      let next: PublicationState;
+      let next: ContentStageState;
       try {
-        next = input.apply(guardedState(row));
+        next = input.apply(row);
       } catch (err) {
         transitionError(err);
       }
       const [updated] = await txDb.update(publications).set({
         status: next.status,
-        phaseApprovals: next.phaseApprovals,
+        stageApprovals: next.stageApprovals,
         version: row.version + 1,
         updatedAt: new Date(),
       }).where(and(
@@ -288,41 +384,118 @@ export function publicationsService(db: Db) {
   async function startPublicationValidation(input: {
     companyId: string; id: string; expectedVersion: number; actor: PublicationMutationActor;
   }) {
-    return transition({ ...input, action: "publication.validation_started", apply: startValidation });
-  }
-
-  async function approvePublicationPhase(input: {
-    companyId: string; id: string; expectedVersion: number; actor: PublicationMutationActor; phase: string;
-  }) {
-    if (!isPublicationValidationPhase(input.phase)) throw badRequest(`Unknown validation phase "${input.phase}"`);
-    const phase = input.phase;
     return transition({
       ...input,
-      action: "publication.phase_approved",
-      apply: (state) => approvePhase(state, phase),
-      details: { phase },
+      action: "publication.validation_started",
+      apply: (row) => submitForReview(guardedState(row), row.content ?? {}),
     });
   }
 
   /**
-   * Send authorization (ticket requirement): reserved to a human actor,
-   * distinct from editorial validation. No connector is invoked here or
-   * anywhere else in this tranche; this only flips the guarded status.
+   * Records one verdict (ADR 0042 "Verdicts", MON-2103): approve, rework,
+   * reject or reopen. Reserved to a human actor (ticket requirement, same
+   * guard class as planning a send), enforced here so no other call path —
+   * including `bulkDecide` — can bypass it. A comment is required for
+   * rework/reject, refused by the server otherwise; optional for approve
+   * and reopen. The verdict row is written in the same transaction as the
+   * publication's own update: both commit or both roll back together.
    */
-  async function authorizePublicationSend(input: {
+  async function recordVerdict(input: {
     companyId: string; id: string; expectedVersion: number; actor: PublicationMutationActor;
-  }) {
+    decision: PublicationVerdictDecision; comment?: string | null;
+  }): Promise<Publication> {
     if (!input.actor.isHuman) {
-      throw forbidden("Send authorization is reserved to a human actor, distinct from editorial validation", { code: "publication_send_authorization_requires_human" });
+      throw forbidden("Publication verdicts are reserved to a human actor, distinct from an agent's own work", { code: "publication_verdict_requires_human" });
     }
-    return transition({ ...input, action: "publication.send_authorized", apply: authorizeSend });
+    const comment = input.comment?.trim() || null;
+    if ((input.decision === "rework" || input.decision === "reject") && !comment) {
+      throw badRequest(`A comment is required to ${input.decision} a publication`, { code: "publication_verdict_comment_required" });
+    }
+    const postCommitPublications: ActivityPublication[] = [];
+    const authorTaskWakes: { issueId: string; authorAgentId: string | null }[] = [];
+    const updatedPublication = await db.transaction(async (tx) => {
+      const txDb = tx as unknown as Db;
+      const [row] = await txDb.select().from(publications)
+        .where(and(eq(publications.id, input.id), eq(publications.companyId, input.companyId)))
+        .for("update");
+      if (!row) throw notFound("Publication not found");
+      if (row.version !== input.expectedVersion) {
+        throw conflict("Publication version changed. Read the current version before retrying.", { code: "publication_version_conflict" });
+      }
+      let resolved: { stage: PublicationStageId; next: ContentStageState };
+      try {
+        resolved = resolveVerdict(guardedState(row), input.decision);
+      } catch (err) {
+        transitionError(err);
+      }
+      const { stage, next } = resolved;
+      const [updated] = await txDb.update(publications).set({
+        status: next.status,
+        stageApprovals: next.stageApprovals,
+        version: row.version + 1,
+        updatedAt: new Date(),
+      }).where(and(
+        eq(publications.id, input.id),
+        eq(publications.companyId, input.companyId),
+        eq(publications.version, input.expectedVersion),
+      )).returning();
+      if (!updated) {
+        throw conflict("Publication version changed. Read the current version before retrying.", { code: "publication_version_conflict" });
+      }
+      await txDb.insert(publicationVerdicts).values({
+        companyId: input.companyId,
+        publicationId: input.id,
+        stage,
+        publicationVersion: row.version,
+        decision: input.decision,
+        comment,
+        contentSnapshot: row.content ?? {},
+        actorType: input.actor.actorType,
+        actorUserId: input.actor.userId,
+        actorAgentId: input.actor.agentId,
+        runId: input.actor.runId,
+      });
+      // ADR 0042 "Waking the author" (MON-2098): a rework, a reopen, or an
+      // approve with a next stage to produce leaves the publication
+      // in_production — that is exactly when the author needs a task. A
+      // reject, or an approve with no next stage (send_authorization),
+      // creates none (acceptance criterion). Same transaction as the
+      // verdict: a verdict is never lost (ADR 0042). The real wake itself
+      // (MON-2099 review) only fires once the transaction has actually
+      // committed (`authorTaskWakes`, flushed below), and only when this
+      // call created the task rather than folding into an already-open one.
+      if (next.status === "in_production") {
+        const content = (updated.content ?? {}) as Record<string, unknown>;
+        const lotKey = lotKeyOf(content);
+        if (lotKey) {
+          const authorAgentId = await resolveEffectiveAuthor(txDb, input.companyId, {
+            createdByAgentId: updated.createdByAgentId,
+            content,
+          });
+          const task = await ensureAuthorTask(txDb, input.companyId, lotKey, authorAgentId);
+          if (task?.created) authorTaskWakes.push({ issueId: task.issueId, authorAgentId });
+        }
+      }
+      await recordActivity(txDb, input.actor, {
+        companyId: input.companyId,
+        action: `publication.verdict_${input.decision}`,
+        entityId: input.id,
+        details: { stage, decision: input.decision, comment, fromStatus: row.status, toStatus: next.status },
+      }, postCommitPublications);
+      return toPublication(updated);
+    });
+    publishPostCommit(postCommitPublications);
+    for (const wake of authorTaskWakes) {
+      wakeAuthorTaskAssignee(deps.authorTaskWake, input.companyId, wake.issueId, wake.authorAgentId);
+    }
+    return updatedPublication;
   }
 
   async function recordPublicationOutcome(input: {
     companyId: string; id: string; expectedVersion: number; actor: PublicationMutationActor; outcome: string; link?: string | null;
   }): Promise<Publication> {
-    const outcome = input.outcome as PublicationOutcome;
-    if (!["published", "to_verify", "failed"].includes(outcome)) throw badRequest(`Unknown outcome "${input.outcome}"`);
+    const outcome = input.outcome as ContentStageOutcome;
+    if (!(CONTENT_STAGE_OUTCOMES as readonly string[]).includes(outcome)) throw badRequest(`Unknown outcome "${input.outcome}"`);
     const link = input.link ?? null;
     const postCommitPublications: ActivityPublication[] = [];
     const updatedPublication = await db.transaction(async (tx) => {
@@ -334,15 +507,15 @@ export function publicationsService(db: Db) {
       if (row.version !== input.expectedVersion) {
         throw conflict("Publication version changed. Read the current version before retrying.", { code: "publication_version_conflict" });
       }
-      let next: PublicationState;
+      let next: ContentStageState;
       try {
-        next = recordOutcome(guardedState(row), outcome, link);
+        next = recordStageOutcome(guardedState(row), outcome, link);
       } catch (err) {
         transitionError(err);
       }
       const [updated] = await txDb.update(publications).set({
         status: next.status,
-        phaseApprovals: next.phaseApprovals,
+        stageApprovals: next.stageApprovals,
         outcomeLink: outcome === "published" ? link : null,
         version: row.version + 1,
         updatedAt: new Date(),
@@ -367,15 +540,18 @@ export function publicationsService(db: Db) {
   }
 
   /**
-   * Proposes or changes the send date (ticket acceptance criterion: "date
-   * proposée par l'agent et modifiable"). Any actor (agent or human) may
-   * call this; only the guard-enforced status ("scheduled") gates it. Never
-   * clears a past date on its own — a missed deadline is caught up by
-   * calling this again with a new date, never silently abandoned.
+   * Plans the send (ADR 0042: "the one human action that authorizes
+   * sending and stores the date, atomically" — replaces Publications V1's
+   * two-step authorize-send then schedule). Reserved to a human actor, same
+   * guard class as a verdict. Only valid once every stage is approved
+   * (`status === "send_authorization"`).
    */
-  async function setScheduledDate(input: {
+  async function planPublicationSend(input: {
     companyId: string; id: string; expectedVersion: number; actor: PublicationMutationActor; scheduledAt: Date;
   }): Promise<Publication> {
+    if (!input.actor.isHuman) {
+      throw forbidden("Planning a send is reserved to a human actor, distinct from stage review", { code: "publication_plan_requires_human" });
+    }
     const postCommitPublications: ActivityPublication[] = [];
     const updatedPublication = await db.transaction(async (tx) => {
       const txDb = tx as unknown as Db;
@@ -386,12 +562,15 @@ export function publicationsService(db: Db) {
       if (row.version !== input.expectedVersion) {
         throw conflict("Publication version changed. Read the current version before retrying.", { code: "publication_version_conflict" });
       }
+      let next: ContentStageState;
       try {
-        proposeScheduledDate(guardedState(row), input.scheduledAt);
+        next = planSend(guardedState(row), input.scheduledAt);
       } catch (err) {
         transitionError(err);
       }
       const [updated] = await txDb.update(publications).set({
+        status: next.status,
+        stageApprovals: next.stageApprovals,
         scheduledAt: input.scheduledAt,
         version: row.version + 1,
         updatedAt: new Date(),
@@ -405,14 +584,133 @@ export function publicationsService(db: Db) {
       }
       await recordActivity(txDb, input.actor, {
         companyId: input.companyId,
-        action: "publication.scheduled_date_set",
+        action: "publication.planned",
         entityId: input.id,
-        details: { scheduledAt: input.scheduledAt.toISOString() },
+        details: { scheduledAt: input.scheduledAt.toISOString(), fromStatus: row.status, toStatus: next.status },
       }, postCommitPublications);
       return toPublication(updated);
     });
     publishPostCommit(postCommitPublications);
     return updatedPublication;
+  }
+
+  async function proposeDate(input: {
+    companyId: string; id: string; expectedVersion: number; actor: PublicationMutationActor; proposedAt: Date;
+  }): Promise<Publication> {
+    if (input.actor.isHuman || input.actor.actorType !== "agent" || !input.actor.agentId) {
+      throw forbidden("Only the author agent may propose a date", { code: "publication_proposal_requires_author" });
+    }
+    if (!Number.isFinite(input.proposedAt.getTime())) throw badRequest("Invalid proposed date");
+    const postCommitPublications: ActivityPublication[] = [];
+    const result = await db.transaction(async (tx) => {
+      const txDb = tx as unknown as Db;
+      const [row] = await txDb.select().from(publications)
+        .where(and(eq(publications.id, input.id), eq(publications.companyId, input.companyId)))
+        .for("update");
+      if (!row) throw notFound("Publication not found");
+      if (row.createdByAgentId !== input.actor.agentId) {
+        throw forbidden("Only the author agent may propose a date", { code: "publication_proposal_requires_author" });
+      }
+      if (row.version !== input.expectedVersion) {
+        throw conflict("Publication version changed. Read the current version before retrying.", { code: "publication_version_conflict" });
+      }
+      if (!["draft", "in_production", "rejected", "text_review", "media_review", "storyboard_review", "send_authorization"].includes(row.status)) {
+        throw forbidden("Cannot propose a date after planning", { code: "publication_proposal_invalid_status" });
+      }
+      const [updated] = await txDb.update(publications).set({
+        proposedAt: input.proposedAt, version: row.version + 1, updatedAt: new Date(),
+      }).where(and(eq(publications.id, input.id), eq(publications.companyId, input.companyId), eq(publications.version, input.expectedVersion))).returning();
+      if (!updated) throw conflict("Publication version changed. Read the current version before retrying.", { code: "publication_version_conflict" });
+      await recordActivity(txDb, input.actor, {
+        companyId: input.companyId, action: "publication.date_proposed", entityId: input.id,
+        details: { proposedAt: input.proposedAt.toISOString() },
+      }, postCommitPublications);
+      return toPublication(updated);
+    });
+    publishPostCommit(postCommitPublications);
+    return result;
+  }
+
+  /** Reschedule a planned send; earlier agent dates remain requests (ADR 0042). */
+  async function setScheduledDate(input: {
+    companyId: string; id: string; expectedVersion: number; actor: PublicationMutationActor; scheduledAt: Date;
+  }): Promise<Publication> {
+    if (!input.actor.isHuman && (input.actor.actorType !== "agent" || !input.actor.agentId)) {
+      throw forbidden("Only an agent or human may reschedule a publication");
+    }
+    if (!Number.isFinite(input.scheduledAt.getTime())) throw badRequest("Invalid scheduled date");
+    const postCommitPublications: ActivityPublication[] = [];
+    const updatedPublication = await db.transaction(async (tx) => {
+      const txDb = tx as unknown as Db;
+      const [row] = await txDb.select().from(publications)
+        .where(and(eq(publications.id, input.id), eq(publications.companyId, input.companyId)))
+        .for("update");
+      if (!row) throw notFound("Publication not found");
+      if (row.version !== input.expectedVersion) {
+        throw conflict("Publication version changed. Read the current version before retrying.", { code: "publication_version_conflict" });
+      }
+      if (row.status !== "scheduled") {
+        throw unprocessable(`Cannot reschedule: publication is at status "${row.status}", expected "scheduled"`, { code: "invalid_publication_transition" });
+      }
+      const currentDate = row.scheduledAt ?? row.proposedAt;
+      if (!input.actor.isHuman && !currentDate) {
+        throw forbidden("An agent cannot set the first planned date", { code: "publication_plan_requires_human" });
+      }
+      const isAdvanceRequest = !input.actor.isHuman && input.scheduledAt.getTime() < currentDate!.getTime();
+      const [updated] = await txDb.update(publications).set({
+        ...(isAdvanceRequest
+          ? { requestedScheduledAt: input.scheduledAt }
+          : { scheduledAt: input.scheduledAt, ...(input.actor.isHuman ? { requestedScheduledAt: null } : {}) }),
+        version: row.version + 1,
+        updatedAt: new Date(),
+      }).where(and(
+        eq(publications.id, input.id),
+        eq(publications.companyId, input.companyId),
+        eq(publications.version, input.expectedVersion),
+      )).returning();
+      if (!updated) {
+        throw conflict("Publication version changed. Read the current version before retrying.", { code: "publication_version_conflict" });
+      }
+      await recordActivity(txDb, input.actor, {
+        companyId: input.companyId,
+        action: isAdvanceRequest ? "publication.advance_requested" : "publication.scheduled_date_set",
+        entityId: input.id,
+        details: isAdvanceRequest ? { requestedScheduledAt: input.scheduledAt.toISOString() } : { scheduledAt: input.scheduledAt.toISOString() },
+      }, postCommitPublications);
+      return toPublication(updated);
+    });
+    publishPostCommit(postCommitPublications);
+    return updatedPublication;
+  }
+
+  async function decideAdvance(input: {
+    companyId: string; id: string; expectedVersion: number; actor: PublicationMutationActor; accept: boolean;
+  }): Promise<Publication> {
+    if (!input.actor.isHuman) throw forbidden("Advance decisions are reserved to a human actor", { code: "publication_advance_requires_human" });
+    const postCommitPublications: ActivityPublication[] = [];
+    const result = await db.transaction(async (tx) => {
+      const txDb = tx as unknown as Db;
+      const [row] = await txDb.select().from(publications)
+        .where(and(eq(publications.id, input.id), eq(publications.companyId, input.companyId))).for("update");
+      if (!row) throw notFound("Publication not found");
+      if (row.version !== input.expectedVersion) throw conflict("Publication version changed. Read the current version before retrying.", { code: "publication_version_conflict" });
+      if (row.status !== "scheduled" || !row.requestedScheduledAt || row.requestedScheduledAt.getTime() <= Date.now()) {
+        throw unprocessable("No pending advance request", { code: "publication_advance_not_pending" });
+      }
+      const [updated] = await txDb.update(publications).set({
+        ...(input.accept ? { scheduledAt: row.requestedScheduledAt } : {}),
+        requestedScheduledAt: null, version: row.version + 1, updatedAt: new Date(),
+      }).where(and(eq(publications.id, input.id), eq(publications.companyId, input.companyId), eq(publications.version, input.expectedVersion))).returning();
+      if (!updated) throw conflict("Publication version changed. Read the current version before retrying.", { code: "publication_version_conflict" });
+      await recordActivity(txDb, input.actor, {
+        companyId: input.companyId, entityId: input.id,
+        action: input.accept ? "publication.advance_accepted" : "publication.advance_declined",
+        details: { requestedScheduledAt: row.requestedScheduledAt.toISOString() },
+      }, postCommitPublications);
+      return toPublication(updated);
+    });
+    publishPostCommit(postCommitPublications);
+    return result;
   }
 
   /** Rows shared by `listDue` and `listAllDue`: every "scheduled" publication,
@@ -442,20 +740,15 @@ export function publicationsService(db: Db) {
     return rows.filter((row) => row.scheduledAt !== null && row.scheduledAt.getTime() <= now.getTime()).map(toPublication);
   }
 
-  async function markPublicationContentChanged(input: {
-    companyId: string; id: string; expectedVersion: number; actor: PublicationMutationActor;
-  }) {
-    return transition({ ...input, action: "publication.content_changed", apply: markContentChanged });
-  }
-
   /**
-   * Direct-edit retouche mode (plan decision 5, acceptance criterion "retouche
-   * directe"): replaces the stored content and, per plan decision 11, applies
-   * the same `markContentChanged` guard mark-content-changed does (draft
-   * content edits do not move status; content changed after any phase was
-   * already approved resets every approval and sends the publication back to
-   * its type's first validation phase; edits are refused after a terminal
-   * outcome). Locked and version-checked like every other mutation.
+   * Direct-edit retouche mode (plan decision 5, acceptance criterion
+   * "retouche directe"): merges the stored content (never drops a field the
+   * write does not name — `lotKey`/`postId`/`sourceIssue` and any other
+   * field survive untouched) and applies `applyStagedContentWrite` (ADR
+   * 0042 acceptance criterion: writing the field of the current stage keeps
+   * earlier approvals; writing the field of an already-approved stage
+   * resets that stage and the later ones). Refused after a terminal
+   * outcome. Locked and version-checked like every other mutation.
    */
   async function updatePublicationContent(input: {
     companyId: string; id: string; expectedVersion: number; actor: PublicationMutationActor; content: Record<string, unknown>;
@@ -470,16 +763,16 @@ export function publicationsService(db: Db) {
       if (row.version !== input.expectedVersion) {
         throw conflict("Publication version changed. Read the current version before retrying.", { code: "publication_version_conflict" });
       }
-      let next: PublicationState;
+      let next: ContentStageState;
       try {
-        next = markContentChanged(guardedState(row));
+        next = applyStagedContentWrite(guardedState(row), Object.keys(input.content));
       } catch (err) {
         transitionError(err);
       }
       const [updated] = await txDb.update(publications).set({
-        content: input.content,
+        content: { ...row.content, ...input.content },
         status: next.status,
-        phaseApprovals: next.phaseApprovals,
+        stageApprovals: next.stageApprovals,
         version: row.version + 1,
         updatedAt: new Date(),
       }).where(and(
@@ -500,20 +793,6 @@ export function publicationsService(db: Db) {
     });
     publishPostCommit(postCommitPublications);
     return updatedPublication;
-  }
-
-  async function requestPublicationRework(input: {
-    companyId: string; id: string; expectedVersion: number; actor: PublicationMutationActor; affectedPhases: string[];
-  }) {
-    const invalid = input.affectedPhases.filter((phase) => !isPublicationValidationPhase(phase));
-    if (invalid.length > 0) throw badRequest(`Unknown validation phase(s): ${invalid.join(", ")}`);
-    const affectedPhases = input.affectedPhases as PublicationValidationPhase[];
-    return transition({
-      ...input,
-      action: "publication.rework_requested",
-      apply: (state) => requestRework(state, affectedPhases),
-      details: { affectedPhases },
-    });
   }
 
   /** Bulk creation: each item created independently; per-item results, so one bad item does not fail the batch. */
@@ -537,9 +816,13 @@ export function publicationsService(db: Db) {
   }
 
   /**
-   * Bulk decisions: approve or rework several publications in one call.
-   * Exact duplicate publication ids within the same batch are rejected
-   * (per-item, without touching the row) rather than applied twice.
+   * Bulk decisions (ADR 0042 "Verdicts", MON-2103): approve, rework, reject
+   * or reopen several publications in one call, applying the exact same
+   * `recordVerdict` — including the human-only guard and the comment
+   * requirement — so this call path can never diverge from the single-item
+   * routes. Exact duplicate publication ids within the same batch are
+   * rejected (per-item, without touching the row) rather than applied
+   * twice.
    */
   async function bulkDecide(input: {
     companyId: string;
@@ -555,9 +838,15 @@ export function publicationsService(db: Db) {
       }
       seen.add(decision.id);
       try {
-        const updated = decision.decision === "approve"
-          ? await approvePublicationPhase({ companyId: input.companyId, id: decision.id, expectedVersion: decision.expectedVersion, actor: input.actor, phase: decision.phase })
-          : await requestPublicationRework({ companyId: input.companyId, id: decision.id, expectedVersion: decision.expectedVersion, actor: input.actor, affectedPhases: decision.affectedPhases });
+        if (!isPublicationVerdictDecision(decision.decision)) throw badRequest(`Unknown verdict decision "${decision.decision}"`);
+        const updated = await recordVerdict({
+          companyId: input.companyId,
+          id: decision.id,
+          expectedVersion: decision.expectedVersion,
+          actor: input.actor,
+          decision: decision.decision,
+          comment: decision.comment,
+        });
         results.push({ ok: true, id: decision.id, publication: updated });
       } catch (err) {
         const httpError = err as { message?: string; status?: number; details?: { code?: string } };
@@ -575,15 +864,23 @@ export function publicationsService(db: Db) {
   return {
     get,
     list,
+    listVerdicts,
     create,
     startValidation: startPublicationValidation,
-    approvePhase: approvePublicationPhase,
-    authorizeSend: authorizePublicationSend,
+    approve: (input: { companyId: string; id: string; expectedVersion: number; actor: PublicationMutationActor; comment?: string | null }) =>
+      recordVerdict({ ...input, decision: "approve" }),
+    rework: (input: { companyId: string; id: string; expectedVersion: number; actor: PublicationMutationActor; comment?: string | null }) =>
+      recordVerdict({ ...input, decision: "rework" }),
+    reject: (input: { companyId: string; id: string; expectedVersion: number; actor: PublicationMutationActor; comment?: string | null }) =>
+      recordVerdict({ ...input, decision: "reject" }),
+    reopen: (input: { companyId: string; id: string; expectedVersion: number; actor: PublicationMutationActor; comment?: string | null }) =>
+      recordVerdict({ ...input, decision: "reopen" }),
+    plan: planPublicationSend,
     recordOutcome: recordPublicationOutcome,
-    markContentChanged: markPublicationContentChanged,
     updateContent: updatePublicationContent,
-    requestRework: requestPublicationRework,
+    proposeDate,
     setScheduledDate,
+    decideAdvance,
     listDue,
     listAllDue,
     bulkCreate,

@@ -452,12 +452,25 @@ export const ONBOARDING_WELCOME_CHOICE_KEY_PREFIX = "onboarding-welcome-choice:"
  */
 export const PUBLICATION_DUE_ORIGIN_KIND = "publication_due";
 
+/**
+ * The task that relaunches a content's author after a batch of verdicts
+ * (ADR 0042 "Waking the author", MON-2098); its origin id combines the lot
+ * key and the resolved author so there is at most one open task per author
+ * and per lot — a second batch sent on the same lot updates this issue's
+ * description instead of creating another one. One active (non done/
+ * cancelled, not hidden) issue per (company, lot, author) at a time,
+ * enforced by `issues_active_publication_author_task_uq`. See
+ * server/src/microvac/publications/author-task.ts.
+ */
+export const PUBLICATION_AUTHOR_TASK_ORIGIN_KIND = "publication_author_task";
+
 export const ISSUE_ORIGIN_KINDS = [
   "manual",
   "routine_execution",
   "stale_active_run_evaluation",
   "harness_liveness_escalation",
   PUBLICATION_DUE_ORIGIN_KIND,
+  PUBLICATION_AUTHOR_TASK_ORIGIN_KIND,
   // Historical origin only; automatic productivity reviews have been retired.
   "issue_productivity_review",
   "stranded_issue_recovery",

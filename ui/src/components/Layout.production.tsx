@@ -4,6 +4,7 @@ import { DesignSandboxSidebar } from "./DesignSandboxSidebar";
 import { BoardDialogs } from "./BoardDialogs";
 import { CloudTrialGate } from "./CloudTrialGate";
 import { ChatSetupSidebarProvider } from "@/context/ChatSetupSidebarContext";
+import { CompanyPluginsSync } from "@/microvac/settings/CompanyPlugins";
 import { PluginAppShellOverlays } from "./PluginAppShellOverlays";
 import {
   useCallback,
@@ -613,6 +614,7 @@ export function Layout() {
           onOpenChange={setShortcutsOpen}
         />
         <ToastViewport />
+        <CompanyPluginsSync />
         <PluginAppShellOverlays localTrusted={health?.deploymentMode === "local_trusted"} />
       </div>
     </ChatSetupSidebarProvider>

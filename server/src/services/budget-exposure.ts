@@ -1,6 +1,7 @@
 import { addCents, normalizeCents, usdToUnits, unitsToCents } from "@paperclipai/shared";
 import { and, eq, gte, inArray, lt, or, sql, type SQL } from "drizzle-orm";
 import { budgetPolicies, budgetReservations, browserUseRuns, browserUseSessions, costEvents, heartbeatRuns, issues, type Db } from "@paperclipai/db";
+import { budgetWindow } from "../modules/budgets/index.js";
 import { withBudgetSpan } from "./budget-tracing.js";
 
 export interface BudgetExposure {
@@ -20,11 +21,6 @@ export type ObservedSpend = BudgetExposure & {
    * contributes its bounded estimate to exposure and never gates admission. */
   pendingRunCount: number;
 };
-
-export function budgetWindow(kind: string, now = new Date()) {
-  return kind === "lifetime" ? { start: new Date(0), end: new Date(Date.UTC(9999, 0, 1)) }
-    : { start: new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)), end: new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1)) };
-}
 
 /** Only normalized per-run prices are exposure. An incomplete receipt can
  * contain a known partial price while still being unpriced for settlement. */

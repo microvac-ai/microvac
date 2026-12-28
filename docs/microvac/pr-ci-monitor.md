@@ -86,7 +86,7 @@ in core and keeps running unconditionally — only the *registration* in the
 dispatch registry is plugin-gated, through
 `server/src/microvac/pr-ci-monitor/registration-port.ts`
 (`prCiMonitorPort`, opened by the plugin in its own Cordis context, same
-mechanism as `probeMonitorsPort`/`taskRoutingPort`/`salesPort`, MON-1837 and
+mechanism as `probeMonitorsPort`/`taskRoutingPort`, MON-1837 and
 MON-1846).
 
 Off: arming a new `github_pr_checks` monitor through issue create,

@@ -1,4 +1,8 @@
 import { markBudgetCancelledWorkForResume } from "./budget-resume-continuation.js";
+import {
+  admissionBlock, budgetStatusFromObserved, budgetWindow, hardStopReached, scopePauseBlock, shouldResolveSoftIncident,
+  softIncidentDue, unpricedUsageBlocks,
+} from "../modules/budgets/index.js";
 import { notifyMuseContactVerification } from "../modules/external-agents/index.js";
 import { promoteDeferredWorkIntents } from "./work-intent-outbox.js";
 import { notifyDeferredExecutionEligibility } from "./deferred-execution-notifications.js";
@@ -74,35 +78,6 @@ export type BudgetServiceHooks = {
   /** Deliver budget-resume continuations; the enforcement worker calls it after Stop delivery. */
   deliverResumeContinuations?: () => Promise<void>;
 };
-
-function currentUtcMonthWindow(now = new Date()) {
-  const year = now.getUTCFullYear();
-  const month = now.getUTCMonth();
-  const start = new Date(Date.UTC(year, month, 1, 0, 0, 0, 0));
-  const end = new Date(Date.UTC(year, month + 1, 1, 0, 0, 0, 0));
-  return { start, end };
-}
-
-function resolveWindow(windowKind: BudgetWindowKind, now = new Date()) {
-  if (windowKind === "lifetime") {
-    return {
-      start: new Date(Date.UTC(1970, 0, 1, 0, 0, 0, 0)),
-      end: new Date(Date.UTC(9999, 0, 1, 0, 0, 0, 0)),
-    };
-  }
-  return currentUtcMonthWindow(now);
-}
-
-function budgetStatusFromObserved(
-  observedAmount: string,
-  amount: number,
-  warnPercent: number,
-): BudgetPolicySummary["status"] {
-  if (amount <= 0) return "ok";
-  if (compareCents(observedAmount, amount) >= 0) return "hard_stop";
-  if (compareCents(observedAmount, Math.ceil((amount * warnPercent) / 100)) >= 0) return "warning";
-  return "ok";
-}
 
 function normalizeScopeName(scopeType: BudgetScopeType, name: string) {
   if (scopeType === "company") return name;
@@ -229,36 +204,6 @@ async function readAdmissionScopes(db: Db, companyId: string, agentId: string | 
   const policies = await db.select().from(budgetPolicies).where(and(eq(budgetPolicies.companyId, companyId),
     budgetPoliciesForRun(companyId, agentId, context?.projectId ?? null)));
   return { scopes, records, policies };
-}
-
-function scopePauseBlock(scopeType: BudgetScopeType, scopeId: string, scope: ScopeRecord, hasPolicies: boolean) {
-  if (scopeType !== "agent" && scope.paused && scope.pauseReason !== "budget") {
-    return { scopeType, scopeId, scopeName: scope.name, reason: `${scopeType === "company" ? "Company" : "Project"} is paused and cannot start new work.` };
-  }
-  if (scope.paused && scope.pauseReason === "budget" && !hasPolicies) {
-    return { scopeType, scopeId, scopeName: scope.name, reason: "Budget pause requires a policy or an explicit operator resume." };
-  }
-  return null;
-}
-
-function unpricedUsageBlocks(policy: PolicyRow, observed: ObservedSpend) {
-  return policy.unpricedUsagePolicy !== "allow"
-    && (observed.unpricedEventCount > 0 || observed.unknownBrowserRunCount > 0);
-}
-
-function shouldResolveSoftIncident(policy: PolicyRow, observed: ObservedSpend) {
-  return !policy.isActive || !policy.notifyEnabled
-    || compareCents(observed.totalExact, Math.ceil(policy.amount * policy.warnPercent / 100)) < 0;
-}
-
-/** Spend reached the limit, or the operator blocks unpriced usage. Only this
- * opens a hard-stop incident, pauses a scope, or stops running work. */
-function hardStopReached(policy: PolicyRow, observed: Awaited<ReturnType<typeof computeObservedSpend>>) {
-  // The dollar engine (incidents, hard-stop, reservations) only ever enforces
-  // billed_cents; a quota_percent policy is read elsewhere (ADR 0031).
-  if (policy.metric !== "billed_cents") return false;
-  if (!policy.isActive || !policy.hardStopEnabled || policy.amount <= 0) return false;
-  return compareCents(observed.totalExact, policy.amount) >= 0 || unpricedUsageBlocks(policy, observed);
 }
 
 export async function policyBlocks(db: Db, policy: PolicyRow) {
@@ -750,9 +695,8 @@ export function budgetServiceInTransaction(db: Db, publications: ActivityPublica
     for (const [index, policy] of policies.entries()) {
       const observed = observations[index];
       const observedAmount = observed.total;
-      const softThreshold = Math.ceil((policy.amount * policy.warnPercent) / 100);
 
-      if (policy.notifyEnabled && compareCents(observed.totalExact, softThreshold) >= 0 && (!policy.hardStopEnabled || compareCents(observed.totalExact, policy.amount) < 0)) {
+      if (softIncidentDue(policy, observed)) {
         const softIncident = await createIncidentIfNeeded(policy, "soft", observed);
         if (softIncident?.created) {
           await recordActivity({
@@ -814,26 +758,16 @@ export function budgetServiceInTransaction(db: Db, publications: ActivityPublica
     const reservationIndexes = policies.map((policy, i) => policy.isActive && policy.hardStopEnabled && policy.metric === "billed_cents" && policy.amount > 0 ? i : -1).filter(i => i >= 0);
     const admission = (block: Awaited<ReturnType<typeof reconcileScope>>) => ({ block,
       policies: reservationIndexes.map(i => policies[i]), observations: reservationIndexes.map(i => observations[i]) });
-    for (const [index, { scopeType, scopeId }] of scopes.entries()) {
-      const scope = records[index];
-      const scoped = policies.map((policy, i) => ({ policy, observed: observations[i] }))
-        .filter(({ policy }) => policy.scopeType === scopeType && policy.scopeId === scopeId && policy.metric === "billed_cents");
-      const pause = scopePauseBlock(scopeType, scopeId, scope, scoped.length > 0);
-      if (pause) return admission(pause);
-      // Admission is independent of cleanup (SPEC 11.6, invariant 3): only a
-      // reached hard stop or an explicit pause refuses work. Unfinished
-      // accounting adds its bounded estimate to exposure, never a gate, and a
-      // budget-owned scope hold with no reached hard stop is stale: the budget
-      // worker releases it, admission does not wait for that.
-      for (const { policy, observed } of scoped) {
-        const title = scopeType === "company" ? "Company" : scopeType === "agent" ? "Agent" : "Project";
-        if (hardStopReached(policy, observed)) return admission({ scopeType, scopeId, scopeName: scope.name,
-          reason: unpricedUsageBlocks(policy, observed) ? `${title} cannot start work because recorded usage has no reliable price.`
-            : scopeType === "project" ? "Project cannot start work because its budget hard-stop is still exceeded."
-              : `${title} is paused because its budget hard-stop was reached.` });
-      }
-    }
-    return admission(null);
+    // Admission is independent of cleanup (SPEC 11.6, invariant 3): only a
+    // reached hard stop or an explicit pause refuses work. Unfinished
+    // accounting adds its bounded estimate to exposure, never a gate, and a
+    // budget-owned scope hold with no reached hard stop is stale: the budget
+    // worker releases it, admission does not wait for that.
+    return admission(admissionBlock(scopes.map(({ scopeType, scopeId }, index) => ({
+      scopeType, scopeId, scope: records[index],
+      policies: policies.map((policy, i) => ({ policy, observed: observations[i] }))
+        .filter(({ policy }) => policy.scopeType === scopeType && policy.scopeId === scopeId && policy.metric === "billed_cents"),
+    }))));
   }
 
   const evaluateAdmission = (...args: Parameters<typeof evaluateAdmissionInTransaction>) =>
@@ -972,21 +906,15 @@ export function budgetServiceInTransaction(db: Db, publications: ActivityPublica
         if (!hardStopReached(row, observed)) {
           await resumeScopeFromBudget(row);
           await resolveOpenIncidentsForPolicy(row.id, row.companyId, "approved", actorUserId ?? "budget_service", "hard");
-          if (row.notifyEnabled && compareCents(observed.totalExact, Math.ceil(row.amount * row.warnPercent / 100)) >= 0) {
+          if (softIncidentDue(row, observed)) {
             await createIncidentIfNeeded(row, "soft", observed);
           } else {
             await resolveOpenIncidentsForPolicy(row.id, row.companyId, null, null, "soft");
           }
         } else {
-          const softThreshold = Math.ceil((row.amount * row.warnPercent) / 100);
-          if (row.notifyEnabled && compareCents(observed.totalExact, softThreshold) >= 0 && (!row.hardStopEnabled || compareCents(observed.totalExact, row.amount) < 0)) {
-            await createIncidentIfNeeded(row, "soft", observed);
-          }
-          if (hardStopReached(row, observed)) {
-            await resolveOpenSoftIncidents(row.id, row.companyId);
-            await createIncidentIfNeeded(row, "hard", observed);
-            await pauseAndCancelScopeForBudget(row);
-          }
+          await resolveOpenSoftIncidents(row.id, row.companyId);
+          await createIncidentIfNeeded(row, "hard", observed);
+          await pauseAndCancelScopeForBudget(row);
         }
       } else {
         await resumeScopeFromBudget(row);
@@ -1320,7 +1248,7 @@ export async function flushBudgetEvaluationWorkPage(db: Db, options: { companyId
           await service.reconcileScope(companyId, scoped[0].policy.scopeType as BudgetScopeType, scoped[0].policy.scopeId,
             { scope, policies: scoped.map(row => row.policy), observations: scoped.map(row => row.observed) });
         }
-        if (existing.some(policy => policy.windowKind === "calendar_month_utc") && Date.now() >= currentUtcMonthWindow(now).end.getTime())
+        if (existing.some(policy => policy.windowKind === "calendar_month_utc") && Date.now() >= budgetWindow("calendar_month_utc", now).end.getTime())
           throw Object.assign(new Error("Budget window changed during evaluation"), { code: "40001" });
         await tx.delete(budgetEvaluationWork).where(inArray(budgetEvaluationWork.id, inputs.map(input => input.id)));
         return inputs.length;
@@ -1352,7 +1280,7 @@ const unfinishedRunScope = sql`exists (select 1 from ${heartbeatRuns}
 export async function nextBudgetReconciliationAt(db: Db): Promise<Date | null> {
   const [held] = await db.select({ id: budgetPolicies.id }).from(budgetPolicies)
     .where(and(eq(budgetPolicies.windowKind, "calendar_month_utc"), or(budgetOwnedScope, openIncidentScope))).limit(1);
-  return held ? currentUtcMonthWindow().end : null;
+  return held ? budgetWindow("calendar_month_utc", new Date()).end : null;
 }
 
 /** Startup repairs configured policy scopes, not every agent. Afterwards only
@@ -1374,7 +1302,7 @@ export async function reconcileDueBudgetPolicies(db: Db, options: { startup?: bo
         await fenceBudgetPolicies(tx, scope.companyId, scope);
         const result = await budgetServiceInTransaction(tx, publications, { evaluate: true, now })
           .reconcileScope(scope.companyId, scope.scopeType as BudgetScopeType, scope.scopeId);
-        if (Date.now() >= currentUtcMonthWindow(now).end.getTime())
+        if (Date.now() >= budgetWindow("calendar_month_utc", now).end.getTime())
           throw Object.assign(new Error("Budget window changed during reconciliation"), { code: "40001" });
         return result;
       }, { isolationLevel: "read committed" });
@@ -1399,7 +1327,7 @@ export function budgetService(db: Db, _hooks: BudgetServiceHooks = {}) {
       // serialize them: each waiter re-reads the fresh row once granted.
       const policies = await fenceBudgetPolicies(tx, companyId, scope);
       const result = await work(budgetServiceInTransaction(tx, publications, { evaluate: true, now }));
-      if ((policies.some(policy => policy.windowKind === "calendar_month_utc") || scope) && Date.now() >= currentUtcMonthWindow(now).end.getTime())
+      if ((policies.some(policy => policy.windowKind === "calendar_month_utc") || scope) && Date.now() >= budgetWindow("calendar_month_utc", now).end.getTime())
         throw Object.assign(new Error("Budget window changed during publication"), { code: "40001" });
       return result;
     }, { isolationLevel: "read committed" });

@@ -29,7 +29,6 @@ Optional, only for the agents you plan to use: the `claude`, `codex`, `hermes` o
 ```bash
 git clone https://github.com/microvac-ai/microvac.git
 cd microvac
-git remote add upstream https://github.com/paperclipai/paperclip.git   # optional, to follow upstream fixes
 ```
 
 Check: `git log -1 --oneline` prints a commit.
@@ -86,9 +85,9 @@ pnpm db:generate                             # new DB migration
 
 Contributions go through a branch, a pull request to `rc`, and green CI. Commits follow Conventional Commits; releases are cut by semantic-release (`rc` = prerelease, `main` = stable, tags `microvac-v*`).
 
-Microvac-specific code lives in `server/src/microvac/` and `ui/src/microvac/`. Internal names stay identical to Paperclip (`@paperclipai/*` imports, `PAPERCLIP_*` variables) so upstream fixes keep merging: see [UPSTREAM.md](UPSTREAM.md).
+New server features live in `server/src/modules/`. `pnpm check` enforces the architecture: see [tools/quality/README.md](tools/quality/README.md). Internal names still carry the Paperclip name: see [UPSTREAM.md](UPSTREAM.md).
 
-The upstream development guide still applies: [doc/DEVELOPING.md](doc/DEVELOPING.md).
+Development guide: [doc/DEVELOPING.md](doc/DEVELOPING.md).
 
 ## License
 

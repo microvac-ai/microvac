@@ -62,6 +62,8 @@ export interface PageSlotProps {
  * The page a route shows: the occupant's component, rendered in the host
  * React tree, else `fallback`. While the browser kernel is still starting
  * nothing is shown, so the upstream page does not flash before the plugin's.
+ * The same holds while a lazy occupant loads: several routes pass a redirect as
+ * `fallback`, and rendering it here would leave the page before it appears.
  */
 export function PageSlot({ slot, fallback, props }: PageSlotProps) {
   const occupant = usePageOccupant(slot);
@@ -70,7 +72,7 @@ export function PageSlot({ slot, fallback, props }: PageSlotProps) {
     const Page = occupant.component as ComponentType<object>;
     return (
       <OccupantBoundary key={occupant.id} occupant={occupant.id} fallback={fallback}>
-        <Suspense fallback={fallback}>
+        <Suspense fallback={null}>
           <Page {...props} />
         </Suspense>
       </OccupantBoundary>

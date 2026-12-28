@@ -1,8 +1,8 @@
 // @ts-check
 /**
  * The sales desk: every sales operation of one company, over a narrow port
- * the server implements (state file, vault, decision cards, runs, assets,
- * comments). The server's routes call it; agents reach it through them.
+ * the core implements (state file, vault, decision cards, runs, assets,
+ * comments). The plugin's routes (`routes.js`) call it; agents reach it through them.
  *
  * The publication tool is `publish`: it reads the mandate, asks the mandate
  * guard, and only then resolves the channel's secrets and posts. Every
@@ -53,10 +53,10 @@ export const DEFAULT_PRODUCTS = Object.freeze([
  *   secret(companyId: string, name: string): Promise<string | null>,
  *   hasSecret(companyId: string, name: string): Promise<boolean>,
  *   createConfirmation(companyId: string, issueId: string, card: { key: string, title: string, prompt: string, details: string, acceptLabel: string, rejectLabel: string }): Promise<{ id: string }>,
- *   card(interactionId: string): Promise<CardState | null>,
+ *   card(companyId: string, interactionId: string): Promise<CardState | null>,
  *   issueExists(companyId: string, issueId: string): Promise<boolean>,
- *   comment(companyId: string, issueId: string, body: string): Promise<void>,
- *   notify(companyId: string, title: string, body: string): Promise<void>,
+ *   comment(companyId: string, issueId: string, body: string, reason: string): Promise<void>,
+ *   notify(companyId: string, title: string, body: string, topic: string): Promise<void>,
  *   runsSince(companyId: string, agentId: string, since: Date): Promise<number>,
  *   readAsset(companyId: string, assetId: string): Promise<{ bytes: Uint8Array, contentType: string } | null>,
  *   newId(): string,
@@ -126,7 +126,7 @@ export class SalesDesk {
       ...mandate.verdicts.filter((verdict) => verdict.status === "pending" && verdict.interactionId).map((verdict) => /** @type {string} */ (verdict.interactionId)),
     ]);
     if (ids.length === 0) return current;
-    for (const id of ids) cards.set(id, await this.port.card(id));
+    for (const id of ids) cards.set(id, await this.port.card(companyId, id));
     const now = this.port.now();
     return this.mutate(companyId, (state) => ({
       ...state,
@@ -170,8 +170,8 @@ export class SalesDesk {
       return `- ${label}: ${status.used}/${status.limit} (${Math.round(status.ratio * 100)} %)${status.level === "exceeded" ? ", exceeded: the sales tools now refuse" : ""}`;
     });
     const body = [`**Sales quotas: alert for ${state.usage.month}**`, "", ...lines].join("\n");
-    for (const issueId of issues) await this.port.comment(companyId, issueId, body);
-    await this.port.notify(companyId, `Sales quotas: alert for ${state.usage.month}`, lines.map((line) => line.slice(2)).join("\n"));
+    for (const issueId of issues) await this.port.comment(companyId, issueId, body, "quota_alert");
+    await this.port.notify(companyId, `Sales quotas: alert for ${state.usage.month}`, lines.map((line) => line.slice(2)).join("\n"), "quota");
     await this.mutate(companyId, (next) => ({
       ...next,
       usage: { ...rollUsage(next.usage, this.port.now()), alerts: [...new Set([...rollUsage(next.usage, this.port.now()).alerts, ...due])] },

@@ -29,7 +29,7 @@ function harness(options: { secrets?: Record<string, string>; runs?: number; res
       cards.set(id, { status: "pending", outcome: null, issueId, title: card.title, details: card.details });
       return { id };
     },
-    card: async (id) => cards.get(id) ?? null,
+    card: async (_companyId, id) => cards.get(id) ?? null,
     issueExists: async (_companyId, issueId) => issueId.startsWith("issue"),
     comment: async (_companyId, issueId, body) => void comments.push({ issueId, body }),
     notify: async (_companyId, title, body) => void notices.push({ title, body }),

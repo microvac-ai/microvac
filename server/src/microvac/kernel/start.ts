@@ -21,7 +21,8 @@ import { DANEEL_REGISTRY_FILENAME } from "../daneel/registry.js";
 import { PUSH_STORE_FILENAME } from "../push/store.js";
 import { taskRoutingPort } from "../task-routing/port.js";
 import { mountTaskRoutingStore, TASK_ROUTING_STORE_FILENAME, TaskRoutingSettingsStore } from "../task-routing/settings-store.js";
-import { SALES_STORE_FILENAME, SalesStateStore, salesPort } from "../sales/port.js";
+import { CompanyPlugins, mountCompanyPlugins } from "./company-plugins.js";
+import { corePort } from "./core-port.js";
 import { probeMonitorsPort } from "../probe-monitors/port.js";
 import { prCiMonitorPort } from "../pr-ci-monitor/registration-port.js";
 import { secretRequestPort } from "../secret-requests/port.js";
@@ -137,11 +138,14 @@ export async function startMicrovacServer<T extends LegacyServer>(options: Micro
     root.plugin(AdapterHost);
     // Secret providers from trusted plugins (ADR 0023), Bitwarden first.
     root.plugin(SecretProviderHost);
+    // Which plugins each company switched off for itself (ADR 0044).
+    const companyPlugins = new CompanyPlugins(path.dirname(options.configPath));
+    root.effect(() => mountCompanyPlugins(companyPlugins), "microvac/company-plugins");
     // Ports the bundled plugins open in their own context (MON-1837): task
-    // routing, sales, publications and Daneel start and stop with their plugin.
+    // routing, publications and Daneel start and stop with their plugin.
+    // `corePort` is the general one (ADR 0044): a new plugin uses only that.
     const taskRoutingStore = new TaskRoutingSettingsStore(path.join(path.dirname(options.configPath), TASK_ROUTING_STORE_FILENAME));
     root.effect(() => mountTaskRoutingStore(taskRoutingStore), "microvac/task-routing-store");
-    const salesStore = new SalesStateStore(path.join(path.dirname(options.configPath), SALES_STORE_FILENAME));
     const daneelRegistryFile = path.join(path.dirname(options.configPath), DANEEL_REGISTRY_FILENAME);
     // The first plugin extracted from upstream: mounted directly on the root
     // (not through the Loader/microvac.yml) so it is registered before the
@@ -183,7 +187,7 @@ export async function startMicrovacServer<T extends LegacyServer>(options: Micro
       root.plugin(
         microvacPortsPlugin({
           taskRoutingPort: taskRoutingPort(taskRoutingStore),
-          salesPort: salesPort(salesStore),
+          corePort: corePort(path.dirname(options.configPath)),
           publicationsPort: publicationsPort(publicationsTrustedApply, root.loader),
           probeMonitorsPort: probeMonitorsPort(),
           prCiMonitorPort: prCiMonitorPort(),

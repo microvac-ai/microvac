@@ -1796,7 +1796,7 @@
     "server/src/microvac/recent-runs/load.db.test.ts": 2214,
     "server/src/microvac/recent-runs/render.test.ts": 6213,
     "server/src/microvac/run-settings-policy.test.ts": 1003,
-    "server/src/microvac/sales/routes.test.ts": 6610,
+    "server/src/microvac/kernel/core-port.sales.test.ts": 6610,
     "server/src/microvac/secret-providers/routes.test.ts": 10345,
     "server/src/microvac/secret-providers/sealed.db.test.ts": 8325,
     "server/src/microvac/secret-requests/migrate-scope-env-keys.db.test.ts": 9835,

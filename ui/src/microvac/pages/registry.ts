@@ -77,6 +77,8 @@ type Listener = () => void;
 
 const occupants = new Map<string, PageOccupant[]>();
 const listeners = new Set<Listener>();
+/** Plugins the selected company switched off (ADR 0044): their pages and entries do not show. */
+let switchedOff: ReadonlySet<string> = new Set();
 
 function notify() {
   for (const listener of [...listeners]) listener();
@@ -88,10 +90,16 @@ export function subscribePageSlots(listener: Listener): () => void {
   return () => void listeners.delete(listener);
 }
 
+/** Sets the plugins (package names) that are off for the selected company. */
+export function setSwitchedOffPlugins(names: readonly string[]): void {
+  if (names.length === switchedOff.size && names.every((name) => switchedOff.has(name))) return;
+  switchedOff = new Set(names);
+  notify();
+}
+
 /** The occupant a slot shows now, or `undefined` when the upstream page applies. */
 export function pageOccupant(slot: PageSlotName): PageOccupant | undefined {
-  const stack = occupants.get(slot);
-  return stack?.[stack.length - 1];
+  return occupants.get(slot)?.findLast((occupant) => !switchedOff.has(occupant.id));
 }
 
 declare module "@deepseek-ai/cordis" {

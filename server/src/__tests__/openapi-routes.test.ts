@@ -258,6 +258,14 @@ function resolveMountedPath(file: string, prefix: string, routePath: string) {
   return `${prefix}${routePath}`;
 }
 
+function readRouteFolder(folder: string) {
+  const directory = path.join(ROUTES_DIR, folder);
+  return fs.readdirSync(directory)
+    .filter((entry) => entry.endsWith(".ts") && !entry.endsWith(".test.ts"))
+    .map((entry) => fs.readFileSync(path.join(directory, entry), "utf8"))
+    .join("\n");
+}
+
 function loadActualRoutes() {
   const routes = new Set<string>();
   const excludedRoutes = new Set<string>();
@@ -272,7 +280,7 @@ function loadActualRoutes() {
       ? path.join(ROUTES_DIR, "../microvac/watch-plan", file)
       : path.join(ROUTES_DIR, file);
     const source = fs.readFileSync(sourcePath, "utf8") + (file === "issues.ts"
-      ? `\n${fs.readFileSync(path.join(ROUTES_DIR, "../microvac/watch-plan/issue-routes.ts"), "utf8")}`
+      ? `\n${fs.readFileSync(path.join(ROUTES_DIR, "../microvac/watch-plan/issue-routes.ts"), "utf8")}\n${readRouteFolder("issues")}`
       : "");
     if (!prefix) {
       if (ROUTER_METHOD_PATTERN.test(source)) {

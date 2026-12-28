@@ -5,7 +5,7 @@ import { fulfilSecretRequestSchema, updateSecretAgentScopeSchema } from "@paperc
 import { conflict, notFound } from "../../errors.js";
 import { validate } from "../../middleware/validate.js";
 import { assertBoard, assertCompanyAccess, getActorInfo } from "../../routes/authz.js";
-import { queueResolvedInteractionContinuationWakeup } from "../../routes/issues.js";
+import { queueResolvedInteractionContinuationWakeup } from "../../routes/issues/interaction-wakeup.js";
 import { logActivity } from "../../services/activity-log.js";
 import { heartbeatService } from "../../services/heartbeat.js";
 import type { PluginWorkerManager } from "../../services/plugin-worker-manager.js";

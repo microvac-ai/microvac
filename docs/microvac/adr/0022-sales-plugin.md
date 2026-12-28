@@ -1,6 +1,6 @@
 # 22. Sales plugin: mandates, guard in code, quotas, Gumroad attribution
 
-- Status: accepted
+- Status: accepted. ADR 0044 replaces "transport in the server": the plugin now holds its routes and uses `corePort`.
 - Date: 2026-12-06
 
 ## Context

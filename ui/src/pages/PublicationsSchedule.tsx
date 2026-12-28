@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
-import type { PublicationStatus } from "@paperclipai/shared";
-import { t as T } from "@/i18n";
+import type { ContentStageStatus } from "@paperclipai/shared";
+import { i18n, t as T } from "@/i18n";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/EmptyState";
@@ -12,38 +12,39 @@ import {
   scheduledPublications,
   type Publication,
 } from "@/api/publications";
-import { statusBadgeVariant, statusLabel } from "./Publications";
+import { statusBadgeVariant, statusLabel, typeLabel } from "./Publications";
 
 /**
  * Fil chronologique + calendrier des publications validées et datées
  * (MON-1789, plan of MON-1545, follow-up of MON-1650's backend). Both views
  * read the same `publications` list the parent page already fetched (ticket
  * acceptance criterion: fil and calendrier show the same publications), and
- * never redefine the pipeline guard in packages/shared/src/microvac/publications.ts
+ * never redefine the pipeline guard in packages/shared/src/microvac/publication-content-stages.ts
  * — `scheduledPublications`/`isMissedSchedule`/`isPublicationProvenPublished`
  * only read already-server-derived fields.
  */
 
 /** ISO datetime -> value an <input type="datetime-local"> accepts, in local time. */
-function toDatetimeLocalValue(iso: string): string {
+export function toDatetimeLocalValue(iso: string): string {
   const date = new Date(iso);
   const local = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
   return local.toISOString().slice(0, 16);
 }
 
 /** <input type="datetime-local"> value (interpreted as local time) -> ISO datetime for the API. */
-function fromDatetimeLocalValue(value: string): string {
+export function fromDatetimeLocalValue(value: string): string {
   return new Date(value).toISOString();
 }
 
-function formatScheduledAt(iso: string): string {
-  return new Date(iso).toLocaleString();
+/** Date and time in the language of the app: the browser's own format can swap day and month. */
+export function formatPublicationDate(iso: string): string {
+  return new Intl.DateTimeFormat(i18n.language, { dateStyle: "long", timeStyle: "short" }).format(new Date(iso));
 }
 
 /** Outcome badge for a dated publication: never "publiée" without a proof link (ticket acceptance criterion). */
 function ScheduleOutcomeBadge({ publication }: { publication: Publication }) {
   const missed = isMissedSchedule(publication);
-  const displayStatus: PublicationStatus =
+  const displayStatus: ContentStageStatus =
     publication.status === "published" && !isPublicationProvenPublished(publication) ? "to_verify" : publication.status;
   return (
     <div className="flex flex-wrap items-center gap-1.5">
@@ -106,8 +107,8 @@ export function PublicationsTimeline({ publications, busy, onSchedule }: Publica
         <li key={publication.id} className="rounded-md border border-border p-3" data-testid="publications-timeline-row">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-sm font-medium text-foreground">{formatScheduledAt(publication.scheduledAt!)}</span>
-              <Badge variant="outline">{publication.type}</Badge>
+              <span className="text-sm font-medium text-foreground">{formatPublicationDate(publication.scheduledAt!)}</span>
+              <Badge variant="outline">{typeLabel(publication.type)}</Badge>
               <ScheduleOutcomeBadge publication={publication} />
             </div>
             {editingId !== publication.id ? (
@@ -176,7 +177,7 @@ export function PublicationsCalendar({ publications, busy, onSchedule }: Publica
           {T("pages.Publications.previousMonth")}
         </Button>
         <span className="text-sm font-medium text-foreground">
-          {monthCursor.toLocaleDateString(undefined, { month: "long", year: "numeric" })}
+          {monthCursor.toLocaleDateString(i18n.language, { month: "long", year: "numeric" })}
         </span>
         <Button size="sm" variant="outline" onClick={() => setMonthCursor(new Date(year, month + 1, 1))}>
           {T("pages.Publications.nextMonth")}
@@ -200,7 +201,7 @@ export function PublicationsCalendar({ publications, busy, onSchedule }: Publica
                     className={`truncate rounded px-1 py-0.5 text-left text-xs ${publication.id === selectedId ? "bg-accent" : "hover:bg-accent/50"} ${isMissedSchedule(publication) ? "border border-amber-500" : ""}`}
                     data-testid="publications-calendar-entry"
                   >
-                    {publicationText(publication.content) || publication.type}
+                    {publicationText(publication.content) || typeLabel(publication.type)}
                   </button>
                 ))}
               </div>
@@ -212,9 +213,9 @@ export function PublicationsCalendar({ publications, busy, onSchedule }: Publica
       {selected ? (
         <div className="rounded-md border border-border p-3">
           <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="outline">{selected.type}</Badge>
+            <Badge variant="outline">{typeLabel(selected.type)}</Badge>
             <ScheduleOutcomeBadge publication={selected} />
-            <span className="text-sm text-foreground">{formatScheduledAt(selected.scheduledAt!)}</span>
+            <span className="text-sm text-foreground">{formatPublicationDate(selected.scheduledAt!)}</span>
           </div>
           <p className="mt-1.5 text-sm text-muted-foreground">
             {publicationText(selected.content) || T("pages.Publications.noTextContent")}

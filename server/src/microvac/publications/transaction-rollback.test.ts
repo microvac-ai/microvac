@@ -92,6 +92,20 @@ describeEmbeddedPostgres("publications transaction rollback and error cases", ()
     };
   }
 
+  /** A human (board) actor: verdicts and planning a send are reserved to this class (ADR 0042). */
+  function humanActor(): PublicationMutationActor {
+    return {
+      actorType: "user",
+      actorId: "board-user",
+      agentId: null,
+      userId: "board-user",
+      runId: null,
+      agentApiKeyId: null,
+      responsibleUserId: null,
+      isHuman: true,
+    };
+  }
+
   it("rejects an out-of-order transition before writing the row or audit", async () => {
     const { companyId, agentId } = await seedCompany();
     const service = publicationsService(db);
@@ -100,12 +114,12 @@ describeEmbeddedPostgres("publications transaction rollback and error cases", ()
 
     const publishActivitySpy = vi.spyOn(activityLogging, "publishActivity");
 
-    // `approvePhase` only accepts a publication in `editorial_review`; this
+    // `approve` only accepts a publication currently under stage review; this
     // one is still `draft`, so the real guard (not mocked) throws
-    // InvalidPublicationTransitionError and `transitionError` turns it into
+    // InvalidContentStageTransitionError and `transitionError` turns it into
     // a 422 — before any row write or audit entry.
     await expect(
-      service.approvePhase({ companyId, id: created.id, expectedVersion: created.version, actor, phase: "editorial_review" }),
+      service.approve({ companyId, id: created.id, expectedVersion: created.version, actor: humanActor() }),
     ).rejects.toMatchObject({ status: 422, details: { code: "invalid_publication_transition" } });
 
     const after = await service.get(companyId, created.id);
@@ -113,15 +127,15 @@ describeEmbeddedPostgres("publications transaction rollback and error cases", ()
     expect(after?.version, "version must not have been bumped by the rejected transition").toBe(created.version);
 
     const auditRows = await db.select().from(activityLog);
-    const phaseApprovedAudit = auditRows.filter(
-      (row) => (row as { action?: string }).action === "publication.phase_approved" && (row as { entityId?: string }).entityId === created.id,
+    const verdictAudit = auditRows.filter(
+      (row) => (row as { action?: string }).action === "publication.verdict_approve" && (row as { entityId?: string }).entityId === created.id,
     );
-    expect(phaseApprovedAudit, "no audit row for the rejected transition").toHaveLength(0);
+    expect(verdictAudit, "no audit row for the rejected transition").toHaveLength(0);
 
     const flushedForRejected = publishActivitySpy.mock.calls
       .map(([publication]) => publication)
       .find((publication) => (publication.payload as { entityId?: string; action?: string }).entityId === created.id
-        && (publication.payload as { action?: string }).action === "publication.phase_approved");
+        && (publication.payload as { action?: string }).action === "publication.verdict_approve");
     expect(flushedForRejected, "no post-commit publication flushed for the rejected transition").toBeUndefined();
   });
 
@@ -129,7 +143,7 @@ describeEmbeddedPostgres("publications transaction rollback and error cases", ()
     const { companyId, agentId } = await seedCompany();
     const service = publicationsService(db);
     const actor = actorFor(agentId);
-    const created = await service.create({ companyId, type: "linkedin_text", actor });
+    const created = await service.create({ companyId, type: "linkedin_text", content: { text: "Ready" }, actor });
     const first = await service.startValidation({ companyId, id: created.id, expectedVersion: created.version, actor });
     expect(first.version).toBe(created.version + 1);
 
@@ -154,11 +168,11 @@ describeEmbeddedPostgres("publications transaction rollback and error cases", ()
       service.recordOutcome({ companyId, id: created.id, expectedVersion: created.version, actor, outcome: "not_a_real_outcome" }),
     ).rejects.toMatchObject({ status: 400 });
 
-    // Send authorization is reserved to a human actor (ticket requirement);
+    // Planning a send is reserved to a human actor (ticket requirement);
     // a non-human actor is rejected before the transaction even opens.
     await expect(
-      service.authorizeSend({ companyId, id: created.id, expectedVersion: created.version, actor }),
-    ).rejects.toMatchObject({ status: 403, details: { code: "publication_send_authorization_requires_human" } });
+      service.plan({ companyId, id: created.id, expectedVersion: created.version, actor, scheduledAt: new Date("2027-01-10T09:00:00.000Z") }),
+    ).rejects.toMatchObject({ status: 403, details: { code: "publication_plan_requires_human" } });
 
     const after = await service.get(companyId, created.id);
     expect(after?.version, "neither rejected call bumped the version").toBe(created.version);

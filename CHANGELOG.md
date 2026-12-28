@@ -1,3 +1,150 @@
+# [0.2.0-rc.150](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.149...microvac-v0.2.0-rc.150) (2026-12-28)
+
+
+### Features
+
+* **publications:** decide advance requests ([bd12639](https://github.com/microvac-ai/microvac/commit/bd126394a009cc5395432dd26d6fff29726972d2))
+
+# [0.2.0-rc.149](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.148...microvac-v0.2.0-rc.149) (2026-12-28)
+
+
+### Bug Fixes
+
+* **publications:** require approval for earlier dates ([6f3a571](https://github.com/microvac-ai/microvac/commit/6f3a5715ebd2270a6ea47db70bd6554947f9b84d))
+
+# [0.2.0-rc.148](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.147...microvac-v0.2.0-rc.148) (2026-12-27)
+
+
+### Features
+
+* **publications:** allow authors to propose dates ([d37f47a](https://github.com/microvac-ai/microvac/commit/d37f47aa50a1c8b38a91db569dfd29efe9bd271f))
+
+# [0.2.0-rc.147](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.146...microvac-v0.2.0-rc.147) (2026-12-27)
+
+
+### Bug Fixes
+
+* **publications:** complete lot review date fixture ([b3fdbdb](https://github.com/microvac-ai/microvac/commit/b3fdbdba354d7cbcd3686d2c15112dc9b1fded41))
+
+
+### Features
+
+* **publications:** add planning date fields ([0de4c7c](https://github.com/microvac-ai/microvac/commit/0de4c7cde7adc89cb8377a72064345aed9d0beb4))
+
+# [0.2.0-rc.146](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.145...microvac-v0.2.0-rc.146) (2026-12-27)
+
+
+### Bug Fixes
+
+* keep manual publications out of due wake scans ([ea73efe](https://github.com/microvac-ai/microvac/commit/ea73efe104c34c9d3d7874741280e8c9c76803fe))
+
+
+### Features
+
+* **ui:** side-by-side lot review for Publications (MON-2096) ([4fddbf1](https://github.com/microvac-ai/microvac/commit/4fddbf1da62b0a8811ae6a7e05e3a21e9c72c160))
+
+# [0.2.0-rc.145](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.144...microvac-v0.2.0-rc.145) (2026-12-27)
+
+
+### Bug Fixes
+
+* **db:** accept MON-2098 author-task index as online-compatible ([b4b09de](https://github.com/microvac-ai/microvac/commit/b4b09dedc50cf15db2db1fb0f5e23d7788ec45ea))
+* **publications:** trigger a real wake for the author's task (MON-2099) ([b76a9e8](https://github.com/microvac-ai/microvac/commit/b76a9e83984b8166fe03768d375f455d244a68f1)), closes [#502](https://github.com/microvac-ai/microvac/issues/502)
+
+
+### Features
+
+* **publications:** one author task per verdict batch (MON-2098) ([8906cac](https://github.com/microvac-ai/microvac/commit/8906cac88f6320d41a9058bfa1e40a67b5562d20))
+
+# [0.2.0-rc.144](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.143...microvac-v0.2.0-rc.144) (2026-12-27)
+
+
+### Bug Fixes
+
+* **issues:** requeue unassigned blocked tickets when their last blocker finishes ([cd6c615](https://github.com/microvac-ai/microvac/commit/cd6c615bd80b9c89e18473da1c1f2233f674ca1a))
+
+# [0.2.0-rc.143](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.142...microvac-v0.2.0-rc.143) (2026-12-26)
+
+
+### Bug Fixes
+
+* **publications:** keep the real content.mediaUrl key from V1 ([3ddf2ac](https://github.com/microvac-ai/microvac/commit/3ddf2ac1c21a8f4a6e09c0384359b83cc8281be8))
+* **publications:** preserve fields during content edits ([519abb3](https://github.com/microvac-ai/microvac/commit/519abb38fdaab086319c5723a5890d2374cc8a91))
+* **publications:** read/write media in content.media, the server-controlled key ([b8c73f4](https://github.com/microvac-ai/microvac/commit/b8c73f4c7d0b03f4314977f83832631aad431600))
+* **publications:** show the send date and plain type names on the page ([715074d](https://github.com/microvac-ai/microvac/commit/715074d802fb48a4004c8fdf00eee1819e03062d))
+* **publications:** write dates in the app language and name types in every view ([37ae33e](https://github.com/microvac-ai/microvac/commit/37ae33e59a6884a81b4358c0f9cfb46da9f8be4d))
+
+
+### Features
+
+* **publications:** ADR 0042 content-stage cutover (MON-2104) ([db72b31](https://github.com/microvac-ai/microvac/commit/db72b31ecc58ca0fa227f094c3cae19fa9a5c89f))
+* **publications:** cut UI over to ADR 0042 content-stage model ([b60c3b6](https://github.com/microvac-ai/microvac/commit/b60c3b6a9cc2134a4a258ac547d6f227df6098cc))
+
+# [0.2.0-rc.142](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.141...microvac-v0.2.0-rc.142) (2026-12-26)
+
+
+### Bug Fixes
+
+* **budgets:** do not warn when unpriced usage already stops the work ([22ce445](https://github.com/microvac-ai/microvac/commit/22ce445e14de2c5abdbc5837b0bf0b279cb4aaee))
+
+# [0.2.0-rc.141](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.140...microvac-v0.2.0-rc.141) (2026-12-26)
+
+
+### Bug Fixes
+
+* **worktree-seed:** accept instance-root .env predating PAPERCLIP_INSTANCE_ID ([#498](https://github.com/microvac-ai/microvac/issues/498)) ([706b5f9](https://github.com/microvac-ai/microvac/commit/706b5f92ffd027f120c1ead333325cb1893dcddb))
+
+# [0.2.0-rc.140](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.139...microvac-v0.2.0-rc.140) (2026-12-26)
+
+
+### Features
+
+* **plugins:** delete the data of a plugin that is off for a company ([7a71140](https://github.com/microvac-ai/microvac/commit/7a7114044258ccbdc8530748e97fd29a41e5793b))
+
+# [0.2.0-rc.139](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.138...microvac-v0.2.0-rc.139) (2026-12-26)
+
+
+### Features
+
+* **plugins:** let each company switch a plugin off for itself ([5d9093f](https://github.com/microvac-ai/microvac/commit/5d9093f9e238cea1a407d9848f8e6157650b243e))
+
+# [0.2.0-rc.138](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.137...microvac-v0.2.0-rc.138) (2026-12-26)
+
+
+### Bug Fixes
+
+* **publications:** defer the content-stage conversion until the service supports it ([982ee61](https://github.com/microvac-ai/microvac/commit/982ee61723b9b5670e4fe7a6aa22c74ab2864dac))
+
+# [0.2.0-rc.137](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.136...microvac-v0.2.0-rc.137) (2026-12-26)
+
+
+### Features
+
+* **publications:** verdicts table + ADR 0042 content-stage migration (MON-2103) ([#486](https://github.com/microvac-ai/microvac/issues/486)) ([8c47365](https://github.com/microvac-ai/microvac/commit/8c47365cd73e4f1811e9bfbb2d332601b1275f2a))
+* **quality:** block new complexity, length and location problems ([#487](https://github.com/microvac-ai/microvac/issues/487)) ([ffe0c5a](https://github.com/microvac-ai/microvac/commit/ffe0c5a864bd8ce315b1839b7d50ed0ff42ef672))
+
+# [0.2.0-rc.136](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.135...microvac-v0.2.0-rc.136) (2026-12-26)
+
+
+### Bug Fixes
+
+* **publications:** keep the company prefix in the Publications menu link ([2b09c73](https://github.com/microvac-ai/microvac/commit/2b09c730ce8b27a23fe5278cd24a31b4df794afa))
+* **server:** recognize links to the publications page ([14e2553](https://github.com/microvac-ai/microvac/commit/14e255358fab7dab2b4b699917679f764871cde1)), closes [#483](https://github.com/microvac-ai/microvac/issues/483)
+
+
+### Features
+
+* **quality:** enforce architecture and code rules with standard tools ([021105a](https://github.com/microvac-ai/microvac/commit/021105a8885ffbd7a7c41ff1a2fcf9186bf9ae38))
+* **shared:** content-stage review model for publications (ADR 0042) ([7203be3](https://github.com/microvac-ai/microvac/commit/7203be3bc881731725877b2752bd9cdd31b1a7aa))
+
+# [0.2.0-rc.135](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.134...microvac-v0.2.0-rc.135) (2026-12-26)
+
+
+### Bug Fixes
+
+* **ui:** keep a lazy plugin page on its route while it loads ([7eeb8ab](https://github.com/microvac-ai/microvac/commit/7eeb8ab1fd0793724066bfa78fcc6e364de7627a))
+* **ui:** list the Publications page in the classic sidebar ([04e5ff2](https://github.com/microvac-ai/microvac/commit/04e5ff261c6c8b1b58d33555f4a9c7af0b076981))
+
 # [0.2.0-rc.134](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.133...microvac-v0.2.0-rc.134) (2026-12-24)
 
 

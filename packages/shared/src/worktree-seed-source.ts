@@ -25,10 +25,11 @@ export type RegisteredWorktreeSeedSourceInput = {
 function readInstanceId(configPath: string, label: "source" | "target"): string {
   const configDir = path.dirname(configPath);
   const envPath = path.join(configDir, ".env");
+  // An instance-root config (`<home>/instances/<id>/config.json`) names its instance
+  // by directory rather than by an adjacent .env; worktree configs always ship one.
+  const isInstanceRoot = path.basename(path.dirname(configDir)) === "instances";
   if (!existsSync(envPath)) {
-    // An instance-root config (`<home>/instances/<id>/config.json`) names its instance
-    // by directory rather than by an adjacent .env; worktree configs always ship one.
-    if (path.basename(path.dirname(configDir)) === "instances") {
+    if (isInstanceRoot) {
       return resolvePaperclipInstanceId(path.basename(configDir));
     }
     throw new Error(`Registered ${label} Paperclip config is missing its adjacent .env instance pointer.`);
@@ -40,6 +41,12 @@ function readInstanceId(configPath: string, label: "source" | "target"): string 
     );
     const value = (match?.[1] ?? match?.[2] ?? match?.[3] ?? "").trim();
     if (value) return value;
+  }
+  // An instance-root .env predating the PAPERCLIP_INSTANCE_ID binding requirement
+  // (e.g. one holding only generated secrets) still names its instance by directory;
+  // only a worktree/base-workspace .env without the binding is a hard failure.
+  if (isInstanceRoot) {
+    return resolvePaperclipInstanceId(path.basename(configDir));
   }
   throw new Error(`Registered ${label} Paperclip config has no PAPERCLIP_INSTANCE_ID binding.`);
 }
