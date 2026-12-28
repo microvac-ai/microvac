@@ -214,7 +214,7 @@ describe("Hermes quota poll (ADR 0041)", () => {
     expect(rows[0]?.usedPercent).toBe(70);
   });
 
-  it("does not let a future-dated reading suppress another profile's valid read", async () => {
+  it.each(["future", "invalid", "stale", "no windows"])("does not let a %s reading suppress another profile's valid read", async (invalidReading) => {
     const companyId = await makeCompany();
     const homes = [0, 1].map(() => `/profiles/${randomUUID()}`);
     for (const hermesHome of homes) await makeAgent(companyId, "hermes_local", { hermesHome });
@@ -224,7 +224,11 @@ describe("Hermes quota poll (ADR 0041)", () => {
     await upsertHermesQuotaSnapshot(db, { companyId, hermesHome: homes[1]!, source: "poll", snapshot: snapshot({ fetchedAt: new Date(now.getTime() - 60_000), accounts }) });
     const { adapter, readSnapshot } = fakeAdapter((profile) => {
       if (!homes.includes(profile.hermesHome)) return null;
-      return snapshot({ fetchedAt: new Date(now.getTime() + (profile.hermesHome === homes[0] ? 3_600_000 : -1_000)), accounts });
+      if (profile.hermesHome !== homes[0]) return snapshot({ fetchedAt: new Date(now.getTime() - 1_000), accounts });
+      const first = snapshot({ fetchedAt: new Date(now.getTime() + (invalidReading === "future" ? 3_600_000 : invalidReading === "stale" ? -86_400_000 : -1_000)), accounts });
+      if (invalidReading === "invalid") first.fetchedAt = "not-a-date";
+      if (invalidReading === "no windows") first.accounts[0]!.windows = [];
+      return first;
     });
     await pollHermesQuotaReadings(db, adapter, now, { lastDirectReadAt: new Map(homes.map((home, index) => [home, index + 1])) });
     expect(readSnapshot.mock.calls.filter(([profile]) => homes.includes(profile.hermesHome))).toHaveLength(2);
