@@ -310,7 +310,7 @@ class HermesUsage:
         for slug in providers:
             credentials = [] if slug == "anthropic" else self._pool_credentials(slug, pooled.get(slug) or [], strict=strict_pool)
             if not credentials:
-                token = self._ambient_token(slug)
+                token = self._ambient_token(slug, strict=strict_pool)
                 if token:
                     credentials = [Credential(slug, token)]
             found.extend(credentials)
@@ -352,7 +352,7 @@ class HermesUsage:
         return found
 
     @staticmethod
-    def _ambient_token(slug: str) -> Optional[str]:
+    def _ambient_token(slug: str, *, strict: bool = False) -> Optional[str]:
         """Jeton de la connexion unique du profil, lu sans résolveur qui rafraîchirait."""
         try:
             if slug == "openai-codex":
@@ -371,6 +371,8 @@ class HermesUsage:
                 names = getattr(get_provider_profile(slug), "env_vars", ()) or ()
                 token = next((value for name in names if (value := get_env_prefer_dotenv(name))), None)
         except Exception:  # noqa: BLE001
+            if strict:
+                raise
             return None
         return str(token).strip() if isinstance(token, str) and token.strip() else None
 

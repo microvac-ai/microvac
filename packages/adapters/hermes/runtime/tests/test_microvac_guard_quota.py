@@ -343,6 +343,23 @@ class CliTest(unittest.TestCase):
 
 
 class HermesUsageTest(unittest.TestCase):
+    def test_identity_probe_rejects_ambient_credential_read_failure(self):
+        auth = types.ModuleType("hermes_cli.auth")
+        auth.read_credential_pool = lambda: {}
+        auth.get_provider_auth_state = mock.Mock(side_effect=RuntimeError("private detail"))
+        provider = types.ModuleType("hermes_cli.runtime_provider")
+        provider.resolve_requested_provider = lambda _: "openai-codex"
+        api = mg_quota.HermesUsage.__new__(mg_quota.HermesUsage)
+        modules = {"hermes_cli": types.ModuleType("hermes_cli"), "hermes_cli.auth": auth,
+                   "hermes_cli.runtime_provider": provider}
+        out, err = io.StringIO(), io.StringIO()
+        with mock.patch.dict(sys.modules, modules), mock.patch.object(api, "_has_usage", side_effect=lambda slug: slug == "openai-codex"):
+            code = mg_quota.handle_cli(SimpleNamespace(microvac_command="quota", identities=True), lambda: api, out, err)
+            self.assertEqual(api.credentials(), [])
+        self.assertNotEqual(code, 0)
+        self.assertEqual(out.getvalue(), "")
+        self.assertNotIn("private detail", err.getvalue())
+
     def test_identity_probe_rejects_unreadable_pool_entry(self):
         auth = types.ModuleType("hermes_cli.auth")
         auth.read_credential_pool = lambda: {"openai-codex": [{"bad": True}]}
