@@ -408,6 +408,17 @@ describe("quota budget admission for hermes_local agents (ADR 0041)", () => {
     expect((await admit(agentId, adapter)).deferred).toBe(false);
   });
 
+  it("holds on an existing future-dated reading and recovers after a valid reading", async () => {
+    const { adapter } = fakeAdapter();
+    const { companyId, hermesHome, agentId } = await hermesFixture(70);
+    const resetsAt = new Date(Date.now() + 3_600_000);
+    await upsertHermesQuotaSnapshot(db, { companyId, hermesHome, source: "poll", snapshot: reading("openai-codex", 10, new Date(), resetsAt) });
+    await db.update(hermesQuotaReadings).set({ fetchedAt: new Date(Date.now() + 3_600_000) }).where(eq(hermesQuotaReadings.companyId, companyId));
+    expect((await admit(agentId, adapter)).deferred).toBe(true);
+    await upsertHermesQuotaSnapshot(db, { companyId, hermesHome, source: "poll", snapshot: reading("openai-codex", 10, new Date(), resetsAt) });
+    expect((await admit(agentId, adapter)).deferred).toBe(false);
+  });
+
   it("holds when the only reading is for another provider or another profile", async () => {
     const { adapter } = fakeAdapter();
     const { companyId, hermesHome, agentId } = await hermesFixture(70);

@@ -158,7 +158,7 @@ export async function upsertHermesQuotaSnapshot(db: Db, input: {
           source: input.source,
           updatedAt: now,
         },
-        setWhere: sql`excluded.fetched_at >= ${hermesQuotaReadings.fetchedAt}`,
+        setWhere: sql`excluded.fetched_at >= ${hermesQuotaReadings.fetchedAt} OR ${hermesQuotaReadings.fetchedAt} > ${new Date().toISOString()}`,
       });
     written += 1;
   }
@@ -368,6 +368,7 @@ export async function hermesAgentQuotaReadings(
     .where(and(
       eq(hermesQuotaReadings.companyId, agent.companyId),
       eq(hermesQuotaReadings.hermesHome, profile.hermesHome),
+      sql`${hermesQuotaReadings.fetchedAt} <= ${now.toISOString()}`,
       ...(provider ? [eq(hermesQuotaReadings.provider, provider)] : []),
     ));
   const fresh = new Map<QuotaWindowKind, HermesAgentQuotaReading>();
