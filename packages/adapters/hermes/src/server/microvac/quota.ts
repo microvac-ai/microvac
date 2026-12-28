@@ -222,13 +222,34 @@ export interface ReadHermesQuotaOptions {
  * output that is not the contract): no reading.
  */
 export function readHermesQuotaSnapshot(options: ReadHermesQuotaOptions): Promise<HermesQuotaSnapshot | null> {
+  return readQuotaCommand(options, [], parseHermesQuotaSnapshot);
+}
+
+export type HermesQuotaIdentity = { provider: string; identity: string };
+
+export function readHermesQuotaIdentities(options: ReadHermesQuotaOptions): Promise<HermesQuotaIdentity[] | null> {
+  return readQuotaCommand(options, ["--identities"], (value) => {
+    const envelope = record(value);
+    if (!envelope || envelope.version !== 1 || !Array.isArray(envelope.accounts) || envelope.accounts.length === 0) return null;
+    const identities: HermesQuotaIdentity[] = [];
+    for (const raw of envelope.accounts) {
+      const account = record(raw);
+      if (!account || typeof account.provider !== "string" || !account.provider.trim() ||
+          typeof account.identity !== "string" || !account.identity.trim()) return null;
+      identities.push({ provider: account.provider, identity: account.identity });
+    }
+    return identities;
+  });
+}
+
+function readQuotaCommand<T>(options: ReadHermesQuotaOptions, args: string[], parse: (value: unknown) => T | null): Promise<T | null> {
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   return new Promise((resolve) => {
     let settled = false;
     let stdout = "";
     let size = 0;
     let timer: NodeJS.Timeout | undefined;
-    const finish = (snapshot: HermesQuotaSnapshot | null) => {
+    const finish = (snapshot: T | null) => {
       if (settled) return;
       settled = true;
       if (timer) clearTimeout(timer);
@@ -236,7 +257,7 @@ export function readHermesQuotaSnapshot(options: ReadHermesQuotaOptions): Promis
     };
     let child: ReturnType<typeof spawn>;
     try {
-      child = spawn(options.hermesCommand, [...HERMES_QUOTA_COMMAND_ARGS], {
+      child = spawn(options.hermesCommand, [...HERMES_QUOTA_COMMAND_ARGS, ...args], {
         env: { ...process.env, ...options.env, HERMES_HOME: options.hermesHome },
         stdio: ["ignore", "pipe", "ignore"],
         shell: false,
@@ -264,7 +285,7 @@ export function readHermesQuotaSnapshot(options: ReadHermesQuotaOptions): Promis
     child.on("close", (code) => {
       if (code !== 0) return finish(null);
       try {
-        finish(parseHermesQuotaSnapshot(JSON.parse(stdout.trim())));
+        finish(parse(JSON.parse(stdout.trim())));
       } catch {
         finish(null);
       }

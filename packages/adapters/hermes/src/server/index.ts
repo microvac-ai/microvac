@@ -11,6 +11,8 @@ export {
   hermesQuotaProfileForAgent,
   parseHermesQuotaSnapshot,
   readHermesQuotaSnapshot,
+  readHermesQuotaIdentities,
+  type HermesQuotaIdentity,
   type HermesQuotaAccount,
   type HermesQuotaProfile,
   type HermesQuotaSnapshot,

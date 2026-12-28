@@ -14,6 +14,7 @@ import {
   hermesQuotaProfileForAgent,
   parseHermesQuotaSnapshot,
   readHermesQuotaSnapshot,
+  readHermesQuotaIdentities,
   stripMicrovacQuotaLines,
 } from "./quota.js";
 
@@ -210,6 +211,24 @@ describe("readHermesQuotaSnapshot", () => {
     expect(await readHermesQuotaSnapshot({ hermesHome: "/p", hermesCommand: "hermes" })).toBeNull();
     respond(JSON.stringify({ version: 2 }), 0);
     expect(await readHermesQuotaSnapshot({ hermesHome: "/p", hermesCommand: "hermes" })).toBeNull();
+  });
+
+  test("reads a strict current identity inventory and rejects malformed output", async () => {
+    const inventory = { version: 1, accounts: [{ provider: "anthropic", identity: "fp:one" }] };
+    respond(JSON.stringify(inventory), 0);
+    expect(await readHermesQuotaIdentities({ hermesHome: "/p", hermesCommand: "hermes" })).toEqual(inventory.accounts);
+    expect(spawnMock.mock.calls[0][1]).toEqual(["microvac", "quota", "--json", "--identities"]);
+    for (const invalid of [
+      { version: 2, accounts: inventory.accounts },
+      { version: 1, accounts: [{ provider: "anthropic", identity: null }] },
+      { version: 1, accounts: [{ provider: "", identity: "fp:one" }] },
+      { version: 1, accounts: [] },
+    ]) {
+      respond(JSON.stringify(invalid), 0);
+      expect(await readHermesQuotaIdentities({ hermesHome: "/p", hermesCommand: "hermes" })).toBeNull();
+    }
+    respond(JSON.stringify(inventory), 1);
+    expect(await readHermesQuotaIdentities({ hermesHome: "/p", hermesCommand: "hermes" })).toBeNull();
   });
 
   test("returns null when the command cannot start", async () => {
