@@ -1,3 +1,10 @@
+# [0.2.0-rc.150](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.149...microvac-v0.2.0-rc.150) (2026-12-28)
+
+
+### Features
+
+* **publications:** decide advance requests ([bd12639](https://github.com/microvac-ai/microvac/commit/bd126394a009cc5395432dd26d6fff29726972d2))
+
 # [0.2.0-rc.149](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.148...microvac-v0.2.0-rc.149) (2026-12-28)
 
 
