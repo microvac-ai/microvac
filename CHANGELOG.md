@@ -1,3 +1,10 @@
+# [0.2.0-rc.149](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.148...microvac-v0.2.0-rc.149) (2026-12-28)
+
+
+### Bug Fixes
+
+* **publications:** require approval for earlier dates ([6f3a571](https://github.com/microvac-ai/microvac/commit/6f3a5715ebd2270a6ea47db70bd6554947f9b84d))
+
 # [0.2.0-rc.148](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.147...microvac-v0.2.0-rc.148) (2026-12-27)
 
 
