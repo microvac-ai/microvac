@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { mkdtemp, mkdir, rm, stat, symlink, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, readlink, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { eq } from "drizzle-orm";
@@ -49,6 +49,34 @@ it("repairs an idle profile at startup and again before a real adapter quota com
     const rows = await db.select().from(hermesQuotaReadings).where(eq(hermesQuotaReadings.companyId, companyId));
     expect(rows).toHaveLength(1);
     expect(rows[0]?.usedPercent).toBe(42);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+}, 90_000);
+
+it("preserves an operator plugin directory and an opted-out broken link during reconciliation", async () => {
+  const root = await mkdtemp(path.join(tmpdir(), "hermes-quota-operator-"));
+  try {
+    const operatorHome = path.join(root, "operator");
+    const optedOutHome = path.join(root, "opted-out");
+    const operatorPlugin = path.join(operatorHome, "plugins", "microvac-guard");
+    const optedOutPlugin = path.join(optedOutHome, "plugins", "microvac-guard");
+    const oldTarget = path.join(root, "removed-plugin");
+    await mkdir(operatorPlugin, { recursive: true });
+    await writeFile(path.join(operatorPlugin, "operator-owned"), "preserve me");
+    await mkdir(path.dirname(optedOutPlugin), { recursive: true });
+    await symlink(oldTarget, optedOutPlugin);
+
+    const companyId = randomUUID();
+    await db.insert(companies).values({ id: companyId, name: "Quota operator integration", issuePrefix: companyId.slice(0, 4).toUpperCase() });
+    await db.insert(agents).values([
+      { companyId, name: "Operator profile", status: "idle", adapterType: "hermes_local", adapterConfig: { env: { HERMES_HOME: operatorHome } } },
+      { companyId, name: "Opted out profile", status: "idle", adapterType: "hermes_local", adapterConfig: { env: { HERMES_HOME: optedOutHome }, fleetSkills: false } },
+    ]);
+
+    await reconcileHermesFleetProfiles(db);
+    expect(await readFile(path.join(operatorPlugin, "operator-owned"), "utf8")).toBe("preserve me");
+    expect(await readlink(optedOutPlugin)).toBe(oldTarget);
   } finally {
     await rm(root, { recursive: true, force: true });
   }
