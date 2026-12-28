@@ -343,6 +343,27 @@ class CliTest(unittest.TestCase):
 
 
 class HermesUsageTest(unittest.TestCase):
+    def test_identity_probe_rejects_live_pool_entry_without_token(self):
+        auth = types.ModuleType("hermes_cli.auth")
+        auth.read_credential_pool = lambda: {"openai-codex": [{"id": "missing"}]}
+        provider = types.ModuleType("hermes_cli.runtime_provider")
+        provider.resolve_requested_provider = lambda _: "openai-codex"
+        pool = types.ModuleType("agent.credential_pool")
+        pool.STATUS_DEAD = "dead"
+        pool.PooledCredential = SimpleNamespace(from_dict=lambda *_: SimpleNamespace(
+            last_status="active", runtime_api_key=None, source="manual", runtime_base_url=None))
+        api = mg_quota.HermesUsage.__new__(mg_quota.HermesUsage)
+        modules = {"hermes_cli": types.ModuleType("hermes_cli"), "hermes_cli.auth": auth,
+                   "hermes_cli.runtime_provider": provider, "agent": types.ModuleType("agent"),
+                   "agent.credential_pool": pool}
+        out, err = io.StringIO(), io.StringIO()
+        with mock.patch.dict(sys.modules, modules), mock.patch.object(api, "_has_usage", side_effect=lambda slug: slug == "openai-codex"), \
+                mock.patch.object(api, "_ambient_token", return_value=None):
+            code = mg_quota.handle_cli(SimpleNamespace(microvac_command="quota", identities=True), lambda: api, out, err)
+            self.assertEqual(api.credentials(), [])
+        self.assertNotEqual(code, 0)
+        self.assertEqual(out.getvalue(), "")
+
     def test_identity_probe_rejects_provider_resolution_failure(self):
         auth = types.ModuleType("hermes_cli.auth")
         auth.read_credential_pool = lambda: {}

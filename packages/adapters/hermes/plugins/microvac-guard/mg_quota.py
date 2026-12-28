@@ -347,6 +347,8 @@ class HermesUsage:
                     token = str(get_env_prefer_dotenv(entry.source.removeprefix("env:")) or "").strip()
                 if token:
                     found.append(Credential(slug, token, entry.runtime_base_url or None))
+                elif strict:
+                    raise ValueError("active pool credential has no token")
             except Exception:  # noqa: BLE001 — une ligne illisible n'empêche pas les autres
                 if strict:
                     raise
