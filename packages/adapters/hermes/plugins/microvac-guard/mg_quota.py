@@ -295,6 +295,8 @@ class HermesUsage:
             if strict_pool:
                 raise
             pooled = {}
+        if strict_pool and pooled.get("anthropic"):
+            raise ValueError("Anthropic pool identities cannot be inventoried safely")
         configured = None
         try:
             from hermes_cli.runtime_provider import resolve_requested_provider  # type: ignore[import-not-found]
