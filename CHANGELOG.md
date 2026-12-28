@@ -1,3 +1,11 @@
+# [0.2.0-rc.151](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.150...microvac-v0.2.0-rc.151) (2026-12-28)
+
+
+### Bug Fixes
+
+* **heartbeat:** stop quota_budget_wait from auto-continuing via recovery sweep ([#514](https://github.com/microvac-ai/microvac/issues/514)) ([aeb9e9e](https://github.com/microvac-ai/microvac/commit/aeb9e9e99a9d940d99d11069dd9fd1edf48e70ac))
+* **microvac:** replace loader-entry publications authority with fiber identity (MON-2083) ([#479](https://github.com/microvac-ai/microvac/issues/479)) ([15cee41](https://github.com/microvac-ai/microvac/commit/15cee411d3d16a0cde69d7cdfe67b4ec1610a6f2))
+
 # [0.2.0-rc.150](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.149...microvac-v0.2.0-rc.150) (2026-12-28)
 
 
