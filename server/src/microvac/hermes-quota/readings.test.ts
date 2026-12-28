@@ -300,6 +300,16 @@ describe("Hermes quota poll (ADR 0041)", () => {
     expect(rows.find((row) => row.identity === "fresh")).toMatchObject({ usedPercent: 90, fetchedAt: now });
   });
 
+  it("does not invent a measurement time when a snapshot timestamp is invalid", async () => {
+    const companyId = await makeCompany();
+    const hermesHome = `/profiles/${randomUUID()}`;
+    const now = new Date();
+    const reading = snapshot({ fetchedAt: now, accounts: [{ provider: "anthropic", identity: "account", windows: [{ key: "5h", windowSec: 18_000, usedPercent: 10 }] }] });
+    reading.fetchedAt = "invalid";
+    await upsertHermesQuotaSnapshot(db, { companyId, hermesHome, source: "poll", snapshot: reading, now });
+    expect(await db.select().from(hermesQuotaReadings).where(eq(hermesQuotaReadings.companyId, companyId))).toHaveLength(0);
+  });
+
   it("rejects future-dated account readings instead of extending their freshness", async () => {
     const companyId = await makeCompany();
     const hermesHome = `/profiles/${randomUUID()}`;

@@ -125,8 +125,8 @@ export async function upsertHermesQuotaSnapshot(db: Db, input: {
   const now = input.now ?? new Date();
   let written = 0;
   for (const window of snapshotWindows(input.snapshot)) {
-    const fetchedAt = window.fetchedAt ?? validDate(input.snapshot.fetchedAt) ?? now;
-    if (fetchedAt.getTime() > Date.now()) continue;
+    const fetchedAt = window.fetchedAt ?? validDate(input.snapshot.fetchedAt);
+    if (!fetchedAt || fetchedAt.getTime() > Date.now()) continue;
     await db
       .insert(hermesQuotaReadings)
       .values({
