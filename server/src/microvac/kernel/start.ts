@@ -26,7 +26,7 @@ import { corePort } from "./core-port.js";
 import { probeMonitorsPort } from "../probe-monitors/port.js";
 import { prCiMonitorPort } from "../pr-ci-monitor/registration-port.js";
 import { secretRequestPort } from "../secret-requests/port.js";
-import { publicationsPort } from "../publications/port.js";
+import { publicationsPort, resolveTrustedPublicationsApply } from "../publications/port.js";
 import { microvacPortsPlugin } from "./ports.js";
 import { watchPlanPort } from "../watch-plan/port.js";
 import { MICROVAC_MARKETPLACE_PLUGIN_NAME } from "@paperclipai/shared";
@@ -147,18 +147,6 @@ export async function startMicrovacServer<T extends LegacyServer>(options: Micro
     const taskRoutingStore = new TaskRoutingSettingsStore(path.join(path.dirname(options.configPath), TASK_ROUTING_STORE_FILENAME));
     root.effect(() => mountTaskRoutingStore(taskRoutingStore), "microvac/task-routing-store");
     const daneelRegistryFile = path.join(path.dirname(options.configPath), DANEEL_REGISTRY_FILENAME);
-    root.plugin(
-      microvacPortsPlugin({
-        taskRoutingPort: taskRoutingPort(taskRoutingStore),
-        corePort: corePort(path.dirname(options.configPath)),
-        publicationsPort: publicationsPort(),
-        probeMonitorsPort: probeMonitorsPort(),
-        prCiMonitorPort: prCiMonitorPort(),
-        secretRequestPort: secretRequestPort(),
-        watchPlanPort: watchPlanPort(),
-        daneelPort: daneelPort(daneelRegistryFile),
-      }),
-    );
     // The first plugin extracted from upstream: mounted directly on the root
     // (not through the Loader/microvac.yml) so it is registered before the
     // legacy server starts (ADR 0008). Activable from Settings > Plugins
@@ -189,6 +177,25 @@ export async function startMicrovacServer<T extends LegacyServer>(options: Micro
     );
     configLoaded = (async () => {
       await root.plugin(Loader, { baseUrl: SERVER_PACKAGE_URL });
+      // `publicationsPort`'s caller-identity check (MON-2083) needs the
+      // trusted plugin's own `apply` reference resolved through the loader's
+      // own `import()` (never a static or dynamic import in this module; see
+      // `resolveTrustedPublicationsApply`'s doc), so ports mount here, right
+      // after `Loader` and strictly before any entry (including
+      // `microvac.yml`'s own) can start a plugin that opens one.
+      const publicationsTrustedApply = await resolveTrustedPublicationsApply(root.loader);
+      root.plugin(
+        microvacPortsPlugin({
+          taskRoutingPort: taskRoutingPort(taskRoutingStore),
+          corePort: corePort(path.dirname(options.configPath)),
+          publicationsPort: publicationsPort(publicationsTrustedApply, root.loader),
+          probeMonitorsPort: probeMonitorsPort(),
+          prCiMonitorPort: prCiMonitorPort(),
+          secretRequestPort: secretRequestPort(),
+          watchPlanPort: watchPlanPort(),
+          daneelPort: daneelPort(daneelRegistryFile),
+        }),
+      );
       root.loader.builtins[PUSH_PLUGIN_NAME] = pushNotificationsPlugin(
         path.join(path.dirname(options.configPath), PUSH_STORE_FILENAME),
       );
