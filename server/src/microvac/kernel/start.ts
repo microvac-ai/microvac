@@ -184,7 +184,7 @@ export async function startMicrovacServer<T extends LegacyServer>(options: Micro
         microvacPortsPlugin({
           taskRoutingPort: taskRoutingPort(taskRoutingStore),
           salesPort: salesPort(salesStore),
-          publicationsPort: publicationsPort(publicationsTrustedApply),
+          publicationsPort: publicationsPort(publicationsTrustedApply, root.loader),
           probeMonitorsPort: probeMonitorsPort(),
           prCiMonitorPort: prCiMonitorPort(),
           secretRequestPort: secretRequestPort(),

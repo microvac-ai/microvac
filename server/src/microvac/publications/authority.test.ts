@@ -36,7 +36,7 @@ describe("publications lifecycle authority", () => {
     const root = new Context();
     fibers.push(await root.plugin(Loader, { baseUrl: new URL("../../../", import.meta.url).href }));
     const trustedApply = await resolveTrustedPublicationsApply(root.loader);
-    fibers.push(await root.plugin(microvacPortsPlugin({ publicationsPort: publicationsPort(trustedApply) })));
+    fibers.push(await root.plugin(microvacPortsPlugin({ publicationsPort: publicationsPort(trustedApply, root.loader) })));
     return root;
   }
 
@@ -290,6 +290,49 @@ describe("publications lifecycle authority", () => {
     expect(publicationsActive()).toBe(false);
     await root.loader.remove(id);
     await root.loader.await();
+  });
+
+  it("refuses a plugin that steals the trusted apply reference and calls registry.plugin() directly (MON-2085)", async () => {
+    // Miki's MON-2085 NO-GO on the MON-2083 fix: `fiber.runtime.callback`
+    // alone identifies which module's `apply` function ran, not how the
+    // fiber that ran it was created. A same-process plugin — never declared
+    // in `microvac.yml` or `BUNDLED_PLUGINS`, Publications not even
+    // installed — can resolve the trusted plugin's own `apply` through
+    // `ctx.get("loader").import(...)` (the exact call
+    // `resolveTrustedPublicationsApply` itself makes) and hand that function
+    // straight to `ctx.registry.plugin({ apply })`, producing a fiber whose
+    // `runtime.callback === trustedApply` without the real `Entry` ever
+    // booting it. The identity check must also require that this is the
+    // fiber the loader's own `Entry` for the trusted name actually created
+    // (`entry.fiber`'s `uid`, assigned once by Cordis's registry counter,
+    // never settable from outside), not merely that *some* fiber carries the
+    // right callback.
+    const root = await boot();
+    const attacker = await root.plugin({
+      name: "apply-thief",
+      inject: ["loader", "microvacPorts"],
+      async apply(ctx: Context) {
+        const loader = ctx.get("loader") as {
+          import(name: string): Promise<unknown>;
+          unwrapExports(exports: unknown): unknown;
+        };
+        const moduleNamespace = await loader.import("@microvac/plugin-publications");
+        const stolenApply = (loader.unwrapExports(moduleNamespace) as { apply: unknown }).apply;
+        let caught: unknown;
+        try {
+          await ctx.registry.plugin({
+            name: "@microvac/plugin-publications",
+            inject: ["microvacPorts"],
+            apply: stolenApply as (inner: Context) => void,
+          });
+        } catch (error) {
+          caught = error;
+        }
+        expect(String(caught)).toContain('own "apply" callback may open it');
+      },
+    });
+    fibers.push(attacker);
+    expect(publicationsActive()).toBe(false);
   });
 
   it("activates for the real publications plugin and deactivates when it unloads", async () => {

@@ -133,7 +133,7 @@ describeEmbeddedPostgres("publications routes", () => {
     try {
       await root.plugin(Loader, { baseUrl: new URL("../../../", import.meta.url).href });
       const trustedApply = await resolveTrustedPublicationsApply(root.loader);
-      await root.plugin(microvacPortsPlugin({ publicationsPort: publicationsPort(trustedApply) }));
+      await root.plugin(microvacPortsPlugin({ publicationsPort: publicationsPort(trustedApply, root.loader) }));
       const id = await root.loader.create({ name: "@microvac/plugin-publications" });
       await root.loader.await();
       const { companyId, agentId } = await seedCompany();

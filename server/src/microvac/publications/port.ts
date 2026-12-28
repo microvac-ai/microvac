@@ -681,6 +681,56 @@ export async function resolveTrustedPublicationsApply(loader: {
 const FIBER_STATE_LOADING = 1;
 
 /**
+ * The subset of `Entry`/`EntryTree` `publicationsPort` reads to confirm a
+ * caller's fiber is the one the `Loader` itself booted for
+ * `TRUSTED_PLUGIN_NAME`, not merely a fiber carrying the right callback
+ * (MON-2085; see `bootedByTrustedEntry`'s doc below).
+ */
+interface TrustedEntryLoader {
+  entries(): Iterable<{ options: { name: string }; fiber?: { uid?: number | null } }>;
+}
+
+/**
+ * MON-2085 (independent security review, round 1 of PR #479): checking only
+ * `owner.fiber.runtime?.callback === trustedApply` is not enough. Cordis's
+ * `RegistryService.plugin()` derives that callback from the plugin object it
+ * is handed (`this.resolve(plugin)`), by reference — so any same-process
+ * plugin that resolves the trusted module's `apply` the same way
+ * `resolveTrustedPublicationsApply()` does (nothing secret about that path)
+ * and then calls `ctx.registry.plugin({ apply: thatSameFunction })` itself
+ * gets a *different* fiber whose `runtime.callback` nonetheless compares
+ * equal, without the real `Entry` for `TRUSTED_PLUGIN_NAME` ever booting it
+ * — even if Publications was never installed at all.
+ *
+ * This closes that gap by requiring the caller's fiber to be the *exact*
+ * fiber object the `Loader`'s own `Entry` for `TRUSTED_PLUGIN_NAME` created:
+ * `Entry._init()` (`@deepseek-ai/cordis-plugin-loader`) sets `entry.fiber`
+ * to whatever `ctx.registry.plugin()` returned for that entry's own import,
+ * and each `Fiber` receives a `uid` assigned once, synchronously, from the
+ * registry's own counter (`this.uid = parent.registry.counter`) — never
+ * settable, forgeable, or reusable from outside Cordis. Matching
+ * `owner.fiber.uid` against `entry.fiber.uid` therefore proves this fiber is
+ * the one and only fiber booted by that specific `Entry`, not merely a
+ * fiber that carries the same callback reference or the same (self-asserted
+ * or replayed) `Entry`/context bookkeeping that MON-1988/MON-1993/MON-1996/
+ * MON-2004/MON-2014 already showed is forgeable or replayable.
+ *
+ * `uid` is `null` on a disposed fiber (a disabled or torn-down entry, as in
+ * the MON-2004 scenario): comparing against `owner.fiber.uid`, which is
+ * always a fresh non-null number while that fiber is still running its own
+ * `apply()` (the only place `activate()` can be called, enforced by the
+ * `FIBER_STATE_LOADING` check below), means a stale disposed `entry.fiber`
+ * can never match a live caller.
+ */
+function bootedByTrustedEntry(loader: TrustedEntryLoader, fiberUid: number | null | undefined): boolean {
+  if (fiberUid === null || fiberUid === undefined) return false;
+  for (const entry of loader.entries()) {
+    if (entry.options.name === TRUSTED_PLUGIN_NAME && entry.fiber?.uid === fiberUid) return true;
+  }
+  return false;
+}
+
+/**
  * The `publicationsPort` factory `microvacPorts` declares (MON-1837). Any
  * plugin that injects `microvacPorts` can call `open("publicationsPort")`;
  * without an identity check here, that plugin would get the same
@@ -689,26 +739,31 @@ const FIBER_STATE_LOADING = 1;
  * except the one plugin this port exists for.
  *
  * `trustedApply` is resolved once at kernel start by
- * `resolveTrustedPublicationsApply()` and passed in here; the identity check
- * compares `owner.fiber.runtime?.callback` against it, not `owner.fiber.name`
- * nor any Cordis `Loader` bookkeeping: `Fiber.name` is copied straight from
- * whatever the loaded plugin declares itself to be, so it is self-asserted,
- * not a provenance guarantee — an impostor can simply declare itself
- * `"@microvac/plugin-publications"` too (MON-1949), including synchronously
- * during its own startup (MON-1983), or have the `Loader` import it from a
- * different specifier under the same declared name (`authority.test.ts`,
- * "refuses a plugin the loader imported from a different specifier"). An
- * impostor can likewise forge or replay the loader's own `Entry` object
- * (MON-1988, MON-1993, MON-1996, MON-2004) or exploit the async window
- * between an entry's module import and its synchronous `registry.plugin()`
- * call (MON-2014) — none of that forges `Fiber.runtime.callback`, which is
- * set once, synchronously, from the exact function reference passed to
- * `registry.plugin()`, and an impostor's own plugin object always carries
- * its own, different `apply` function, loader bookkeeping aside.
+ * `resolveTrustedPublicationsApply()` and passed in here; `loader` is the
+ * same root `Loader` instance (captured directly by `kernel/start.ts`, never
+ * read off the caller's own context — the caller is never required to
+ * `inject: ["loader"]` to be checked). The identity check requires both:
+ * `owner.fiber.runtime?.callback === trustedApply` (`Fiber.name` is
+ * self-asserted, not a provenance guarantee — an impostor can simply declare
+ * itself `"@microvac/plugin-publications"` too, MON-1949, including
+ * synchronously during its own startup, MON-1983, or have the `Loader`
+ * import it from a different specifier under the same declared name,
+ * `authority.test.ts`, "refuses a plugin the loader imported from a
+ * different specifier"), *and* `bootedByTrustedEntry(loader, owner.fiber.uid)`
+ * (MON-2085: the callback check alone does not prove the `Loader`'s own
+ * `Entry` for that name booted this exact fiber — see that function's doc).
+ * Together these resist every variant recorded so far: forged or replayed
+ * `Entry`/context bookkeeping (MON-1988, MON-1993, MON-1996, MON-2004), the
+ * async window between an entry's module import and its synchronous
+ * `registry.plugin()` call (MON-2014), and a same-process plugin reusing the
+ * trusted callback reference outside any `Entry` at all (MON-2085).
  */
-export function publicationsPort(trustedApply: unknown): (owner: Context) => { activate(): () => void } {
+export function publicationsPort(
+  trustedApply: unknown,
+  loader: TrustedEntryLoader,
+): (owner: Context) => { activate(): () => void } {
   return (owner) => {
-    if (owner.fiber.runtime?.callback !== trustedApply) {
+    if (owner.fiber.runtime?.callback !== trustedApply || !bootedByTrustedEntry(loader, owner.fiber.uid)) {
       throw new Error(
         `Microvac port "publicationsPort" refused caller "${owner.fiber.name}": only the loaded ` +
           `"${TRUSTED_PLUGIN_NAME}" module's own "apply" callback may open it`,

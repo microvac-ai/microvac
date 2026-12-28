@@ -8,7 +8,7 @@ import { publicationsActive, publicationsPort, resolveTrustedPublicationsApply }
 async function mountLoaderAndPort(root: Context) {
   await root.plugin(Loader, { baseUrl: new URL("../../../", import.meta.url).href });
   const trustedApply = await resolveTrustedPublicationsApply(root.loader);
-  await root.plugin(microvacPortsPlugin({ publicationsPort: publicationsPort(trustedApply) }));
+  await root.plugin(microvacPortsPlugin({ publicationsPort: publicationsPort(trustedApply, root.loader) }));
 }
 
 describe("publications loader lifecycle", () => {
@@ -18,7 +18,7 @@ describe("publications loader lifecycle", () => {
     try {
       await root.plugin(Loader, { baseUrl: new URL("../../../", import.meta.url).href });
       const trustedApply = await resolveTrustedPublicationsApply(root.loader);
-      const factory = publicationsPort(trustedApply);
+      const factory = publicationsPort(trustedApply, root.loader);
       await root.plugin(microvacPortsPlugin({ publicationsPort: (owner) => {
         handle = factory(owner);
         return handle;
