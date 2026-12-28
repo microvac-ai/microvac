@@ -303,6 +303,26 @@ describe("Hermes quota poll (ADR 0041)", () => {
     expect(rows.map((row) => row.usedPercent)).toEqual([30, 30]);
   });
 
+  it("reads directly when the current identity differs from historical shared identities", async () => {
+    const companyId = await makeCompany();
+    const homes = [0, 1].map(() => `/profiles/${randomUUID()}`);
+    for (const hermesHome of homes) await makeAgent(companyId, "hermes_local", { hermesHome });
+    await makePolicy(companyId, "company", companyId, "quota_5h", 80);
+    const now = new Date();
+    const account = (identity: string) => [{ provider: "anthropic", identity, windows: [{ key: "5h", windowSec: 18_000, usedPercent: 10 }] }];
+    for (const hermesHome of homes) {
+      await upsertHermesQuotaSnapshot(db, { companyId, hermesHome, source: "poll", snapshot: snapshot({ fetchedAt: new Date(now.getTime() - 60_000), accounts: account("old") }) });
+    }
+    const { adapter, readSnapshot } = fakeAdapter((profile) => homes.includes(profile.hermesHome)
+      ? snapshot({ fetchedAt: now, accounts: account(profile.hermesHome === homes[0] ? "old" : "new") }) : null);
+    adapter.readIdentities = async (profile) => homes.includes(profile.hermesHome)
+      ? [{ provider: "anthropic", identity: profile.hermesHome === homes[0] ? "old" : "new" }] : null;
+    await pollHermesQuotaReadings(db, adapter, now, { lastDirectReadAt: new Map(homes.map((home, index) => [home, index + 1])) });
+    expect(readSnapshot.mock.calls.filter(([profile]) => homes.includes(profile.hermesHome))).toHaveLength(2);
+    const rows = await db.select().from(hermesQuotaReadings).where(and(eq(hermesQuotaReadings.companyId, companyId), eq(hermesQuotaReadings.hermesHome, homes[1]!), eq(hermesQuotaReadings.identity, "new")));
+    expect(rows).toHaveLength(1);
+  });
+
   it("reads directly when current identities cannot be established", async () => {
     const companyId = await makeCompany();
     const homes = [0, 1].map(() => `/profiles/${randomUUID()}`);

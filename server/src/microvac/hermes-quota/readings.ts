@@ -218,12 +218,20 @@ function accountKey(provider: string, identity: string | null): string | null {
   return identity ? `${provider}\u0000${identity}` : null;
 }
 
-async function hasReadableIdentities(adapter: HermesQuotaAdapter, profile: { hermesHome: string; hermesCommand: string }): Promise<boolean> {
-  if (!adapter.readIdentities) return true;
+async function currentAccountKeys(adapter: HermesQuotaAdapter, profile: { hermesHome: string; hermesCommand: string }): Promise<Set<string> | null> {
+  if (!adapter.readIdentities) return null;
   try {
-    return !!(await adapter.readIdentities(profile))?.length;
+    const identities = await adapter.readIdentities(profile);
+    if (!identities?.length) return null;
+    const keys = new Set<string>();
+    for (const { provider, identity } of identities) {
+      const key = accountKey(provider, identity);
+      if (!key) return null;
+      keys.add(key);
+    }
+    return keys;
   } catch {
-    return false;
+    return null;
   }
 }
 
@@ -236,8 +244,9 @@ async function hasReadableIdentities(adapter: HermesQuotaAdapter, profile: { her
  *
  * - profiles are visited least recently read first, so the direct read
  *   rotates and every profile is read in turn (a changed login shows up);
- * - a profile is read when one of its known accounts (from its earlier rows)
- *   has not been read yet in this pass, or when it has no known account;
+ * - when available, current identity probes determine whether this pass has
+ *   already read every account; a failed probe forces a direct read. Adapters
+ *   without probes still use the earlier known accounts;
  * - otherwise it gets a copy of this pass's windows for its accounts, with the
  *   fetch time of the read they come from. An account that answered with an
  *   error counts as read: it is not retried on the next profile.
@@ -302,12 +311,13 @@ export async function pollHermesQuotaReadings(
 
   for (const profile of ordered) {
     const known = knownAccounts.get(profile.hermesHome);
-    const covered = known && !known.unmatched && known.keys.size > 0 && [...known.keys].every((key) => readThisPass.has(key))
-      && await hasReadableIdentities(adapter, profile);
+    const current = adapter.readIdentities ? await currentAccountKeys(adapter, profile) : null;
+    const keys = adapter.readIdentities ? current : known && !known.unmatched ? known.keys : null;
+    const covered = keys && keys.size > 0 && [...keys].every((key) => readThisPass.has(key));
     if (covered) {
       // Copied windows keep the time of the read they come from, one snapshot per fetch.
       const byFetch = new Map<string, HermesQuotaSnapshot["accounts"]>();
-      for (const key of known.keys) {
+      for (const key of keys) {
         const shared = readThisPass.get(key)!;
         if (shared.account.error) continue;
         byFetch.set(shared.fetchedAt, [...(byFetch.get(shared.fetchedAt) ?? []), shared.account]);
