@@ -1,15 +1,19 @@
 import { describe, expect, it } from "vitest";
 import {
+  CONTENT_STAGE_PIPELINE_STATUSES,
   InvalidContentStageTransitionError,
   applyStagedContentWrite,
   approveStage,
+  cancelPublication,
   createContentStagePublication,
+  isContentStageStatus,
   migrateV1PublicationToContentStage,
   nextUnapprovedStage,
   planSend,
   recordStageOutcome,
   reopenRejected,
   rejectCurrentStage,
+  restorePublication,
   reworkCurrentStage,
   stagesForType,
   submitForReview,
@@ -276,4 +280,53 @@ describe("migrateV1PublicationToContentStage (MON-2103 backfill)", () => {
       }),
     ).toEqual({ status, stageApprovals: { text: true } });
   });
+});
+
+describe("cancel and restore (ADR 0042 \"Dates\": an approved content can be cancelled)", () => {
+  it("includes cancelled among the pipeline statuses", () => {
+    expect(CONTENT_STAGE_PIPELINE_STATUSES).toContain("cancelled");
+    expect(isContentStageStatus("cancelled")).toBe(true);
+  });
+
+  it.each(["send_authorization", "scheduled"] as const)("cancels from %s, keeping stage approvals", (status) => {
+    let pub = approveStage(submitForReview(createContentStagePublication("linkedin_text"), { text: "hi" }), "text");
+    expect(pub.status).toBe("send_authorization");
+    if (status === "scheduled") pub = planSend(pub, new Date("2027-02-01T09:00:00Z"));
+    const approvalsBefore = pub.stageApprovals;
+
+    const cancelled = cancelPublication(pub);
+
+    expect(cancelled.status).toBe("cancelled");
+    expect(cancelled.stageApprovals).toEqual(approvalsBefore);
+  });
+
+  it.each(["draft", "in_production", "text_review", "rejected", "published", "to_verify", "failed"] as const)(
+    "refuses to cancel from %s",
+    (status) => {
+      const pub = { type: "linkedin_text", status, stageApprovals: { text: status !== "draft" && status !== "in_production" } } as const;
+      expect(() => cancelPublication(pub)).toThrow(InvalidContentStageTransitionError);
+    },
+  );
+
+  it("restores a cancelled content back to send_authorization, keeping stage approvals", () => {
+    let pub = approveStage(submitForReview(createContentStagePublication("linkedin_text_media"), { text: "hi" }), "text");
+    pub = submitForReview(pub, { text: "hi", media: "https://example.com/image.png" });
+    pub = approveStage(pub, "media");
+    pub = planSend(pub, new Date("2027-02-01T09:00:00Z"));
+    const approvalsBefore = pub.stageApprovals;
+
+    const cancelled = cancelPublication(pub);
+    const restored = restorePublication(cancelled);
+
+    expect(restored.status).toBe("send_authorization");
+    expect(restored.stageApprovals).toEqual(approvalsBefore);
+  });
+
+  it.each(["draft", "in_production", "text_review", "rejected", "send_authorization", "scheduled", "published", "to_verify", "failed"] as const)(
+    "refuses to restore from %s",
+    (status) => {
+      const pub = { type: "linkedin_text", status, stageApprovals: {} } as const;
+      expect(() => restorePublication(pub)).toThrow(InvalidContentStageTransitionError);
+    },
+  );
 });

@@ -57,6 +57,7 @@ export const CONTENT_STAGE_PIPELINE_STATUSES = [
   "rejected",
   "send_authorization",
   "scheduled",
+  "cancelled",
   "published",
   "to_verify",
   "failed",
@@ -223,6 +224,35 @@ export function recordStageOutcome(state: ContentStageState, outcome: ContentSta
     throw new InvalidContentStageTransitionError('Cannot record outcome "published" without a verifiable link; use "to_verify" instead');
   }
   return { ...state, status: outcome };
+}
+
+/**
+ * Cancels a content whose send is authorized or already planned (ADR 0042
+ * "Dates": "an approved content can be cancelled" — "send_authorization |
+ * scheduled --cancel--> cancelled"). Stage approvals are untouched: a
+ * restored content resumes exactly where it was authorized. The caller
+ * (service layer) is responsible for clearing the stored date and
+ * authorization and for not waking any agent at the former deadline — this
+ * pure guard only tracks `status`.
+ */
+export function cancelPublication(state: ContentStageState): ContentStageState {
+  if (state.status !== "send_authorization" && state.status !== "scheduled") {
+    throw new InvalidContentStageTransitionError(`Cannot cancel: publication is at status "${state.status}", expected "send_authorization" or "scheduled"`);
+  }
+  return { ...state, status: "cancelled" };
+}
+
+/**
+ * Restores a cancelled content back to Planning, waiting for a date (ADR
+ * 0042 "Dates": "Restoring sends the content back to Planning, waiting for
+ * a date" — "cancelled --restore--> send_authorization"). Stage approvals
+ * are untouched.
+ */
+export function restorePublication(state: ContentStageState): ContentStageState {
+  if (state.status !== "cancelled") {
+    throw new InvalidContentStageTransitionError(`Cannot restore: publication is at status "${state.status}", expected "cancelled"`);
+  }
+  return { ...state, status: "send_authorization" };
 }
 
 /**
