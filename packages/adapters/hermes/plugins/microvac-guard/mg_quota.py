@@ -300,6 +300,8 @@ class HermesUsage:
             from hermes_cli.runtime_provider import resolve_requested_provider  # type: ignore[import-not-found]
             configured = resolve_requested_provider(None)
         except Exception:  # noqa: BLE001
+            if strict_pool:
+                raise
             configured = None
         providers: list[str] = []
         for slug in (configured, *pooled, *AMBIENT_PROVIDERS):
