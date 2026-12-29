@@ -1454,6 +1454,8 @@ describe("realizeExecutionWorkspace", () => {
   });
 
   it.each([
+    ["remote_ref_not_found", "Paperclip: GitHub capability_missing; continuing without managed credentials.\nfatal: couldn't find remote ref refs/heads/absent-fixture\n", 128],
+    ["unknown", "unexpected error\nfatal: couldn't find remote ref refs/heads/absent-fixture\n", 128],
     ["authentication_failed", "fatal: Authentication failed for 'https://fixture.example.invalid/private-repo'\n", 128],
     ["dns_failure", "fatal: unable to access 'https://fixture.example.invalid/private-repo': Could not resolve host: fixture.example.invalid\n", 128],
     ["unknown", "fatal: Authentication failed for 'https://fixture.example.invalid/private-repo'\nfatal: unable to create local lock\n", 128],
