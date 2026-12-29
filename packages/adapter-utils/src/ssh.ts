@@ -28,6 +28,7 @@ import {
 } from "./runtime-progress.js";
 
 const SSH_STDIN_COMMAND = "IFS= read -r paperclip_ssh_command_b64 || exit 125; paperclip_ssh_command=$(printf '%s' \"$paperclip_ssh_command_b64\" | base64 -d) || exit 125; unset paperclip_ssh_command_b64; eval \"$paperclip_ssh_command\"";
+const SSH_PROFILE_COMMAND = `if command -v bash >/dev/null 2>&1; then exec bash -c ${shellQuote(SSH_STDIN_COMMAND)}; else exec sh -c ${shellQuote(SSH_STDIN_COMMAND)}; fi`;
 
 export interface SshConnectionConfig {
   useHostAuth?: boolean;
@@ -1410,7 +1411,7 @@ export async function runSshCommand(
       "-p",
       String(config.port),
       `${config.username}@${config.host}`,
-      `sh -c ${shellQuote(SSH_STDIN_COMMAND)}`,
+      `sh -c ${shellQuote(SSH_PROFILE_COMMAND)}`,
     );
 
     return await spawnText("ssh", sshArgs, {
@@ -1471,7 +1472,7 @@ export async function buildSshSpawnTarget(input: {
     "-p",
     String(input.spec.port),
     `${input.spec.username}@${input.spec.host}`,
-    `sh -c ${shellQuote(SSH_STDIN_COMMAND)}`,
+    `sh -c ${shellQuote(SSH_PROFILE_COMMAND)}`,
   );
 
   return {

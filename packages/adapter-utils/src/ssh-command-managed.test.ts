@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, readdir, rm, symlink, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -43,6 +43,28 @@ async function runner(fileSync = false) {
 }
 
 describe("SSH command-managed argv", () => {
+  it.each(["spawn", "command"])("loads a bash-specific profile and preserves stdin through %s", async mode => {
+    const home = await mkdtemp(path.join(os.tmpdir(), "ssh-profile-home-"));
+    roots.push(home);
+    await writeFile(path.join(home, ".bashrc"), "values=(first second)\nexport PROFILE_VALUE=${values[1]}\n");
+    vi.stubEnv("HOME", home);
+    const invocation = { command: "sh", args: ["-c", 'printf "%s\\n" "$PROFILE_VALUE"; cat'], stdin: "provider input\n", timeoutMs: 5000 };
+    const result = mode === "spawn" ? await (await runner()).execute(invocation) : await runSshCommand({ host: "fixture.invalid", port: 22, username: "fixture", remoteWorkspacePath: "/tmp", privateKey: null, knownHosts: null, strictHostKeyChecking: true }, 'printf "%s\\n" "$PROFILE_VALUE"; cat', invocation);
+    expect(result.stdout).toBe("second\nprovider input\n");
+  });
+  it("falls back to POSIX sh when bash is unavailable", async () => {
+    const home = await mkdtemp(path.join(os.tmpdir(), "ssh-posix-home-"));
+    const bin = await mkdtemp(path.join(os.tmpdir(), "ssh-posix-bin-"));
+    roots.push(home, bin);
+    await writeFile(path.join(home, ".profile"), "export PROFILE_VALUE=posix\n");
+    await symlink("/bin/sh", path.join(bin, "sh"));
+    await symlink("/usr/bin/base64", path.join(bin, "base64"));
+    vi.stubEnv("HOME", home);
+    vi.stubEnv("PATH", bin);
+    const result = await runSshCommand({ host: "fixture.invalid", port: 22, username: "fixture", remoteWorkspacePath: "/tmp", privateKey: null, knownHosts: null, strictHostKeyChecking: true }, 'printf "%s\\n" "$PROFILE_VALUE"');
+    expect(result.stdout).toBe("posix\n");
+  });
+
   it("opts into bounded streaming archive transfer without changing ordinary SSH runners", async () => {
     const plain = await runner();
     expect(plain.syncIn).toBeUndefined();
