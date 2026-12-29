@@ -495,8 +495,8 @@ describe("quota budget admission for hermes_local agents (ADR 0041)", () => {
     const run = await seedRun(agent.companyId, agent.id);
     const deps = makeDeps(hermesQuota);
     const deferred = await createQuotaBudgetWait(db, deps as never).deferRunForQuotaBudget(run, agent, { resumingAdmittedRun: false, conversation: false });
-    const call = deps.setRunStatusIfRunning.mock.calls[0] as unknown as [string, string, { resultJson: { quotaBudgetWait: Record<string, unknown> } }] | undefined;
-    return { deferred, wait: call?.[2].resultJson.quotaBudgetWait ?? null };
+    const call = deps.setRunStatusIfRunning.mock.calls[0] as unknown as [string, string, { error: string; resultJson: { quotaBudgetWait: Record<string, unknown> } }] | undefined;
+    return { deferred, wait: call?.[2].resultJson.quotaBudgetWait ?? null, error: call?.[2].error ?? null };
   }
 
   async function hermesFixture(threshold: number) {
@@ -546,6 +546,26 @@ describe("quota budget admission for hermes_local agents (ADR 0041)", () => {
     expect((await admit(agentId, adapter)).deferred).toBe(true);
     await upsertHermesQuotaSnapshot(db, { companyId, hermesHome, source: "poll", snapshot: reading("openai-codex", 10, new Date(), resetsAt) });
     expect((await admit(agentId, adapter)).deferred).toBe(false);
+  });
+
+  it("reports an account read failure only for the affected provider at admission", async () => {
+    const companyId = await makeCompany();
+    const hermesHome = `/profiles/${randomUUID()}`;
+    const anthropic = await makeAgent(companyId, "hermes_local", { hermesHome, provider: "anthropic" });
+    const codex = await makeAgent(companyId, "hermes_local", { hermesHome, provider: "openai-codex" });
+    await makePolicy(companyId, "company", companyId, "quota_5h", 70);
+    const { adapter } = fakeAdapter((profile) => profile.hermesHome === hermesHome ? snapshot({ fetchedAt: new Date(), accounts: [
+      { provider: "anthropic", identity: "a", error: "private provider detail" },
+    ] }) : null);
+    await pollHermesQuotaReadings(db, adapter);
+    const failed = await admit(anthropic.id, adapter);
+    const missing = await admit(codex.id, adapter);
+    expect(failed.deferred).toBe(true);
+    expect(missing.deferred).toBe(true);
+    expect(failed.error).toContain("an account quota request failed");
+    expect(failed.error).not.toContain("private provider detail");
+    expect(missing.error).toContain("no reading from Hermes");
+    expect(missing.error).not.toContain("an account quota request failed");
   });
 
   it("holds when the only reading is for another provider or another profile", async () => {
