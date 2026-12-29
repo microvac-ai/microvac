@@ -14,6 +14,7 @@ import {
   hermesQuotaProfileForAgent,
   parseHermesQuotaSnapshot,
   readHermesQuotaSnapshot,
+  readHermesQuotaSnapshotResult,
   readHermesQuotaIdentities,
   stripMicrovacQuotaLines,
 } from "./quota.js";
@@ -202,6 +203,24 @@ describe("readHermesQuotaSnapshot", () => {
     expect(options.env.HERMES_HOME).toBe("/p");
     expect(options.env.EXTRA).toBe("1");
     expect(options.shell).toBe(false);
+  });
+
+  test("classifies a failed quota command without exposing its output", async () => {
+    respond("sensitive-output", 2);
+    expect(await readHermesQuotaSnapshotResult({ hermesHome: "/p", hermesCommand: "hermes" }))
+      .toEqual({ ok: false, reason: "command_failed" });
+    respond("sensitive-output", 0);
+    expect(await readHermesQuotaSnapshotResult({ hermesHome: "/p", hermesCommand: "hermes" }))
+      .toEqual({ ok: false, reason: "invalid_output" });
+    spawnMock.mockImplementation(() => { throw new Error("sensitive-error"); });
+    expect(await readHermesQuotaSnapshotResult({ hermesHome: "/p", hermesCommand: "hermes" }))
+      .toEqual({ ok: false, reason: "spawn_failed" });
+    vi.useFakeTimers();
+    const child = fakeChild();
+    spawnMock.mockImplementation(() => child);
+    const pending = readHermesQuotaSnapshotResult({ hermesHome: "/p", hermesCommand: "hermes", timeoutMs: 1 });
+    await vi.advanceTimersByTimeAsync(1);
+    expect(await pending).toEqual({ ok: false, reason: "timeout" });
   });
 
   test("returns null on a non-zero exit, unparsable output or a non-contract snapshot", async () => {

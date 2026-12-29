@@ -221,8 +221,17 @@ export interface ReadHermesQuotaOptions {
  * snapshot, or null on any failure (spawn error, timeout, non-zero exit,
  * output that is not the contract): no reading.
  */
-export function readHermesQuotaSnapshot(options: ReadHermesQuotaOptions): Promise<HermesQuotaSnapshot | null> {
-  return readQuotaCommand(options, [], parseHermesQuotaSnapshot);
+export type HermesQuotaReadFailure = "spawn_failed" | "timeout" | "output_too_large" | "command_failed" | "invalid_output";
+export type HermesQuotaReadResult = { ok: true; snapshot: HermesQuotaSnapshot } | { ok: false; reason: HermesQuotaReadFailure };
+
+export async function readHermesQuotaSnapshot(options: ReadHermesQuotaOptions): Promise<HermesQuotaSnapshot | null> {
+  const result = await readHermesQuotaSnapshotResult(options);
+  return result.ok ? result.snapshot : null;
+}
+
+export async function readHermesQuotaSnapshotResult(options: ReadHermesQuotaOptions): Promise<HermesQuotaReadResult> {
+  const result = await readQuotaCommandResult(options, [], parseHermesQuotaSnapshot);
+  return result.ok ? { ok: true, snapshot: result.value } : result;
 }
 
 export type HermesQuotaIdentity = { provider: string; identity: string };
@@ -242,18 +251,23 @@ export function readHermesQuotaIdentities(options: ReadHermesQuotaOptions): Prom
   });
 }
 
-function readQuotaCommand<T>(options: ReadHermesQuotaOptions, args: string[], parse: (value: unknown) => T | null): Promise<T | null> {
+async function readQuotaCommand<T>(options: ReadHermesQuotaOptions, args: string[], parse: (value: unknown) => T | null): Promise<T | null> {
+  const result = await readQuotaCommandResult(options, args, parse);
+  return result.ok ? result.value : null;
+}
+
+function readQuotaCommandResult<T>(options: ReadHermesQuotaOptions, args: string[], parse: (value: unknown) => T | null): Promise<{ ok: true; value: T } | { ok: false; reason: HermesQuotaReadFailure }> {
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   return new Promise((resolve) => {
     let settled = false;
     let stdout = "";
     let size = 0;
     let timer: NodeJS.Timeout | undefined;
-    const finish = (snapshot: T | null) => {
+    const finish = (result: { ok: true; value: T } | { ok: false; reason: HermesQuotaReadFailure }) => {
       if (settled) return;
       settled = true;
       if (timer) clearTimeout(timer);
-      resolve(snapshot);
+      resolve(result);
     };
     let child: ReturnType<typeof spawn>;
     try {
@@ -264,30 +278,31 @@ function readQuotaCommand<T>(options: ReadHermesQuotaOptions, args: string[], pa
         windowsHide: true,
       });
     } catch {
-      finish(null);
+      finish({ ok: false, reason: "spawn_failed" });
       return;
     }
     timer = setTimeout(() => {
       child.kill("SIGKILL");
-      finish(null);
+      finish({ ok: false, reason: "timeout" });
     }, timeoutMs);
     child.stdout?.setEncoding("utf8");
     child.stdout?.on("data", (chunk: string) => {
       size += Buffer.byteLength(chunk);
       if (size > MAX_OUTPUT_BYTES) {
         child.kill("SIGKILL");
-        finish(null);
+        finish({ ok: false, reason: "output_too_large" });
         return;
       }
       stdout += chunk;
     });
-    child.on("error", () => finish(null));
+    child.on("error", () => finish({ ok: false, reason: "spawn_failed" }));
     child.on("close", (code) => {
-      if (code !== 0) return finish(null);
+      if (code !== 0) return finish({ ok: false, reason: "command_failed" });
       try {
-        finish(parse(JSON.parse(stdout.trim())));
+        const value = parse(JSON.parse(stdout.trim()));
+        finish(value === null ? { ok: false, reason: "invalid_output" } : { ok: true, value });
       } catch {
-        finish(null);
+        finish({ ok: false, reason: "invalid_output" });
       }
     });
   });

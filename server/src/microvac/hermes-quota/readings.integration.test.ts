@@ -3,8 +3,9 @@ import { mkdtemp, mkdir, readFile, readlink, rm, stat, symlink, writeFile } from
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { eq } from "drizzle-orm";
-import { afterAll, beforeAll, expect, it } from "vitest";
-import { agents, budgetPolicies, companies, createDb, hermesQuotaReadings, type Db } from "@paperclipai/db";
+import { afterAll, beforeAll, expect, it, vi } from "vitest";
+import { agents, budgetPolicies, companies, createDb, heartbeatRuns, hermesQuotaReadings, type Db } from "@paperclipai/db";
+import { createQuotaBudgetWait } from "../../services/heartbeat/quota-budget-admission.js";
 import { startEmbeddedPostgresTestDatabase } from "@paperclipai/db/test-embedded-postgres";
 import { pollHermesQuotaReadings, reconcileHermesFleetProfiles } from "./readings.js";
 
@@ -19,6 +20,36 @@ beforeAll(async () => {
 afterAll(async () => {
   await database?.cleanup();
 });
+
+it("reports a failed quota command at admission without exposing its output", async () => {
+  const root = await mkdtemp(path.join(tmpdir(), "hermes-quota-failure-"));
+  try {
+    const home = path.join(root, "profile");
+    const command = path.join(root, "hermes");
+    await writeFile(command, "#!/bin/sh\necho sensitive-output >&2\nexit 2\n", { mode: 0o700 });
+    const companyId = randomUUID();
+    await db.insert(companies).values({ id: companyId, name: "Quota failure integration", issuePrefix: companyId.slice(0, 4).toUpperCase() });
+    const [agent] = await db.insert(agents).values({ companyId, name: "Test agent", status: "idle", adapterType: "hermes_local", adapterConfig: { env: { HERMES_HOME: home }, hermesCommand: command } }).returning();
+    await db.insert(budgetPolicies).values({ companyId, scopeType: "agent", scopeId: agent!.id, metric: "quota_percent", windowKind: "quota_5h", amount: 80 });
+    await pollHermesQuotaReadings(db);
+    const [run] = await db.insert(heartbeatRuns).values({ companyId, agentId: agent!.id, status: "running", invocationSource: "automation", triggerDetail: "system" }).returning();
+    const deps = {
+      setRunStatusIfRunning: vi.fn(async (_id: string, _status: "cancelled", _patch: unknown) => ({ updated: true, run: undefined })),
+      setWakeupStatus: vi.fn(async () => undefined),
+      appendRunEvent: vi.fn(async () => undefined),
+      scheduleBoundedRetryForRun: vi.fn(async () => ({ outcome: "scheduled" as const })),
+      releaseIssueExecutionAndPromote: vi.fn(async () => undefined),
+      finalizeAgentStatus: vi.fn(async () => undefined),
+    };
+    expect(await createQuotaBudgetWait(db, deps).deferRunForQuotaBudget(run!, agent!, { resumingAdmittedRun: false, conversation: false })).toBe(true);
+    const patch = deps.setRunStatusIfRunning.mock.calls[0]?.[2] as unknown as { error: string };
+    expect(patch.error).toContain("command failed");
+    expect(patch.error).not.toContain("sensitive-output");
+    await db.update(agents).set({ status: "terminated" }).where(eq(agents.id, agent!.id));
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+}, 90_000);
 
 it("repairs an idle profile at startup and again before a real adapter quota command", async () => {
   const root = await mkdtemp(path.join(tmpdir(), "hermes-quota-binding-"));

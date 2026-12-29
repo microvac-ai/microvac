@@ -25,6 +25,18 @@ import { hermesQuotaAdapter, type HermesQuotaAdapter, type HermesQuotaSnapshot }
 
 export const HERMES_LOCAL_ADAPTER_TYPE = "hermes_local";
 
+type QuotaReadFailure = "spawn_failed" | "timeout" | "output_too_large" | "command_failed" | "invalid_output";
+const recentReadFailures = new Map<string, { reason: QuotaReadFailure; at: number }>();
+const failureKey = (companyId: string, home: string, command: string) => JSON.stringify([companyId, home, command]);
+
+export function hermesQuotaReadFailure(agent: { companyId: string; adapterConfig: unknown }, adapter: HermesQuotaAdapter = hermesQuotaAdapter): QuotaReadFailure | null {
+  const profile = adapter.profileForAgent((agent.adapterConfig ?? {}) as Record<string, unknown>);
+  if (!profile) return null;
+  const failure = recentReadFailures.get(failureKey(agent.companyId, profile.hermesHome, profile.hermesCommand));
+  if (!failure || Date.now() - failure.at > hermesQuotaReadingStaleMs()) return null;
+  return failure.reason;
+}
+
 function positiveMsEnv(name: string, fallback: number): number {
   const raw = process.env[name];
   if (!raw) return fallback;
@@ -260,6 +272,9 @@ export async function pollHermesQuotaReadings(
   options: { lastDirectReadAt?: Map<string, number> } = {},
 ): Promise<HermesQuotaPollResult> {
   await reconcileHermesFleetProfiles(db, adapter);
+  for (const [key, failure] of recentReadFailures) {
+    if (Date.now() - failure.at > hermesQuotaReadingStaleMs()) recentReadFailures.delete(key);
+  }
   const lastDirectReadAt = options.lastDirectReadAt ?? defaultLastDirectReadAt;
   const concerned = await db
     .select({ companyId: agents.companyId, adapterConfig: agents.adapterConfig })
@@ -311,7 +326,17 @@ export async function pollHermesQuotaReadings(
 
     let snapshot: HermesQuotaSnapshot | null = null;
     try {
-      snapshot = await adapter.readSnapshot({ hermesHome: profile.hermesHome, hermesCommand: profile.hermesCommand });
+      if (adapter.readSnapshotResult) {
+        const reading = await adapter.readSnapshotResult(profile);
+        for (const companyId of profile.companyIds) {
+          const key = failureKey(companyId, profile.hermesHome, profile.hermesCommand);
+          if (reading.ok) recentReadFailures.delete(key);
+          else recentReadFailures.set(key, { reason: reading.reason, at: Date.now() });
+        }
+        snapshot = reading.ok ? reading.snapshot : null;
+      } else {
+        snapshot = await adapter.readSnapshot({ hermesHome: profile.hermesHome, hermesCommand: profile.hermesCommand });
+      }
     } catch (error) {
       logger.warn({ err: error, hermesHome: profile.hermesHome }, "hermes quota poll read threw");
     }
