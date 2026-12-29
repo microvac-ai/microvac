@@ -1,3 +1,10 @@
+# [0.2.0-rc.155](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.154...microvac-v0.2.0-rc.155) (2026-12-29)
+
+
+### Bug Fixes
+
+* **test:** keep remote-workspace-transport git fixtures off the GitHub launcher shim ([#520](https://github.com/microvac-ai/microvac/issues/520)) ([c8868b9](https://github.com/microvac-ai/microvac/commit/c8868b9a6a34b320cddbc5196fa121def96c6581))
+
 # [0.2.0-rc.154](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.153...microvac-v0.2.0-rc.154) (2026-12-29)
 
 
