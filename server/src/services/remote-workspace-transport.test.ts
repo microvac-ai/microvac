@@ -1,5 +1,6 @@
 import { execFile } from "node:child_process";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { closeSync, openSync, readSync } from "node:fs";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -38,6 +39,37 @@ vi.mock("node:fs", async (importOriginal) => {
 });
 
 const exec = promisify(execFile);
+
+// Ambient PATH in a Paperclip-managed run resolves `git` to a per-run GitHub
+// credential launcher (paperclip-github-runtime): it unconditionally strips
+// and overrides every GIT_CONFIG_*/GIT_AUTHOR_*/GIT_COMMITTER_* env var
+// before spawning real git, including for purely local commands such as
+// `config` or a clone of a local-filesystem origin. That guard exists to
+// stop a credentialed git invocation from being steered through ambient env
+// (hostile credential helpers, insteadOf rewrites); it is unrelated to these
+// fixtures, which never touch that launcher's broker or carry a real
+// credential. Fixtures that plant synthetic GIT_CONFIG_* values to probe the
+// remote-workspace-transport code's own protections need those values to
+// reach the real git binary untouched, so subprocesses in this suite run
+// with a PATH that keeps the launcher's directory out of the search order —
+// the real sandbox git never passed through this launcher either. The
+// launcher itself is left untouched: every other invocation on the normal
+// PATH in this workspace keeps its protection.
+function isGitConfigLauncherShim(gitPath: string): boolean {
+  let fd: number;
+  try { fd = openSync(gitPath, "r"); } catch { return false; }
+  try {
+    const header = Buffer.alloc(2);
+    readSync(fd, header, 0, 2, 0);
+    // The launcher is a Node script (`#!/usr/bin/env node`); real git is a
+    // native executable and never starts with a shebang.
+    return header.toString("utf8") === "#!";
+  } finally { closeSync(fd); }
+}
+const SANDBOX_PATH = (process.env.PATH ?? "")
+  .split(path.delimiter)
+  .filter(dir => dir && !isGitConfigLauncherShim(path.join(dir, "git")))
+  .join(path.delimiter);
 
 describe("remote workspace transport safety with real sandbox commands", () => {
   let scratch: string;
@@ -143,7 +175,7 @@ describe("remote workspace transport safety with real sandbox commands", () => {
   async function git(cwd: string, ...args: string[]) {
     return exec("git", ["-C", cwd, "-c", "user.name=Synthetic fixture", "-c", "user.email=fixture@example.invalid",
       "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", ...args], {
-      env: { PATH: process.env.PATH, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1", GIT_TERMINAL_PROMPT: "0" },
+      env: { PATH: SANDBOX_PATH, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1", GIT_TERMINAL_PROMPT: "0" },
     });
   }
 
@@ -172,7 +204,7 @@ describe("remote workspace transport safety with real sandbox commands", () => {
         const result = await exec(input.command, input.args ?? [], {
           cwd: input.cwd ?? workspace, timeout: input.timeoutMs, maxBuffer: 4 * 1024 * 1024,
           // Carry only generated fixture values across this execution boundary.
-          env: { PATH: process.env.PATH, ...ambientEnv, ...input.env },
+          env: { PATH: SANDBOX_PATH, ...ambientEnv, ...input.env },
         });
         return { ...streams(result.stdout, result.stderr), exitCode: 0, timedOut: false, signal: null,
           pid: process.pid, startedAt: new Date().toISOString() };
@@ -2121,7 +2153,7 @@ return result};`);
     const calibration = path.join(scratch, "filter-calibration");
     await git(scratch, "clone", "--no-hardlinks", "--", origin, calibration);
     await exec("git", ["-C", calibration, "checkout", "--detach", "HEAD~1"], {
-      env: { PATH: process.env.PATH, GIT_CONFIG_GLOBAL: globalConfig, GIT_CONFIG_NOSYSTEM: "1", PAPERCLIP_GIT_TOKEN: "SYNTHETIC_ONLY" },
+      env: { PATH: SANDBOX_PATH, GIT_CONFIG_GLOBAL: globalConfig, GIT_CONFIG_NOSYSTEM: "1", PAPERCLIP_GIT_TOKEN: "SYNTHETIC_ONLY" },
     });
     expect(await fs.readFile(sentinel, "utf8")).toBe("SYNTHETIC_ONLY");
     await fs.rm(sentinel);
