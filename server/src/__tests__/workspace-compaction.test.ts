@@ -74,6 +74,15 @@ describe("findRegenerableWorkspaceDirs", () => {
     ]);
   });
 
+  it("returns the Runner's provider assets, which its build installs again", async () => {
+    const { worktreePath } = await createRepoWithWorktree(["/packages/paperclip-runner/provider-assets/"]);
+    await write(path.join(worktreePath, "packages/paperclip-runner/provider-assets/copilot/linux-x64/copilot"));
+
+    expect(await findRegenerableWorkspaceDirs(worktreePath)).toEqual([
+      "packages/paperclip-runner/provider-assets",
+    ]);
+  });
+
   it("does not follow or return a symlinked directory", async () => {
     const { root, worktreePath } = await createRepoWithWorktree(["node_modules"]);
     const outside = path.join(root, "shared-store");
