@@ -1,3 +1,10 @@
+# [0.2.0-rc.154](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.153...microvac-v0.2.0-rc.154) (2026-12-29)
+
+
+### Bug Fixes
+
+* classify missing git refs with runtime notice ([dcf0a95](https://github.com/microvac-ai/microvac/commit/dcf0a9592bb6a4d948e5a128d3f8ef010031aada))
+
 # [0.2.0-rc.153](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.152...microvac-v0.2.0-rc.153) (2026-12-29)
 
 
