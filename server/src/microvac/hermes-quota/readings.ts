@@ -25,9 +25,17 @@ import { hermesQuotaAdapter, type HermesQuotaAdapter, type HermesQuotaSnapshot }
 
 export const HERMES_LOCAL_ADAPTER_TYPE = "hermes_local";
 
-type QuotaReadFailure = "spawn_failed" | "timeout" | "output_too_large" | "command_failed" | "invalid_output";
+type QuotaReadFailure = "spawn_failed" | "timeout" | "output_too_large" | "command_failed" | "invalid_output" | "account_failed";
 const recentReadFailures = new Map<string, { reason: QuotaReadFailure; at: number }>();
 const failureKey = (companyId: string, home: string, command: string) => JSON.stringify([companyId, home, command]);
+
+function recordAccountFailure(profile: { companyIds: Set<string>; hermesHome: string; hermesCommand: string }, failed: boolean) {
+  for (const companyId of profile.companyIds) {
+    const key = failureKey(companyId, profile.hermesHome, profile.hermesCommand);
+    if (failed) recentReadFailures.set(key, { reason: "account_failed", at: Date.now() });
+    else recentReadFailures.delete(key);
+  }
+}
 
 export function hermesQuotaReadFailure(agent: { companyId: string; adapterConfig: unknown }, adapter: HermesQuotaAdapter = hermesQuotaAdapter): QuotaReadFailure | null {
   const profile = adapter.profileForAgent((agent.adapterConfig ?? {}) as Record<string, unknown>);
@@ -311,6 +319,7 @@ export async function pollHermesQuotaReadings(
     const keys = await currentAccountKeys(adapter, profile);
     const covered = keys && keys.size > 0 && [...keys].every((key) => readThisPass.has(key));
     if (covered) {
+      recordAccountFailure(profile, [...keys].some((account) => Boolean(readThisPass.get(account)!.account.error)));
       // Copied windows keep the time of the read they come from, one snapshot per fetch.
       const byFetch = new Map<string, HermesQuotaSnapshot["accounts"]>();
       for (const key of keys) {
@@ -346,6 +355,7 @@ export async function pollHermesQuotaReadings(
       continue;
     }
     result.read += 1;
+    recordAccountFailure(profile, snapshot.accounts.some((account) => Boolean(account.error)));
     for (const account of snapshot.accounts ?? []) {
       const key = account && typeof account.provider === "string"
         ? accountKey(account.provider, typeof account.identity === "string" && account.identity ? account.identity : null)

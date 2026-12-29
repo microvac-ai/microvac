@@ -163,6 +163,7 @@ const HERMES_QUOTA_FAILURE_DESCRIPTIONS = {
   timeout: "the quota command timed out",
   output_too_large: "the quota command produced too much output",
   command_failed: "the quota command failed",
+  account_failed: "an account quota request failed",
   invalid_output: "the quota command returned invalid output",
 };
 
@@ -214,7 +215,7 @@ export function createQuotaBudgetWait(db: Db, deps: QuotaBudgetWaitDependencies)
     const message = verdict.reason === "quota_budget_at_threshold"
       ? `This agent's quota budget is at or over its threshold for its ${verdict.windowKind} window. Paperclip will try again after ${retryAt.toISOString()}; the run in progress, if any, keeps running.`
       : failure
-      ? `This profile's latest quota command failed: ${HERMES_QUOTA_FAILURE_DESCRIPTIONS[failure]} (ADR 0031: fail-closed). Work is held until a fresh reading arrives.`
+      ? `This profile's latest quota read failed: ${HERMES_QUOTA_FAILURE_DESCRIPTIONS[failure]} (ADR 0031: fail-closed). Work is held until a fresh reading arrives.`
       : verdict.reason === "quota_budget_stale"
       ? `This agent's quota budget reading is too old to trust (ADR 0031: fail-closed). Work is held until a fresh reading arrives.`
       : hermes
