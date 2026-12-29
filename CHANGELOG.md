@@ -1,3 +1,10 @@
+# [0.2.0-rc.152](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.151...microvac-v0.2.0-rc.152) (2026-12-29)
+
+
+### Bug Fixes
+
+* load SSH profiles with a compatible shell ([a0a0e11](https://github.com/microvac-ai/microvac/commit/a0a0e11ef49ca515ae681ab58df24d083e145c78))
+
 # [0.2.0-rc.151](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.150...microvac-v0.2.0-rc.151) (2026-12-28)
 
 
