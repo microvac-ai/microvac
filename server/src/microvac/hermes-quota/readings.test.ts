@@ -218,6 +218,25 @@ describe("Hermes quota poll (ADR 0041)", () => {
     for (const agent of profileAgents) expect(hermesQuotaReadFailure(agent!, adapter)).toBeNull();
   });
 
+  it("attributes a shared account failure only to its provider", async () => {
+    const companyId = await makeCompany();
+    const homes = [0, 1].map(() => `/profiles/${randomUUID()}`);
+    const profileAgents = await Promise.all(homes.map((hermesHome) => makeAgent(companyId, "hermes_local", { hermesHome, provider: "openai-codex" })));
+    await makePolicy(companyId, "company", companyId, "quota_5h", 80);
+    const { adapter } = fakeAdapter((profile) => homes.includes(profile.hermesHome) ? snapshot({ fetchedAt: new Date(), accounts: [
+      { provider: "anthropic", identity: "a", error: "private error", windows: [] },
+      { provider: "openai-codex", identity: "b", windows: [{ key: "5h", windowSec: 18_000, usedPercent: 20 }] },
+    ] }) : null);
+    adapter.readIdentities = async (profile) => homes.includes(profile.hermesHome) ? [
+      { provider: "anthropic", identity: "a" }, { provider: "openai-codex", identity: "b" },
+    ] : null;
+    await pollHermesQuotaReadings(db, adapter, new Date(), { lastDirectReadAt: new Map(homes.map((home, index) => [home, index + 1])) });
+    for (const agent of profileAgents) {
+      expect(hermesQuotaReadFailure(agent!, adapter)).toBeNull();
+      expect(hermesQuotaReadFailure({ ...agent!, adapterConfig: { hermesHome: (agent!.adapterConfig as { hermesHome: string }).hermesHome, provider: "anthropic" } }, adapter)).toBe("account_failed");
+    }
+  });
+
   it("shares a successful account reading after an earlier profile reports an error", async () => {
     const companyId = await makeCompany();
     const homes = [0, 1, 2].map(() => `/profiles/${randomUUID()}`);

@@ -26,13 +26,14 @@ import { hermesQuotaAdapter, type HermesQuotaAdapter, type HermesQuotaSnapshot }
 export const HERMES_LOCAL_ADAPTER_TYPE = "hermes_local";
 
 type QuotaReadFailure = "spawn_failed" | "timeout" | "output_too_large" | "command_failed" | "invalid_output" | "account_failed";
-const recentReadFailures = new Map<string, { reason: QuotaReadFailure; at: number }>();
+const recentReadFailures = new Map<string, { reason: QuotaReadFailure; at: number; providers?: Set<string> }>();
 const failureKey = (companyId: string, home: string, command: string) => JSON.stringify([companyId, home, command]);
 
-function recordAccountFailure(profile: { companyIds: Set<string>; hermesHome: string; hermesCommand: string }, failed: boolean) {
+function recordAccountFailure(profile: { companyIds: Set<string>; hermesHome: string; hermesCommand: string }, accounts: HermesQuotaSnapshot["accounts"]) {
+  const providers = new Set(accounts.filter((account) => account.error).map((account) => account.provider));
   for (const companyId of profile.companyIds) {
     const key = failureKey(companyId, profile.hermesHome, profile.hermesCommand);
-    if (failed) recentReadFailures.set(key, { reason: "account_failed", at: Date.now() });
+    if (providers.size) recentReadFailures.set(key, { reason: "account_failed", at: Date.now(), providers });
     else recentReadFailures.delete(key);
   }
 }
@@ -42,6 +43,8 @@ export function hermesQuotaReadFailure(agent: { companyId: string; adapterConfig
   if (!profile) return null;
   const failure = recentReadFailures.get(failureKey(agent.companyId, profile.hermesHome, profile.hermesCommand));
   if (!failure || Date.now() - failure.at > hermesQuotaReadingStaleMs()) return null;
+  const provider = hermesProviderForAgent((agent.adapterConfig ?? {}) as Record<string, unknown>, adapter);
+  if (failure.providers && provider && !failure.providers.has(provider)) return null;
   return failure.reason;
 }
 
@@ -319,7 +322,7 @@ export async function pollHermesQuotaReadings(
     const keys = await currentAccountKeys(adapter, profile);
     const covered = keys && keys.size > 0 && [...keys].every((key) => readThisPass.has(key));
     if (covered) {
-      recordAccountFailure(profile, [...keys].some((account) => Boolean(readThisPass.get(account)!.account.error)));
+      recordAccountFailure(profile, [...keys].map((account) => readThisPass.get(account)!.account));
       // Copied windows keep the time of the read they come from, one snapshot per fetch.
       const byFetch = new Map<string, HermesQuotaSnapshot["accounts"]>();
       for (const key of keys) {
@@ -355,7 +358,7 @@ export async function pollHermesQuotaReadings(
       continue;
     }
     result.read += 1;
-    recordAccountFailure(profile, snapshot.accounts.some((account) => Boolean(account.error)));
+    recordAccountFailure(profile, snapshot.accounts);
     for (const account of snapshot.accounts ?? []) {
       const key = account && typeof account.provider === "string"
         ? accountKey(account.provider, typeof account.identity === "string" && account.identity ? account.identity : null)
