@@ -1,3 +1,11 @@
+# [0.2.0-rc.153](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.152...microvac-v0.2.0-rc.153) (2026-12-29)
+
+
+### Bug Fixes
+
+* **server:** compact Runner provider assets in finished worktrees ([98d6b1b](https://github.com/microvac-ai/microvac/commit/98d6b1befa6bd32a4cef69f484d788bae3d0a0e9))
+* **server:** registered-source fixture must satisfy paperclipConfigSchema ([#517](https://github.com/microvac-ai/microvac/issues/517)) ([5f953f7](https://github.com/microvac-ai/microvac/commit/5f953f76d4ff89bfb2fbd63bfa641e34a9d54659))
+
 # [0.2.0-rc.152](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.151...microvac-v0.2.0-rc.152) (2026-12-29)
 
 
