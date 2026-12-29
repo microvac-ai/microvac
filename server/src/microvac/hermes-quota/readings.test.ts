@@ -19,6 +19,7 @@ vi.mock("./adapter.js", () => ({ hermesQuotaAdapter: null }));
 import type { HermesQuotaAdapter, HermesQuotaSnapshot } from "./adapter.js";
 import {
   hermesAgentQuotaReadings,
+  hermesQuotaReadFailure,
   hermesProviderForAgent,
   nextHermesQuotaPollAt,
   pollHermesQuotaReadings,
@@ -196,6 +197,25 @@ describe("Hermes quota poll (ADR 0041)", () => {
     const fourth = read(30);
     await pollHermesQuotaReadings(db, fourth.adapter, new Date(), { lastDirectReadAt });
     expect(new Set([secondRead[0], thirdRead[0], ...readHomes(fourth.readSnapshot.mock.calls)]).size).toBe(3);
+  });
+
+  it("propagates and clears a shared account failure for each profile", async () => {
+    const companyId = await makeCompany();
+    const homes = [0, 1].map(() => `/profiles/${randomUUID()}`);
+    const profileAgents = await Promise.all(homes.map((hermesHome) => makeAgent(companyId, "hermes_local", { hermesHome })));
+    await makePolicy(companyId, "company", companyId, "quota_5h", 80);
+    let failed = true;
+    const { adapter, readSnapshot } = fakeAdapter((profile) => homes.includes(profile.hermesHome)
+      ? snapshot({ fetchedAt: new Date(), accounts: [{ provider: "anthropic", identity: "shared", error: failed ? "private provider error" : null, windows: failed ? [] : [{ key: "5h", windowSec: 18_000, usedPercent: 20 }] }] })
+      : null);
+    adapter.readIdentities = async (profile) => homes.includes(profile.hermesHome) ? [{ provider: "anthropic", identity: "shared" }] : null;
+    const lastDirectReadAt = new Map(homes.map((home, index) => [home, index + 1]));
+    await pollHermesQuotaReadings(db, adapter, new Date(), { lastDirectReadAt });
+    expect(readSnapshot.mock.calls.filter(([profile]) => homes.includes(profile.hermesHome))).toHaveLength(1);
+    for (const agent of profileAgents) expect(hermesQuotaReadFailure(agent!, adapter)).toBe("account_failed");
+    failed = false;
+    await pollHermesQuotaReadings(db, adapter, new Date(), { lastDirectReadAt });
+    for (const agent of profileAgents) expect(hermesQuotaReadFailure(agent!, adapter)).toBeNull();
   });
 
   it("shares a successful account reading after an earlier profile reports an error", async () => {
