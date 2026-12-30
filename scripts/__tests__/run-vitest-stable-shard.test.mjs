@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -16,6 +16,7 @@ import { assertManifestSource } from "../ci/pr-run-durations.mjs";
 import { assertSelectedTests, partitionTestLines } from "../test-line-shard.mjs";
 import { chatManifestData } from "../ci/refresh-chat-shard-durations.mjs";
 import { defaultServerParallelWorkers } from "../ci/vitest-workers.mjs";
+import { selectionHash } from "../ci/test-selection-manifest.mjs";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const script = path.join(repoRoot, "scripts", "run-vitest-stable.mjs");
@@ -338,6 +339,40 @@ test("the real serialized shard partition is complete, non-overlapping and durat
     maxTotal - minTotal <= heaviest,
     `serialized shard weight spread ${maxTotal - minTotal}ms exceeds heaviest suite ${heaviest}ms: ${totals.join(", ")}`,
   );
+});
+
+test("a selected serialized shard keeps routines-e2e.test.ts off the parallel fork pool (MON-1938)", () => {
+  const head = execFileSync("git", ["rev-parse", "HEAD"], { cwd: repoRoot, encoding: "utf8" }).trim();
+  const heavyFile = "server/src/__tests__/routines-e2e.test.ts";
+  const otherFile = "server/src/__tests__/access-routes-hidden-floor.test.ts";
+  const manifest = {
+    version: 1,
+    head,
+    lanes: { serialized: { shards: [{ "@paperclipai/server": [heavyFile, otherFile] }] } },
+  };
+  const directory = mkdtempSync(path.join(os.tmpdir(), "serialized-selection-"));
+  try {
+    const file = path.join(directory, "selection.json");
+    writeFileSync(file, JSON.stringify(manifest));
+    const plan = dryRunJson(
+      ["--mode", "serialized", "--shard-index", "0", "--shard-count", "1"],
+      { PAPERCLIP_CI_TEST_SELECTION: file, PAPERCLIP_CI_SELECTION_HASH: selectionHash(manifest), PAPERCLIP_TEST_DATABASE_URL: "" },
+    );
+    assert.deepEqual(plan.selection, manifest.lanes.serialized.shards[0]);
+    assert.deepEqual(plan.selectedServerPlan, { parallel: [otherFile], serialOnly: [heavyFile] },
+      "a file in strictlySerialServerTests must never join the serialized lane's parallel fork pool");
+
+    // A shared test database forces the whole shard onto one no-file-parallelism
+    // worker already (see hasSharedTestDatabase above); the split only applies
+    // when the lane would otherwise fan files across concurrent forks.
+    const sharedDbPlan = dryRunJson(
+      ["--mode", "serialized", "--shard-index", "0", "--shard-count", "1"],
+      { PAPERCLIP_CI_TEST_SELECTION: file, PAPERCLIP_CI_SELECTION_HASH: selectionHash(manifest), PAPERCLIP_TEST_DATABASE_URL: "postgresql://shared/test" },
+    );
+    assert.equal(sharedDbPlan.selectedServerPlan, null);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });
 
 const allChatSuites = dryRunJson(["--mode", "general", "--group", "general-chat"]).selectedChatSuites;

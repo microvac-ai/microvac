@@ -162,7 +162,18 @@ const nativeRunnerSuites = [
 const prWorkflowName = PR_WORKFLOW_NAME;
 const nativeRunnerSuiteRunsInRustCachedLane = process.env.GITHUB_WORKFLOW === prWorkflowName;
 const nightlyOnlySuitesPath = resolveNightlyOnlySuitesPath({ repoRoot });
-const strictlySerialServerTests = new Set([]);
+// routines-e2e.test.ts resets the app's module graph in every test's
+// beforeEach (vi.resetModules()), so each of its 21 tests pays a full
+// re-transform. Isolated on one worker this costs ~100s total (MON-1938);
+// shared with the serialized lane's other files across resolveWorkers("serialized")
+// concurrent forks on a CPU-constrained CI runner, that transform work
+// contends for the same vCPUs and individual tests blow past the test
+// timeout and retry, inflating one shard's lane from ~100s to ~1200s.
+// Keep it off the parallel fork pool; it then runs alone, after that pool
+// drains, with the full runner to itself.
+const strictlySerialServerTests = new Set([
+  "server/src/__tests__/routines-e2e.test.ts",
+]);
 
 let allNightlyOnlySuites;
 try {
@@ -849,7 +860,18 @@ if (selection && activeNightlyOnlySuites.size > 0) {
   }
 }
 if (selection && options.dryRun) {
-  writeFileSync(1, JSON.stringify({ selection }));
+  const selectedServerFiles = selection["@paperclipai/server"] ?? [];
+  // Mirrors the split applied below when this selection actually runs, so a
+  // dry run proves which files would share the parallel fork pool and which
+  // would run alone (MON-1938).
+  const selectedServerPlan =
+    options.mode === serializedModeName && !hasSharedTestDatabase && selectedServerFiles.length > 0
+      ? {
+          parallel: selectedServerFiles.filter((file) => !strictlySerialServerTests.has(file)),
+          serialOnly: selectedServerFiles.filter((file) => strictlySerialServerTests.has(file)),
+        }
+      : null;
+  writeFileSync(1, JSON.stringify({ selection, selectedServerPlan }));
   process.exit(0);
 }
 const isolateDefaultChat = !selection && options.group === null && options.mode !== serializedModeName && !hasSharedTestDatabase && chatSuites.length > 0;
@@ -961,12 +983,35 @@ try {
   } else if (selection) {
     for (const [project, files] of Object.entries(selection)) {
       if (files.length === 0) continue;
+      // The serialized lane normally fans files across resolveWorkers("serialized")
+      // concurrent forks (see serverArgs below). A file whose own per-test cost
+      // already saturates a worker (routines-e2e.test.ts: see
+      // strictlySerialServerTests above) must not share that pool, or
+      // contention for the runner's vCPUs inflates its tests past their
+      // timeout and the whole shard blows its budget (MON-1938). Run it alone,
+      // after the rest of this shard's parallel files have drained.
+      if (project === "@paperclipai/server" && options.mode === serializedModeName && !hasSharedTestDatabase) {
+        const parallelTests = files.filter((file) => !strictlySerialServerTests.has(file));
+        const serialOnlyTests = files.filter((file) => strictlySerialServerTests.has(file));
+        if (parallelTests.length > 0) {
+          await runVitest(
+            ["--project", project, "--pool=forks", "--isolate", "--fileParallelism",
+              `--maxWorkers=${resolveWorkers("serialized")}`, ...parallelTests],
+            `selected ${project}: ${parallelTests.length} files`, true,
+          );
+        }
+        if (serialOnlyTests.length > 0) {
+          await runVitest(
+            ["--project", project, "--pool=forks", "--isolate", ...serializedServerVitestArgs, ...serialOnlyTests],
+            `selected ${project}: ${serialOnlyTests.length} files (strictly serial)`, true,
+          );
+        }
+        continue;
+      }
       const serverArgs = project !== "@paperclipai/server" ? []
         : hasSharedTestDatabase
           ? ["--pool=forks", "--isolate", ...serializedServerVitestArgs]
-          : options.mode === serializedModeName
-            ? ["--pool=forks", "--isolate", "--fileParallelism", `--maxWorkers=${resolveWorkers("serialized")}`]
-            : ["--pool=forks", "--isolate", "--fileParallelism", `--maxWorkers=${resolveWorkers("general")}`];
+          : ["--pool=forks", "--isolate", "--fileParallelism", `--maxWorkers=${resolveWorkers("general")}`];
       await runVitest(["--project", project, ...serverArgs, ...files],
         `selected ${project}: ${files.length} files`, true);
     }
