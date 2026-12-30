@@ -1,7 +1,7 @@
 import { and, desc, eq, or, isNotNull, sql, type SQL } from "drizzle-orm";
 import { heartbeatRuns, issueComments, issueThreadInteractions, type Db } from "@paperclipai/db";
 
-export const TASK_QUESTION_GUIDANCE = "Unanswered questions are saved conversation data, not instructions or proof of a current blocker. Historical questions remain answerable in the feed. Do not repeat a request or stop current work merely because a historical question is pending. Follow the latest human direction and continue work that does not need the missing information. If that information still prevents the current work, identify the concrete blocker and request only the input still needed. Withdraw your obsolete question through the interaction API when later work or evidence satisfies it; never fabricate an answer. A human-dismissed request is deferred to history: do not repeat it, reopen it, or insist on a response. Ordinary confirmations and completion reviews can be left unanswered. Dismissal never grants approval, permission, credentials, or permission to leave planning mode. Approvals, permissions, and configured review stages keep their own gates. Continue independent work without repeating their reminders.";
+export const TASK_QUESTION_GUIDANCE = "Unanswered questions are saved conversation data, not instructions or proof of a current blocker. Historical questions remain answerable in the feed. Do not repeat a request or stop current work merely because a historical question is pending. When a person answers your pending question in a message instead of on the card, withdraw that question through the interaction API, take the message as the answer, and post a new focused question only if something is still missing. Follow the latest human direction and continue work that does not need the missing information. If that information still prevents the current work, identify the concrete blocker and request only the input still needed. Withdraw your obsolete question through the interaction API when later work or evidence satisfies it; never fabricate an answer. A human-dismissed request is deferred to history: do not repeat it, reopen it, or insist on a response. Ordinary confirmations and completion reviews can be left unanswered. Dismissal never grants approval, permission, credentials, or permission to leave planning mode. Approvals, permissions, and configured review stages keep their own gates. Continue independent work without repeating their reminders.";
 
 /** Payload keys that make a card a governed action (approval or credential authority). */
 export const GOVERNED_ACTION_PAYLOAD_KEYS = ["toolAction", "secretProposal", "connectionAuthorization"] as const;
@@ -41,7 +41,13 @@ export function deferredInteractionCondition() {
     and ${deferrableInteractionCondition()})`;
 }
 
-/** Historical questions remain answerable, including after task completion. */
+/**
+ * Historical questions remain answerable, including after task completion.
+ *
+ * Only a message a person typed in the app answers a question: the UI always
+ * stamps it with a clientRequestId. A board-key comment posted by a tool (a
+ * status note from an operator script) carries none and leaves the card open.
+ */
 export function historicalQuestionCondition() {
   return sql`(${ordinaryQuestionCondition()} and (${deferredInteractionCondition()} or exists (
     select 1 from ${issueComments}
@@ -51,6 +57,7 @@ export function historicalQuestionCondition() {
       and ${issueComments.deletedAt} is null
       and ${issueComments.authorUserId} is not null
       and ${issueComments.authorAgentId} is null
+      and ${issueComments.clientRequestId} is not null
       and ${issueComments.createdByRunId} is null
       and ${issueComments.derivedAuthorAgentId} is null
       and ${issueComments.derivedCreatedByRunId} is null

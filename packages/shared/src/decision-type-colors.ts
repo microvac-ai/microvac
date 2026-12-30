@@ -185,6 +185,7 @@ export function decisionCardTypeForKind(kind: string): DecisionCardType | null {
     case "request_confirmation":
       return "gate_confirmation";
     case "request_item_verdicts":
+    case "request_checkbox_confirmation":
       return "artifact_validation";
     default:
       return null;

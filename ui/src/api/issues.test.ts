@@ -86,6 +86,7 @@ describe("issuesApi.list", () => {
       reopen: true,
       interrupt: false,
       attachmentIds: ids,
+      clientRequestId: expect.any(String),
     });
     await issuesApi.addComment(
       "issue-1",
@@ -93,6 +94,7 @@ describe("issuesApi.list", () => {
     );
     expect(mockApi.post).toHaveBeenLastCalledWith("/issues/issue-1/comments", {
       body: "[old](/api/attachments/old/content)",
+      clientRequestId: expect.any(String),
     });
   });
 

@@ -442,6 +442,7 @@ describeEmbeddedPostgres("attention current cards (PAP-749 task 2a)", () => {
   it("lists only current interactions, with the same active-request predicate as Mine", async () => {
     const { companyId, workerId } = await seedCompany();
     const task = await insertIssue({ companyId, createdByUserId: SCOTT, assigneeAgentId: workerId });
+    const otherTask = await insertIssue({ companyId, createdByUserId: SCOTT, assigneeAgentId: workerId });
 
     const current = await insertInteraction({ companyId, issueId: task, workerId, addresseeUserId: SCOTT });
     // A person deferred an ordinary request: it leaves the required list.
@@ -461,13 +462,19 @@ describeEmbeddedPostgres("attention current cards (PAP-749 task 2a)", () => {
       companyId, issueId: task, workerId, addresseeUserId: SCOTT, kind: "ask_user_questions", ageDays: 1,
       payload: { version: 1, questions: [{ id: "q", prompt: "Which one?", selectionMode: "single", options: [{ id: "a", label: "A" }] }] },
     });
-    await db.insert(issueComments).values({ companyId, issueId: task, authorUserId: SCOTT, body: "Use the first one." });
+    await db.insert(issueComments).values({ companyId, issueId: task, authorUserId: SCOTT, body: "Use the first one.", clientRequestId: randomUUID() });
+    // A board-key note posted by a tool (no clientRequestId) is not an answer.
+    const toolNoted = await insertInteraction({
+      companyId, issueId: otherTask, workerId, addresseeUserId: SCOTT, kind: "ask_user_questions", ageDays: 1,
+      payload: { version: 1, questions: [{ id: "q", prompt: "Which one?", selectionMode: "single", options: [{ id: "a", label: "A" }] }] },
+    });
+    await db.insert(issueComments).values({ companyId, issueId: otherTask, authorUserId: SCOTT, body: "Moved to in_review by the operator." });
 
     const listed = (await list(companyId, SCOTT))
       .filter((item) => item.sourceKind === "issue_thread_interaction")
       .map((item) => item.subject.id)
       .sort();
-    expect(listed).toEqual([current, governed].sort());
+    expect(listed).toEqual([current, governed, toolNoted].sort());
     expect(listed).not.toContain(deferred);
     expect(listed).not.toContain(historical);
 
@@ -648,7 +655,7 @@ describeEmbeddedPostgres("attention current cards (PAP-749 task 2a)", () => {
     // A done task keeps an ordinary historical question answerable.
     const historical = await insertInteraction({ companyId, issueId: answeredTask, workerId, kind: "ask_user_questions",
       ageDays: 1, payload: { version: 1, questions: [{ id: "q", prompt: "Which?", selectionMode: "single", options: [{ id: "a", label: "A" }] }] } });
-    await db.insert(issueComments).values({ companyId, issueId: answeredTask, authorUserId: SCOTT, body: "Answered here." });
+    await db.insert(issueComments).values({ companyId, issueId: answeredTask, authorUserId: SCOTT, body: "Answered here.", clientRequestId: randomUUID() });
     const onOpen = await insertInteraction({ companyId, issueId: openTask, workerId });
 
     const first = await expirePendingInteractionsOnClosedIssues(db);
