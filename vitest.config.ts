@@ -40,6 +40,7 @@ export default defineConfig({
       "packages/microvac-task-routing",
       "packages/microvac-wayfinder",
       "packages/microvac-sales",
+      "packages/microvac-home-overview",
       "packages/microvac-pr-ci-monitor",
       "packages/microvac-watch-plan",
       "packages/microvac-bitwarden",
