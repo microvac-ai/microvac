@@ -21,5 +21,6 @@ ADR 0047 needs a subject, and an explicit link between a task and its subject. N
 
 - A company that switches the plugin off loses the subjects from view and keeps the data.
 - The state is one file, read in memory. This is enough for thousands of root tasks. If it is not, the plugin can move to its own tables without a change to its routes.
-- The link to a deleted task stays in the state and has no effect.
+- The link to a deleted task stays in the state. The core does not tell a deleted task from a hidden one, so a subject whose tasks are all deleted is hidden too.
+- A subject without a link is visible to every member of the company.
 - An agent writes the title of a subject, and the members who can read one of its tasks see it. A title must not repeat the content of a private task.
