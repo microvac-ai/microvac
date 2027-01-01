@@ -109,6 +109,12 @@ export const publicationsApi = {
   /** Fil/calendrier (MON-1650): reschedules an already-planned send date; server rejects it off "scheduled". */
   schedule: (companyId: string, id: string, expectedVersion: number, scheduledAt: string) =>
     api.patch<Publication>(`/companies/${companyId}/publications/${id}/schedule`, { expectedVersion, scheduledAt }),
+  /** Advance-request banner (MON-2211, slice B.2): accepts an agent's earlier date, reserved to a human actor. */
+  acceptAdvance: (companyId: string, id: string, expectedVersion: number) =>
+    api.post<Publication>(`/companies/${companyId}/publications/${id}/accept-advance`, { expectedVersion }),
+  /** Keeps the publication's current scheduled date, reserved to a human actor. */
+  declineAdvance: (companyId: string, id: string, expectedVersion: number) =>
+    api.post<Publication>(`/companies/${companyId}/publications/${id}/decline-advance`, { expectedVersion }),
 };
 
 /**

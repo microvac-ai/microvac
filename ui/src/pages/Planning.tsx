@@ -32,15 +32,24 @@ import { PublicationMediaPreview, statusBadgeVariant, statusLabel, typeLabel } f
  * longer shown as tabs there) because both are about *when* something
  * sends, not about reviewing its content.
  *
- * Deferred to slice B (MON-2211): the advance-request banner (the routes
- * are merged — /accept-advance, /decline-advance — but this page does not
- * call them yet), the real menu badge count (placeholder here, see
- * packages/microvac-publications/src/client.tsx), postpone/advance actions
- * on an already-scheduled item, the connector-less channel's "to publish /
- * copy text / paste link" flow, and explicit Europe/Paris time display.
+ * Deferred to a later slice (MON-2211): postpone/advance actions on an
+ * already-scheduled item, the connector-less channel's "to publish / copy
+ * text / paste link" flow, and explicit Europe/Paris time display.
+ * Slice B.2 (this file): the advance-request banner (accept-advance,
+ * decline-advance) and the real menu badge count
+ * (packages/microvac-publications/src/usePlanningCount.ts).
  */
 
 const DATE_AWAITING_STATUS = "send_authorization" as const;
+
+/** An advance request genuinely waiting on a human: the server nulls `requestedScheduledAt` itself once it expires (`toPublication`), this re-checks it client-side so a stale fetch never shows an already-expired request. */
+function isPendingAdvance(publication: Publication, now: Date): boolean {
+  return (
+    publication.status === "scheduled" &&
+    publication.requestedScheduledAt !== null &&
+    new Date(publication.requestedScheduledAt).getTime() > now.getTime()
+  );
+}
 
 function isDueOrLate(publication: Publication, now: Date): boolean {
   if (publication.status !== "scheduled" || !publication.scheduledAt) return false;
@@ -76,6 +85,64 @@ function PlanningRow({
         {publicationText(publication.content) || T("pages.Publications.noTextContent")}
       </p>
     </li>
+  );
+}
+
+function AdvanceRequestRow({
+  publication,
+  busy,
+  onAccept,
+  onDecline,
+}: {
+  publication: Publication;
+  busy: boolean;
+  onAccept: () => void;
+  onDecline: () => void;
+}) {
+  return (
+    <li className="flex flex-wrap items-center gap-2 rounded-md border border-amber-500 p-3" data-testid="planning-advance-row">
+      <Badge variant="outline">{typeLabel(publication.type)}</Badge>
+      <span className="text-sm text-foreground">{T("pages.Planning.currentlyScheduledValue", { value: formatPublicationDate(publication.scheduledAt!) })}</span>
+      <span className="text-sm font-medium text-amber-600 dark:text-amber-400">
+        {T("pages.Planning.requestedDateValue", { value: formatPublicationDate(publication.requestedScheduledAt!) })}
+      </span>
+      <p className="min-w-0 flex-1 truncate text-sm text-muted-foreground">
+        {publicationText(publication.content) || T("pages.Publications.noTextContent")}
+      </p>
+      <Button size="sm" disabled={busy} onClick={onAccept}>{T("pages.Planning.acceptAdvance")}</Button>
+      <Button size="sm" variant="outline" disabled={busy} onClick={onDecline}>{T("pages.Planning.declineAdvance")}</Button>
+    </li>
+  );
+}
+
+/** Head-of-page banner (MON-2211, slice B.2): pending advance requests, gone the moment one is decided or expires. */
+function AdvanceRequestsBanner({
+  items,
+  busy,
+  onAccept,
+  onDecline,
+}: {
+  items: readonly Publication[];
+  busy: boolean;
+  onAccept: (publication: Publication) => void;
+  onDecline: (publication: Publication) => void;
+}) {
+  if (items.length === 0) return null;
+  return (
+    <section data-testid="planning-advance-banner" className="space-y-2 rounded-md border border-amber-500 bg-amber-500/5 p-3">
+      <h2 className="text-sm font-semibold text-foreground">{T("pages.Planning.sectionAdvanceRequests")}</h2>
+      <ul className="flex flex-col gap-2">
+        {items.map((publication) => (
+          <AdvanceRequestRow
+            key={publication.id}
+            publication={publication}
+            busy={busy}
+            onAccept={() => onAccept(publication)}
+            onDecline={() => onDecline(publication)}
+          />
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -267,6 +334,11 @@ function CancelledSection({ items, busy, onRestore }: { items: readonly Publicat
 function usePlanningSections(publications: readonly Publication[]) {
   const now = new Date();
   const awaitingDate = useMemo(() => publications.filter((item) => item.status === DATE_AWAITING_STATUS), [publications]);
+  const advanceRequests = useMemo(
+    () => publications.filter((item) => isPendingAdvance(item, now)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [publications],
+  );
   const scheduled = useMemo(
     () => publications.filter((item) => item.status === "scheduled" && !isDueOrLate(item, now)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -282,7 +354,7 @@ function usePlanningSections(publications: readonly Publication[]) {
     [publications],
   );
   const cancelled = useMemo(() => publications.filter((item) => item.status === "cancelled"), [publications]);
-  return { awaitingDate, scheduled, dueOrLate, published, cancelled };
+  return { awaitingDate, advanceRequests, scheduled, dueOrLate, published, cancelled };
 }
 
 /** All server calls and shared error handling Planning's page body needs. */
@@ -334,7 +406,15 @@ function usePlanningMutations(
     onError: mutationErrorHandler(T("pages.Planning.changeCancellation")),
   });
 
-  return { planMutation, scheduleMutation, bulkConfirmMutation, cancellationMutation };
+  // Advance-request banner (MON-2211, slice B.2): a human accepts or keeps the current date (publication_advance_requires_human).
+  const advanceDecisionMutation = useMutation({
+    mutationFn: ({ publication, accept }: { publication: Publication; accept: boolean }) =>
+      (accept ? publicationsApi.acceptAdvance : publicationsApi.declineAdvance)(selectedCompanyId!, publication.id, publication.version),
+    onSuccess: () => { setActionError(null); invalidateList(); },
+    onError: mutationErrorHandler(T("pages.Planning.acceptAdvance")),
+  });
+
+  return { planMutation, scheduleMutation, bulkConfirmMutation, cancellationMutation, advanceDecisionMutation };
 }
 
 export function Planning() {
@@ -353,11 +433,16 @@ export function Planning() {
     queryKey: listKey,
     queryFn: () => publicationsApi.list(selectedCompanyId!),
     enabled: !!selectedCompanyId,
+    // Advance requests and content-awaiting-a-date expire on their own (MON-2211,
+    // slice B.2): refresh periodically so the banner and badge drop a request
+    // the moment the server stops returning it, without needing a reload.
+    refetchInterval: 60_000,
+    refetchOnWindowFocus: true,
   });
   const listView = useQueryView(listQuery);
   const invalidateList = () => queryClient.invalidateQueries({ queryKey: listKey });
 
-  const { planMutation, scheduleMutation, bulkConfirmMutation, cancellationMutation } = usePlanningMutations(
+  const { planMutation, scheduleMutation, bulkConfirmMutation, cancellationMutation, advanceDecisionMutation } = usePlanningMutations(
     selectedCompanyId,
     invalidateList,
     setActionError,
@@ -365,7 +450,7 @@ export function Planning() {
   );
 
   const publications = listQuery.data ?? [];
-  const { awaitingDate, scheduled, dueOrLate, published, cancelled } = usePlanningSections(publications);
+  const { awaitingDate, advanceRequests, scheduled, dueOrLate, published, cancelled } = usePlanningSections(publications);
   const cancel = (publication: Publication) => cancellationMutation.mutate({ publication, restore: false });
   const checkedProposals = awaitingDate.filter((item) => checkedIds.has(item.id) && item.proposedAt !== null);
 
@@ -385,6 +470,13 @@ export function Planning() {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-lg font-semibold text-foreground">{T("pages.Planning.planning")}</h1>
       </div>
+
+      <AdvanceRequestsBanner
+        items={advanceRequests}
+        busy={advanceDecisionMutation.isPending}
+        onAccept={(publication) => advanceDecisionMutation.mutate({ publication, accept: true })}
+        onDecline={(publication) => advanceDecisionMutation.mutate({ publication, accept: false })}
+      />
 
       {actionError ? <p role="alert" className="text-sm text-destructive">{actionError}</p> : null}
 

@@ -16,6 +16,23 @@ export declare const icons: {
   readonly Calendar: AnyComponent;
 };
 
+/** A publication row as the board API returns it (mirrors `ui/src/api/publications.ts`). */
+export interface Publication {
+  id: string;
+  status: string;
+  requestedScheduledAt: string | null;
+}
+
+export declare const api: { get<T>(path: string): Promise<T> };
+export declare const queryKeys: { publications: { list(companyId: string): readonly unknown[] } };
+export declare function useQuery<T>(options: {
+  queryKey: readonly unknown[];
+  queryFn: () => Promise<T>;
+  enabled?: boolean;
+  refetchInterval?: number;
+  refetchOnWindowFocus?: boolean;
+}): { data?: T; error: unknown; isPending: boolean };
+
 export type PluginMessages = { [key: string]: string | PluginMessages };
 export type PluginTranslate = (key: string, values?: Record<string, unknown>) => string;
 export declare const i18n: {

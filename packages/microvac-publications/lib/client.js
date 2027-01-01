@@ -31,7 +31,7 @@ __export(client_exports, {
   name: () => name
 });
 module.exports = __toCommonJS(client_exports);
-var import_ui2 = require("@microvac/ui");
+var import_ui3 = require("@microvac/ui");
 
 // src/i18n.ts
 var import_ui = require("@microvac/ui");
@@ -56,19 +56,40 @@ var messages = {
 // src/i18n.ts
 var t = import_ui.i18n.register(NAMESPACE, messages);
 
+// src/usePlanningCount.ts
+var import_ui2 = require("@microvac/ui");
+var DATE_AWAITING_STATUS = "send_authorization";
+var REFRESH_MS = 6e4;
+function isPendingAdvance(publication, now) {
+  return publication.status === "scheduled" && publication.requestedScheduledAt !== null && new Date(publication.requestedScheduledAt).getTime() > now;
+}
+function usePlanningCount({ companyId }) {
+  const query = (0, import_ui2.useQuery)({
+    queryKey: import_ui2.queryKeys.publications.list(companyId ?? ""),
+    queryFn: () => import_ui2.api.get(`/companies/${companyId}/publications`),
+    enabled: Boolean(companyId),
+    refetchInterval: REFRESH_MS,
+    refetchOnWindowFocus: true
+  });
+  if (!companyId || query.isPending || query.error) return void 0;
+  const now = Date.now();
+  return (query.data ?? []).filter((item) => item.status === DATE_AWAITING_STATUS || isPendingAdvance(item, now)).length;
+}
+
 // src/client.tsx
 var name = "@microvac/plugin-publications";
 var inject = ["pages"];
 function apply(ctx) {
   ctx.pages.provide("publications", {
     id: name,
-    component: import_ui2.upstream.Publications,
-    navigation: { label: () => t("nav.publications"), icon: import_ui2.icons.FileText, to: "/publications" }
+    component: import_ui3.upstream.Publications,
+    navigation: { label: () => t("nav.publications"), icon: import_ui3.icons.FileText, to: "/publications" }
   });
   ctx.pages.provide("planning", {
     id: name,
-    component: import_ui2.upstream.Planning,
-    navigation: { label: () => t("nav.planning"), icon: import_ui2.icons.Calendar, to: "/planning" }
+    component: import_ui3.upstream.Planning,
+    navigation: { label: () => t("nav.planning"), icon: import_ui3.icons.Calendar, to: "/planning" },
+    useCount: usePlanningCount
   });
 }
 
