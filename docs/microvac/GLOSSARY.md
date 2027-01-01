@@ -118,3 +118,7 @@ Canonical terms for the Microvac fork. Microvac-specific docs live under `docs/m
 | **Pure core** | The functions that take a business decision from plain values, without a database, a clock or a service. They live in `domain/` (ADR 0045). | Core (what is always on in Microvac). |
 | **Shell** | The code around a pure core: it loads the data, calls the core and writes the result. | Port (one access that the shell can receive). |
 | **Contract** | A `//@ ensures` line that says what a pure function always guarantees. `pnpm check:proofs` proves it for every input. | Test (checks chosen examples). |
+| **Evidence** | What a person looks at to judge finished work: a behaviour shown before and after the change, as a curve, a table of cases or a screen. | Proof (`pnpm check:proofs`, ADR 0045); diff. |
+| **Announced change** | A behaviour that the agent says it will change, stated before it writes code. | Product announcement. |
+| **Surprise** | A difference between the announced changes and the observed ones. It always goes to a person. | Failed test (the result is wrong; a surprise can be right). |
+| **Risk zone** | Code about money, security or data. A person reads the code as well as the evidence. | Trust level (of a package). |

@@ -45,3 +45,26 @@ Risks: the same LLM writes code, printer and example; the author shows only the 
 ## Round 1
 
 Asked: unit a human checks; who approves a behaviour change; where the proof lives (Microvac only or portable); size of the redesign; limit on subjects in focus.
+
+Answers:
+
+1. Behaviour before/after, **plus the code of risk zones** (money, security, data).
+2. Antoine approves surprises and new behaviours. The rest merges without him.
+3. Not in the repository: « Ça me semble bizarre que ça rentre dans le dépôt. Dans la CI, ça serait mieux ». Agreed: CI produces the files and keeps them available, Microvac only displays them. [Open: with no committed snapshot, where does the "before" come from?]
+4. Keep the engine, change "done", then redo the home page. Possibly the whole interface, depending on the rest of the grill.
+5. **No limit** (recommendation refused): « je veux absolument pas de limites ». With a better view he limits himself and wants to put big projects aside. [Reading: no cap and no block anywhere; an action to set a subject aside is needed.]
+
+## Facts established before round 2
+
+- PRs merged into `rc` in 7 days: 54, of which 14 `feat`, 20 `fix`, 8 `refactor`. Days with the most `feat`: 8 on 2026-12-26.
+- PRs touching a risk zone, by file path (rough regex, tests and docs excluded): money 5, security 4, data 6, at least one zone 13. So at most 27 of 54 would have asked for Antoine, before surprises. The number of surprises is unknown.
+- CI: `quality-release` takes 6 to 17 min on the last 20 green PR runs, most of them 7 to 8. The repository stores 0 CI artifacts today and is public; naoki-card and tsuzuri are private.
+- Project pause and snooze exist (ADR 0030) and stop the work. Decision snooze only hides the card. Nothing sets aside one subject inside a project.
+
+Settled without asking (to confirm in the synthesis): the "before" comes from CI, which runs the same examples on the base version and on the new one. No reference file in the repository, so nothing an LLM can approve silently. Unproven: the CI time this adds. Files attached to CI runs of a public repository can be downloaded by other people, so examples must hold no private data.
+
+Naming: "proof" already means the Dafny proofs of ADR 0045, and "announcement" already means product announcements. The glossary uses **Evidence** and **Announced change**.
+
+## Round 2
+
+Asked: who chooses the examples; when a new behaviour is approved; pace of approvals; what setting a big piece of work aside does; unit of the macro view.
