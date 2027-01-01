@@ -4162,6 +4162,19 @@ describe("issue comment reopen routes", () => {
       expectNothingWritten();
     });
 
+    it.each(["done", "blocked"] as const)("keeps a %s task as it is when it refuses the interruption", async (status) => {
+      const issue = makeIssue(status);
+      mockIssueService.getById.mockResolvedValue(issue);
+      mockIssueService.update.mockResolvedValue({ ...issue, status: "todo" });
+
+      const res = await post({ body: "start again", resume: true, interrupt: true }, agentActor());
+
+      expect(res.status).toBe(403);
+      expect(res.body.error).toBe("Only board users can interrupt active runs from issue comments");
+      expectNothingWritten();
+      expect(loggedActions()).not.toContain("issue.updated");
+    });
+
     it("refuses to resume a task that has unresolved blockers", async () => {
       mockIssueService.getById.mockResolvedValue(makeIssue("blocked"));
       mockIssueService.getDependencyReadiness.mockResolvedValue({ unresolvedBlockerCount: 1 });

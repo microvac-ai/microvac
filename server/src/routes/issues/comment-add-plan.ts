@@ -119,6 +119,13 @@ async function readUnresolvedBlockers({ deps, issue }: PermittedComment, movesTo
   return (await deps.svc.getDependencyReadiness(issue.id)).unresolvedBlockerCount > 0;
 }
 
+/** Refuses before any write, so a refused comment does not reopen the issue. */
+function interruptionAllowed({ req, res }: PermittedComment) {
+  if (req.body.interrupt !== true || req.actor.type === "board") return true;
+  res.status(403).json({ error: "Only board users can interrupt active runs from issue comments" });
+  return false;
+}
+
 /** Runs all the gates and decides what the comment does. Returns null when the request got a refusal. */
 export async function planComment(comment: PermittedComment): Promise<CommentPlan | null> {
   const { deps, req, res, issue } = comment;
@@ -146,5 +153,6 @@ export async function planComment(comment: PermittedComment): Promise<CommentPla
     hasUnresolvedBlockers: await readUnresolvedBlockers(comment, movesToTodo),
   };
   if (!(await moveAllowed(comment, outcome))) return null;
+  if (!interruptionAllowed(comment)) return null;
   return { ...comment, ...retry, ...outcome, actor, presentation, closedWorkspace };
 }
