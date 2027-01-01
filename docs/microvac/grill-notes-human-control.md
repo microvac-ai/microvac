@@ -8,7 +8,7 @@ Measured on 2027-01-01 with `microvac issue list` and, for each finished task, `
 
 - Open now: 31 tasks, 9 of them roots.
 - Finished in 7 days: 81 tasks, 30 of them roots.
-- Work products on those 81: none on 61, pull request only on 13, an artifact on 7. On the 30 roots: none on 28, pull request only on 2, no artifact.
+- Work products on those 81: none on 61, pull request only on 13, an artifact on 7. On the 30 roots: none on 28, pull request only on 2, no artifact. **Correction (round 3):** the 30 roots are not 30 subjects. 19 are runs of the same mail watch, 5 are automatic recoveries, 1 is a Vigil alert, 2 are reviews. Only 3 are real requests (MON-2119, MON-2117, MON-2114). "0 of 30 subjects" was told to Antoine in round 1 and was misleading.
 - Comments on those 81: 513, about 480,000 characters (agents and system together).
 - `microvac-ai/microvac`, 7 days: 54 merged PRs, 54,871 added lines, 1 PR with a GitHub review.
 - Snapshot tests: 47 files of 5,170 test files in microvac; 0 in naoki-card (62 test files), tsuzuri (98), hermes-agent-os (28), skill-overlays (6).
@@ -68,3 +68,23 @@ Naming: "proof" already means the Dafny proofs of ADR 0045, and "announcement" a
 ## Round 2
 
 Asked: who chooses the examples; when a new behaviour is approved; pace of approvals; what setting a big piece of work aside does; unit of the macro view.
+
+Answers:
+
+1. A second agent that does not see the code chooses the examples; Antoine can add cases.
+2. « il y a le grill sur la partie avant qui permet de détecter et de préparer les cas limites. Et oui je suis d'accord pour l'après, sur le résultat réel aussi ». [Reading: approval once, after, on the real result. The grill before the work is where edge cases come from, so its cases go to the second agent.]
+3. One queue grouped by subject; a notification only when urgent.
+4. « c'était surtout de le mettre en pause dans ma tête […] je veux bien que ça reste visible, mais en bas et en gris. La réponse d'Em me plaît bien ». [Reading: "d'Em" = option D. Setting aside changes the display only: grey, at the bottom. Agents continue.]
+5. Unresolved: « je sais pas trop si on devrait être sur un objectif ou un sujet. Creusons encore la question ensemble ». A developer has a ticket, which is an objective with subjects, or a subject. [Next: show the same real day by subject, by objective and by delivered result.]
+
+## Facts established before round 3
+
+- A root task is not a subject. MON-2118 is its own root but continues MON-2093 (Publications, planning page). Routines and automatic recoveries also create roots. The 9 open roots are about 6 subjects.
+- Goals exist but the links are not reliable: 43 of the 119 MonniTeam roots read have a goal, 105 have a project. MON-2119 (quota reading of Hermes agents) is linked to "Personal branding". No goal covers Microvac itself. MonniTeam has 9 active goals, several with no task.
+- Waiting for Antoine: a pending question card on NEF-8, MON-1905 assigned to him, KWS-3 with his name in the title.
+
+Proposed test: if Antoine can say "yes, this is good" once, it is a **subject**. If it gets closer over time and is measured, it is an **objective**.
+
+## Round 3
+
+Asked: subject and objective; how a task joins a subject; routines and recoveries in the macro view; where delivered results show; pilot project.
