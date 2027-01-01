@@ -112,3 +112,19 @@ Settled without asking (told to Antoine): "urgent" means production down, a secu
 ## Round 4
 
 Asked: pilot after the correction; what waits while an approval is pending; what a refusal does; which conversations enter the macro view; how we know that it works.
+
+Answers:
+
+1. Replay past PRs, budget rules first, then switch to new PRs.
+2. « un réglage par projet sur la façon de faire ». At work: « valider le truc de CI avant de passer vers la RC ». For Microvac: « que tout avance tout seul et […] que moi, j'aie les visualisations de ce qui avance et le pouvoir de demander une correction a posteriori ». [Reading: two approval modes per project. This replaces round 1, answer 2, for projects in the "after" mode: there, surprises and risk zones also advance, and are shown first.]
+3. A refusal starts a new grill before the work is redone; ideally it becomes a checked case.
+4. Microvac and Hermes together; a separate local version at work.
+5. One success criterion, out of four offered: he no longer asks "where are we".
+
+## After round 4
+
+- First replay done on `22ce445e14`: 400 cases, 4 changed, all in one configuration (80 % to 95 % of spend, hard stop on, unpriced usage blocked, a cost without a price, warnings on). Announced by the commit title. Both versions built and run in less than one second.
+- The success criterion is about following the work, and the pilot is about trust: the pilot cannot move the criterion. In Hermes he asked "where are we" 4 times in a month; at work he says 3 or 4 times a day.
+- Written as proposed: ADR 0046 (evidence from CI) and ADR 0047 (macro view by subject).
+
+Open: the order of the work. Recommended: replay, and the local version for work, before the Microvac home page. The local version is small, goes where the problem is, and tests the grouping by subject.
