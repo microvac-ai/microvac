@@ -237,45 +237,7 @@ export async function reconcileHermesFleetProfiles(db: Db, adapter: HermesQuotaA
 /** When each profile was last read directly, for the rotation. Process memory: a restart only resets the order. */
 const defaultLastDirectReadAt = new Map<string, number>();
 
-function accountKey(provider: string, identity: string | null): string | null {
-  return identity ? `${provider}\u0000${identity}` : null;
-}
-
-async function currentAccountKeys(adapter: HermesQuotaAdapter, profile: { hermesHome: string; hermesCommand: string }): Promise<Set<string> | null> {
-  if (!adapter.readIdentities) return null;
-  try {
-    const identities = await adapter.readIdentities(profile);
-    if (!identities?.length) return null;
-    const keys = new Set<string>();
-    for (const { provider, identity } of identities) {
-      const key = accountKey(provider, identity);
-      if (!key) return null;
-      keys.add(key);
-    }
-    return keys;
-  } catch {
-    return null;
-  }
-}
-
-/**
- * One poll pass. Profiles usually share provider accounts (one Claude
- * subscription behind fifteen Hermes profiles), and the providers' usage
- * endpoints rate-limit per account: reading every profile every 5 minutes got
- * Anthropic answering "Rate limited", which left half the profiles stale and
- * held their agents (fail-closed). So each account is read once per pass:
- *
- * - profiles are visited least recently read first, so the direct read
- *   rotates and every profile is read in turn (a changed login shows up);
- * - current identity probes determine whether this pass has already read every
- *   account; an absent or failed probe forces a direct read;
- * - otherwise it gets a copy of this pass's windows for its accounts, with the
- *   fetch time of the read they come from. An account that answered with an
- *   error counts as read: it is not retried on the next profile.
- *
- * Accounts without an identity cannot be matched across profiles; a profile
- * with one is always read.
- */
+/** Read each profile directly; account identities may change between profiles. */
 export async function pollHermesQuotaReadings(
   db: Db,
   adapter: HermesQuotaAdapter = hermesQuotaAdapter,
@@ -304,8 +266,6 @@ export async function pollHermesQuotaReadings(
   const ordered = [...profiles.values()].sort(
     (a, b) => (lastDirectReadAt.get(a.hermesHome) ?? 0) - (lastDirectReadAt.get(b.hermesHome) ?? 0),
   );
-  /** Accounts read in this pass: the snapshot account and its fetch time. */
-  const readThisPass = new Map<string, { account: HermesQuotaSnapshot["accounts"][number]; fetchedAt: string }>();
   const result: HermesQuotaPollResult = { profiles: profiles.size, read: 0, failed: 0, written: 0 };
 
   const write = async (companyIds: Set<string>, hermesHome: string, snapshot: HermesQuotaSnapshot) => {
@@ -319,23 +279,6 @@ export async function pollHermesQuotaReadings(
   };
 
   for (const profile of ordered) {
-    const keys = await currentAccountKeys(adapter, profile);
-    const covered = keys && keys.size > 0 && [...keys].every((key) => readThisPass.has(key));
-    if (covered) {
-      recordAccountFailure(profile, [...keys].map((account) => readThisPass.get(account)!.account));
-      // Copied windows keep the time of the read they come from, one snapshot per fetch.
-      const byFetch = new Map<string, HermesQuotaSnapshot["accounts"]>();
-      for (const key of keys) {
-        const shared = readThisPass.get(key)!;
-        if (shared.account.error) continue;
-        byFetch.set(shared.fetchedAt, [...(byFetch.get(shared.fetchedAt) ?? []), shared.account]);
-      }
-      for (const [fetchedAt, accounts] of byFetch) {
-        await write(profile.companyIds, profile.hermesHome, { version: 1, fetchedAt, accounts });
-      }
-      continue;
-    }
-
     let snapshot: HermesQuotaSnapshot | null = null;
     try {
       if (adapter.readSnapshotResult) {
@@ -359,22 +302,6 @@ export async function pollHermesQuotaReadings(
     }
     result.read += 1;
     recordAccountFailure(profile, snapshot.accounts);
-    for (const account of snapshot.accounts ?? []) {
-      const key = account && typeof account.provider === "string"
-        ? accountKey(account.provider, typeof account.identity === "string" && account.identity ? account.identity : null)
-        : null;
-      if (key) {
-        if (!account.error) {
-          const fetchedAt = validDate(account.fetchedAt ?? snapshot.fetchedAt);
-          const age = fetchedAt ? Date.now() - fetchedAt.getTime() : Number.POSITIVE_INFINITY;
-          if (age < 0 || age > hermesQuotaReadingStaleMs() || snapshotWindows({ ...snapshot, accounts: [account] }).length === 0) continue;
-        }
-        const previous = readThisPass.get(key);
-        if (!previous || (previous.account.error && !account.error && account.windows.length > 0)) {
-          readThisPass.set(key, { account, fetchedAt: account.fetchedAt ?? snapshot.fetchedAt });
-        }
-      }
-    }
     await write(profile.companyIds, profile.hermesHome, snapshot);
   }
   return result;

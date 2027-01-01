@@ -234,28 +234,6 @@ export async function readHermesQuotaSnapshotResult(options: ReadHermesQuotaOpti
   return result.ok ? { ok: true, snapshot: result.value } : result;
 }
 
-export type HermesQuotaIdentity = { provider: string; identity: string };
-
-export function readHermesQuotaIdentities(options: ReadHermesQuotaOptions): Promise<HermesQuotaIdentity[] | null> {
-  return readQuotaCommand(options, ["--identities"], (value) => {
-    const envelope = record(value);
-    if (!envelope || envelope.version !== 1 || !Array.isArray(envelope.accounts) || envelope.accounts.length === 0) return null;
-    const identities: HermesQuotaIdentity[] = [];
-    for (const raw of envelope.accounts) {
-      const account = record(raw);
-      if (!account || typeof account.provider !== "string" || !account.provider.trim() ||
-          typeof account.identity !== "string" || !account.identity.trim()) return null;
-      identities.push({ provider: account.provider, identity: account.identity });
-    }
-    return identities;
-  });
-}
-
-async function readQuotaCommand<T>(options: ReadHermesQuotaOptions, args: string[], parse: (value: unknown) => T | null): Promise<T | null> {
-  const result = await readQuotaCommandResult(options, args, parse);
-  return result.ok ? result.value : null;
-}
-
 function readQuotaCommandResult<T>(options: ReadHermesQuotaOptions, args: string[], parse: (value: unknown) => T | null): Promise<{ ok: true; value: T } | { ok: false; reason: HermesQuotaReadFailure }> {
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   return new Promise((resolve) => {

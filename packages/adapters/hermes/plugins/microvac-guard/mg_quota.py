@@ -181,36 +181,20 @@ class AccountCache:
             entry = record["entry"]
             if (entry.get("provider"), entry.get("identity")) != (provider, identity):
                 return None
-            measured = datetime.fromisoformat(entry["fetchedAt"].replace("Z", "+00:00"))
-            if measured.tzinfo is None:
-                return None
-            age = self.clock() - measured.timestamp()
+            age = self.clock() - float(record["at"])
             return entry if 0 <= age <= max_age else None
         except Exception:  # noqa: BLE001 — cache absent ou illisible : lecture directe
             return None
 
     def put(self, entry: dict) -> None:
         try:
-            import fcntl
-
-            measured = datetime.fromisoformat(entry["fetchedAt"].replace("Z", "+00:00"))
-            if measured.tzinfo is None or measured.timestamp() > self.clock():
-                return
             self.directory.mkdir(mode=0o700, parents=True, exist_ok=True)
             path = self._path(entry["provider"], entry["identity"])
-            lock_fd = os.open(path.with_suffix(".lock"), os.O_WRONLY | os.O_CREAT, 0o600)
-            with os.fdopen(lock_fd, "w") as lock:
-                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                previous = self.get(entry["provider"], entry["identity"], float("inf"))
-                if previous is not None:
-                    previous_time = datetime.fromisoformat(previous["fetchedAt"].replace("Z", "+00:00"))
-                    if previous_time >= measured:
-                        return
-                tmp = path.with_suffix(f".{os.getpid()}.{threading.get_ident()}.tmp")
-                fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-                with os.fdopen(fd, "w", encoding="utf-8") as fh:
-                    json.dump({"at": self.clock(), "entry": entry}, fh, ensure_ascii=False)
-                os.replace(tmp, path)
+            tmp = path.with_suffix(f".{os.getpid()}.{threading.get_ident()}.tmp")
+            fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            with os.fdopen(fd, "w", encoding="utf-8") as fh:
+                json.dump({"at": self.clock(), "entry": entry}, fh, ensure_ascii=False)
+            os.replace(tmp, path)
         except Exception:  # noqa: BLE001 — cache en lecture seule : sans effet sur le relevé
             pass
 
@@ -225,7 +209,7 @@ def build_snapshot(credentials: Iterable[Credential],
     Avec `identify` et `cache`, un compte lu récemment par un autre profil n'est pas relu, et un
     compte en erreur reprend sa dernière lecture réussie si elle reste récente."""
     accounts: list[dict] = []
-    seen: dict[tuple[str, str], int] = {}
+    seen: set[tuple[str, str]] = set()
     for credential in credentials:
         known = None
         if identify is not None and cache is not None:
@@ -235,16 +219,11 @@ def build_snapshot(credentials: Iterable[Credential],
                 known = None
         entry = cache.get(credential.provider, known, SHARED_FRESH_SEC) if cache is not None and known else None
         if entry is None:
-            started = now or datetime.now(timezone.utc)
             try:
                 snapshot, error, identity = fetch(credential)
             except Exception as exc:  # noqa: BLE001 — un compte en échec n'empêche pas les autres
-                snapshot, error, identity = None, type(exc).__name__, known
+                snapshot, error, identity = None, type(exc).__name__, None
             entry = account_entry(credential.provider, snapshot, error, identity)
-            measured = getattr(snapshot, "fetched_at", None)
-            if isinstance(measured, datetime) and measured.tzinfo is not None:
-                started = min(started.astimezone(timezone.utc), measured.astimezone(timezone.utc))
-            entry["fetchedAt"] = iso(started)
             if cache is not None and entry["identity"]:
                 if not entry["error"] and entry["windows"]:
                     cache.put(entry)
@@ -253,11 +232,8 @@ def build_snapshot(credentials: Iterable[Credential],
         if entry["identity"]:
             key = (entry["provider"], entry["identity"])
             if key in seen:
-                previous = seen[key]
-                if accounts[previous]["error"] and not entry["error"] and entry["windows"]:
-                    accounts[previous] = entry
                 continue
-            seen[key] = len(accounts)
+            seen.add(key)
         accounts.append(entry)
     return {
         "version": SNAPSHOT_VERSION,
@@ -286,58 +262,48 @@ class HermesUsage:
 
     # -- identifiants du profil -------------------------------------------------
 
-    def credentials(self, *, strict_pool: bool = False) -> list[Credential]:
+    def credentials(self) -> list[Credential]:
         pooled: dict[str, list] = {}
         try:
             from hermes_cli.auth import read_credential_pool  # type: ignore[import-not-found]
             pooled = {str(slug).lower(): rows for slug, rows in (read_credential_pool() or {}).items() if rows}
         except Exception:  # noqa: BLE001 — pool illisible : identifiants ambiants seuls
-            if strict_pool:
-                raise
             pooled = {}
-        if strict_pool and pooled.get("anthropic"):
-            raise ValueError("Anthropic pool identities cannot be inventoried safely")
         configured = None
         try:
             from hermes_cli.runtime_provider import resolve_requested_provider  # type: ignore[import-not-found]
             configured = resolve_requested_provider(None)
         except Exception:  # noqa: BLE001
-            if strict_pool:
-                raise
             configured = None
         providers: list[str] = []
         for slug in (configured, *pooled, *AMBIENT_PROVIDERS):
             slug = str(slug or "").strip().lower()
-            if slug and slug not in providers and self._has_usage(slug, strict=strict_pool):
+            if slug and slug not in providers and self._has_usage(slug):
                 providers.append(slug)
         found: list[Credential] = []
         for slug in providers:
-            credentials = [] if slug == "anthropic" else self._pool_credentials(slug, pooled.get(slug) or [], strict=strict_pool)
+            credentials = [] if slug == "anthropic" else self._pool_credentials(slug, pooled.get(slug) or [])
             if not credentials:
-                token = self._ambient_token(slug, strict=strict_pool)
+                token = self._ambient_token(slug)
                 if token:
                     credentials = [Credential(slug, token)]
             found.extend(credentials)
         return found
 
     @staticmethod
-    def _has_usage(slug: str, *, strict: bool = False) -> bool:
+    def _has_usage(slug: str) -> bool:
         try:
             from agent.account_usage_cache import has_account_usage  # type: ignore[import-not-found]
             return bool(has_account_usage(slug))
         except Exception:  # noqa: BLE001
-            if strict:
-                raise
             return slug in ("openai-codex", "anthropic", "openrouter")
 
     @staticmethod
-    def _pool_credentials(slug: str, rows: list, *, strict: bool = False) -> list[Credential]:
+    def _pool_credentials(slug: str, rows: list) -> list[Credential]:
         """Une entrée par identifiant vivant du pool, lu sans `load_pool` (qui peut écrire)."""
         try:
             from agent.credential_pool import STATUS_DEAD, PooledCredential  # type: ignore[import-not-found]
         except Exception:  # noqa: BLE001
-            if strict and rows:
-                raise
             return []
         found: list[Credential] = []
         for row in rows:
@@ -351,16 +317,12 @@ class HermesUsage:
                     token = str(get_env_prefer_dotenv(entry.source.removeprefix("env:")) or "").strip()
                 if token:
                     found.append(Credential(slug, token, entry.runtime_base_url or None))
-                elif strict:
-                    raise ValueError("active pool credential has no token")
             except Exception:  # noqa: BLE001 — une ligne illisible n'empêche pas les autres
-                if strict:
-                    raise
                 continue
         return found
 
     @staticmethod
-    def _ambient_token(slug: str, *, strict: bool = False) -> Optional[str]:
+    def _ambient_token(slug: str) -> Optional[str]:
         """Jeton de la connexion unique du profil, lu sans résolveur qui rafraîchirait."""
         try:
             if slug == "openai-codex":
@@ -379,8 +341,6 @@ class HermesUsage:
                 names = getattr(get_provider_profile(slug), "env_vars", ()) or ()
                 token = next((value for name in names if (value := get_env_prefer_dotenv(name))), None)
         except Exception:  # noqa: BLE001
-            if strict:
-                raise
             return None
         return str(token).strip() if isinstance(token, str) and token.strip() else None
 
@@ -430,7 +390,6 @@ def setup_cli(subparser) -> None:
     subs = subparser.add_subparsers(dest="microvac_command")
     quota = subs.add_parser("quota", help="Quota des abonnements du profil (lecture seule, ADR Microvac 0041)")
     quota.add_argument("--json", action="store_true", help="Instantané JSON du contrat Microvac (seul format)")
-    quota.add_argument("--identities", action="store_true", help="Identités des identifiants actuels sans lecture du quota")
     subparser.set_defaults(func=handle_cli)
 
 
@@ -441,14 +400,7 @@ def handle_cli(args, api_factory: Callable[[], HermesUsage] = HermesUsage, out=N
         print("Usage : hermes microvac quota --json", file=err)
         return 2
     try:
-        api = api_factory()
-        if getattr(args, "identities", False):
-            snapshot = {"version": 1, "accounts": [
-                {"provider": credential.provider, "identity": api._identity(credential)}
-                for credential in api.credentials(strict_pool=True)
-            ]}
-        else:
-            snapshot = read_snapshot(api)
+        snapshot = read_snapshot(api_factory())
     except HermesTooOld as exc:
         print(f"microvac-guard : quota illisible, Hermes trop ancien ({exc}) ; mettre Hermes à jour.", file=err)
         return 3

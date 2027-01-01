@@ -13,8 +13,6 @@ export {
   readHermesQuotaSnapshot,
   readHermesQuotaSnapshotResult,
   type HermesQuotaReadFailure,
-  readHermesQuotaIdentities,
-  type HermesQuotaIdentity,
   type HermesQuotaAccount,
   type HermesQuotaProfile,
   type HermesQuotaSnapshot,
