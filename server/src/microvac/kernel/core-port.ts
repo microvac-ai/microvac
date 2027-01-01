@@ -3,7 +3,7 @@ import path from "node:path";
 import type { Readable } from "node:stream";
 import type { Context } from "@deepseek-ai/cordis";
 import { and, count, eq, gte } from "drizzle-orm";
-import { heartbeatRuns, issues, type Db } from "@paperclipai/db";
+import { goals, heartbeatRuns, issues, type Db } from "@paperclipai/db";
 import { notFound } from "../../errors.js";
 import { logger } from "../../middleware/logger.js";
 import { logActivity, publishActivity, type ActivityPublication } from "../../services/activity-log.js";
@@ -57,6 +57,14 @@ async function issueExists(companyId: string, issueId: string): Promise<boolean>
     .db.select({ id: issues.id })
     .from(issues)
     .where(and(eq(issues.id, issueId), eq(issues.companyId, companyId)));
+  return rows.length > 0;
+}
+
+async function goalExists(companyId: string, goalId: string): Promise<boolean> {
+  const rows = await access()
+    .db.select({ id: goals.id })
+    .from(goals)
+    .where(and(eq(goals.id, goalId), eq(goals.companyId, companyId)));
   return rows.length > 0;
 }
 
@@ -138,6 +146,7 @@ function decisionsPort(pluginId: string) {
 function tasksPort(pluginId: string) {
   return {
     issueExists,
+    goalExists,
     /** Adds a system comment; `reason` tells why in the activity log. */
     async comment(companyId: string, issueId: string, body: string, reason: string): Promise<void> {
       await needIssue(companyId, issueId);
