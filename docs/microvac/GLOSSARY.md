@@ -122,3 +122,5 @@ Canonical terms for the Microvac fork. Microvac-specific docs live under `docs/m
 | **Announced change** | A behaviour that the agent says it will change, stated before it writes code. | Product announcement. |
 | **Surprise** | A difference between the announced changes and the observed ones. It always goes to a person. | Failed test (the result is wrong; a surprise can be right). |
 | **Risk zone** | Code about money, security or data. A person reads the code as well as the evidence. | Trust level (of a package). |
+| **Subject** | A piece of work that a person can accept in one go, with all the tasks that serve it. One line of the macro view. French: « sujet ». | Root task (a subject can have several; routines and recoveries also create some); goal. |
+| **Goal** | A measured direction that gets closer over time and is never accepted in one go. It groups subjects in the macro view. French: « objectif ». | Subject; project (where the code lives). |

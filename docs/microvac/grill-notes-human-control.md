@@ -85,6 +85,30 @@ Answers:
 
 Proposed test: if Antoine can say "yes, this is good" once, it is a **subject**. If it gets closer over time and is measured, it is an **objective**.
 
+- Pilot candidates, merged PRs in 30 days: microvac 484 (198 `feat`), engawa 32 (16 `feat`, last on 2026-12-15), tsuzuri 10 (1 `feat`), naoki-card 2 (0 `feat`, last on 2026-12-15). Microvac already has pure decision functions in `server/src/modules/*/domain` (2,130 lines), which can be shown as tables of cases without a browser.
+
 ## Round 3
 
 Asked: subject and objective; how a task joins a subject; routines and recoveries in the macro view; where delivered results show; pilot project.
+
+Answers:
+
+1. One line per subject, grouped by objective.
+2. The agent attaches a new task to a subject by itself and says so; Antoine corrects when needed.
+3. Routines and automatic recoveries stay **visible, in a separate area at the bottom** (recommendation to hide them refused).
+4. The latest result on each subject, plus a "since your last visit" block.
+5. Pilot: Microvac, starting with the budget rules.
+
+## Facts established before round 4
+
+- **Correction:** the pilot was recommended because "484 merged PRs give enough cases". Those PRs cover all of Microvac. `server/src/modules/budgets/domain` has 2 commits in its whole history, both on 2026-12-26. Told to Antoine before round 4.
+- In 30 days, 140 commits touch 97 files of pure logic (rough filter: no database, clock, network or React import). No single rule file changes often: `publication-content-stages.ts` has 4 commits for 21 functions.
+- A replay on merged PRs gives a surprise count without waiting for new work. `22ce445e14` is a real behaviour change in the budget rules and can be the first case.
+- The home page already has a "last visit" filter (`HOME_DASHBOARD_SINCE_VALUES`, `allCompaniesHomeLastVisitedAt`).
+- A task already has `goalId` and `parentId`. No field links two root tasks to one subject.
+
+Settled without asking (told to Antoine): "urgent" means production down, a security hole, or a deadline today.
+
+## Round 4
+
+Asked: pilot after the correction; what waits while an approval is pending; what a refusal does; which conversations enter the macro view; how we know that it works.
