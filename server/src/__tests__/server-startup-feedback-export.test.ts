@@ -870,13 +870,19 @@ describe("startServer feedback export wiring", () => {
   });
 
 
-  it("reconciles Hermes fleet profiles during server startup", async () => {
-    const reconcile = vi.spyOn(hermesQuotaReadings, "reconcileHermesFleetProfiles");
+  it("reconciles Hermes fleet profiles without holding server readiness", async () => {
+    const pending = Promise.withResolvers<void>();
+    const reconcile = vi.spyOn(hermesQuotaReadings, "reconcileHermesFleetProfiles").mockReturnValueOnce(pending.promise);
+    let started = false;
+    const startup = startServer().then(() => { started = true; });
     try {
-      await startServer();
+      await waitForStartupReady(() => started);
       expect(reconcile).toHaveBeenCalledOnce();
       expect(reconcile).toHaveBeenCalledWith(createDbMock.mock.results[0]!.value);
     } finally {
+      pending.resolve();
+      await startup;
+      await settleStartupHousekeeping();
       reconcile.mockRestore();
     }
   });

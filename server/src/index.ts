@@ -1527,9 +1527,8 @@ async function startServerWithDatabaseTeardown(
   ], () => !heartbeatSchedulerStopped);
   const unsubscribeLocalLoginCleanup = localLoginCleanup.subscribeCleanupReady(localLoginCleanupWork.wake);
   server.on("close", unsubscribeLocalLoginCleanup);
-  await reconcileHermesFleetProfiles(db).catch((error) => {
-    logger.warn({ err: error }, "hermes fleet startup reconciliation failed");
-  });
+  trackHeartbeatSchedulerWork(startupTimeline.background("hermes_fleet_reconciliation", () => reconcileHermesFleetProfiles(db)));
+
   // The quota-usage collector (MON-1659): a fixed interval while any active
   // quota_percent policy exists, dormant otherwise (MON-1719); a policy write
   // notifies this queue.
