@@ -10,6 +10,8 @@ import type { Publication } from "@/api/publications";
 const listMock = vi.hoisted(() => vi.fn());
 const planMock = vi.hoisted(() => vi.fn());
 const scheduleMock = vi.hoisted(() => vi.fn());
+const cancelMock = vi.hoisted(() => vi.fn());
+const restoreMock = vi.hoisted(() => vi.fn());
 
 vi.mock("@/api/publications", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/api/publications")>();
@@ -19,6 +21,8 @@ vi.mock("@/api/publications", async (importOriginal) => {
       list: (...args: unknown[]) => listMock(...args),
       plan: (...args: unknown[]) => planMock(...args),
       schedule: (...args: unknown[]) => scheduleMock(...args),
+      cancel: (...args: unknown[]) => cancelMock(...args),
+      restore: (...args: unknown[]) => restoreMock(...args),
     },
   };
 });
@@ -134,6 +138,43 @@ describe("Planning", () => {
     expect(container.textContent).toContain("Overdue content");
     expect(container.textContent).toContain("Published content");
 
+    await act(async () => root.unmount());
+  });
+
+  it("moves a cancelled publication to its section and restores it awaiting a date", async () => {
+    let item = publication({ version: 3, content: { text: "A complete publication" } });
+    listMock.mockImplementation(async () => [item]);
+    cancelMock.mockImplementation(async () => { item = { ...item, status: "cancelled", version: 4 }; return item; });
+    restoreMock.mockImplementation(async () => { item = { ...item, status: "send_authorization", version: 5 }; return item; });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const root = await renderPage(client);
+
+    const cancel = findButton("Cancel publication");
+    expect(cancel).toBeTruthy();
+    await act(async () => { cancel?.click(); });
+    await flushReact();
+    await flushReact();
+    expect(cancelMock).toHaveBeenCalledWith("company-1", "pub-1", 3);
+    expect(container.querySelector('[data-testid="planning-section-cancelled"]')?.textContent).toContain("A complete publication");
+    const restore = findButton("Restore");
+    expect(restore).toBeTruthy();
+    await act(async () => { restore?.click(); });
+    await flushReact();
+    await flushReact();
+    expect(restoreMock).toHaveBeenCalledWith("company-1", "pub-1", 4);
+    expect(container.querySelector('[data-testid="planning-section-awaiting-date"]')?.textContent).toContain("A complete publication");
+    await act(async () => root.unmount());
+  });
+
+  it("shows a cancellation failure without removing the content", async () => {
+    listMock.mockResolvedValue([publication({ content: { text: "Still awaiting a date" } })]);
+    cancelMock.mockRejectedValueOnce(new Error("Request failed"));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const root = await renderPage(client);
+    await act(async () => { findButton("Cancel publication")?.click(); });
+    await flushReact();
+    expect(container.querySelector('[role="alert"]')).toBeTruthy();
+    expect(container.querySelector('[data-testid="planning-section-awaiting-date"]')?.textContent).toContain("Still awaiting a date");
     await act(async () => root.unmount());
   });
 
