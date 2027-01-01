@@ -1,8 +1,7 @@
 import type { Request, Router } from "express";
 import { updateIssueSchema } from "@paperclipai/shared";
 import { z } from "zod";
-import { parseObject } from "../../adapters/utils.js";
-import { HttpError, conflict, forbidden, unprocessable } from "../../errors.js";
+import { HttpError, conflict, unprocessable } from "../../errors.js";
 import { projectPauseService } from "../../microvac/project-pause/service.js";
 import { assertAgentRunSettingsAllowed } from "../../microvac/run-settings-policy.js";
 import { substituteDefaultWatchPlanTemplate } from "../../microvac/watch-plan/port.js";
@@ -18,10 +17,8 @@ import { applyIssueExecutionPolicyTransition, normalizeIssueExecutionPolicy, nor
 import { planParentChange } from "../../services/issue-hierarchy.js";
 import type { IssueParentDepthPolicy } from "../../services/issue-hierarchy.js";
 import { applyActorMonitorScheduledBy, assertCanManageIssueMonitor, composeIssueMonitorPolicy, monitorPoliciesEqual } from "../../services/issue-monitors.js";
-import { activeIssueInteractionCondition } from "../../services/issue-question-context.js";
 import { assertIssueReviewVerdictActorAllowed } from "../../services/issue-review-policy.js";
 import type { IssuePostCommitAction } from "../../services/issues.js";
-import { recordNativeHumanSelfHandoff } from "../../services/native-runtime/native-human-self-handoff.js";
 import { parsePullRequestReference, prCiWatchService, pullRequestUrl as pullRequestUrlFor } from "../../services/pr-ci-watch.js";
 import { ensurePersonalPrivateProject } from "../../services/projects.js";
 import { hasQueuedInteractionResponse } from "../../services/queued-interaction-response.js";
@@ -33,25 +30,22 @@ import { isAssigneeSelfCommentOnTerminalIssue, shouldHumanCommentResumeInProgres
 import { buildExecutionStageWakeup } from "./execution-stage-wakeup.js";
 import { isClosedIssueStatus } from "./issue-status.js";
 import { readNonEmptyString } from "./json-values.js";
-import { agents, approvals, companyMemberships, issueApprovals, issueExecutionDecisions, issueThreadInteractions, issues as issueRows } from "@paperclipai/db";
+import { issueExecutionDecisions, issues as issueRows } from "@paperclipai/db";
 import type { Db } from "@paperclipai/db";
 import { GITHUB_PR_CHECKS_MONITOR_KIND } from "@paperclipai/shared";
 import type { ExecutionWorkspace, IssueParentAdjustment } from "@paperclipai/shared";
-import { and, eq, inArray, notInArray, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { type NormalizedExecutionPolicy } from "./execution-participants.js";
 import { assertActorMayWriteIssueScope } from "./issue-scope.js";
 import type { UpdateIssueRouteDeps } from "./issue-update-deps.js";
 import { logIssueUpdated, type IssueUpdateOutcome } from "./issue-update-activity.js";
 import { addIssueUpdateComment, visibleReferences } from "./issue-update-comment.js";
+import { assertBlockedHasWayOut, assertUnblockOwnerAllowed } from "./issue-update-blocked.js";
+import { stopRunsBeforeIssueUpdate } from "./issue-update-stop-runs.js";
 import { recordIssueUpdateFollowUps } from "./issue-update-follow-ups.js";
 import { wakeAgentsAfterIssueUpdate } from "./issue-update-wakeups.js";
-import {
-  buildIssueWorkspaceChangeActivityDetails,
-  emptyWorkspaceNameMaps,
-  hasIssueWorkspaceAuditChange,
-  summarizeIssueWorkspaceForActivity,
-} from "./workspace-activity.js";
+import { buildIssueWorkspaceChangeActivityDetails, emptyWorkspaceNameMaps, hasIssueWorkspaceAuditChange, summarizeIssueWorkspaceForActivity } from "./workspace-activity.js";
 
 const updateIssueRouteSchema = updateIssueSchema.extend({
   interrupt: z.boolean().optional(),
@@ -108,11 +102,9 @@ export function registerUpdateIssueRoute(router: Router, deps: UpdateIssueRouteD
     resolveActiveIssueRun,
     resolveAssignmentProjectId,
     resolveManagedIssueForPrivacy,
-    resolveQueuedOutgoingAssigneeRun,
     revalidateActiveSourceRecoveryAfterCommittedWrite,
     routinesSvc,
     sourceTrustForActorWrite,
-    stopRunnerGoalForOwnershipChange,
     svc,
   } = deps;
   router.patch(
@@ -804,126 +796,17 @@ export function registerUpdateIssueRoute(router: Router, deps: UpdateIssueRouteD
 
       const nextStatus = updateFields.status ?? existing.status;
       if (!(await assertAgentMayLeaveBlocked(req, res, existing, nextStatus))) return;
-      if (updateFields.unblockDescriptor && nextStatus !== "blocked") {
-        throw unprocessable("unblockDescriptor requires blocked status");
-      }
-      const descriptor = updateFields.unblockDescriptor ?? null;
-      if (descriptor && typeof descriptor === "object") {
-        const owner = descriptor.owner;
-        if (
-          req.actor.type === "agent" &&
-          (owner === "board" || "userId" in owner)
-        ) {
-          throw forbidden(
-            "Agents may only name themselves as an unblock owner",
-          );
-        }
-        if (owner !== "board" && "agentId" in owner) {
-          const target = await db
-            .select({ id: agents.id })
-            .from(agents)
-            .where(
-              and(
-                eq(agents.id, owner.agentId),
-                eq(agents.companyId, existing.companyId),
-              ),
-            )
-            .limit(1)
-            .then((rows) => rows[0] ?? null);
-          if (!target)
-            throw unprocessable(
-              "Unblock owner agent must belong to the issue company",
-            );
-          if (
-            req.actor.type === "agent" &&
-            req.actor.agentId !== owner.agentId
-          ) {
-            throw forbidden(
-              "Agents may only name themselves as an unblock owner",
-            );
-          }
-        } else if (owner !== "board" && "userId" in owner) {
-          const member = await db
-            .select({ id: companyMemberships.id })
-            .from(companyMemberships)
-            .where(
-              and(
-                eq(companyMemberships.companyId, existing.companyId),
-                eq(companyMemberships.principalType, "user"),
-                eq(companyMemberships.principalId, owner.userId),
-                eq(companyMemberships.status, "active"),
-              ),
-            )
-            .limit(1)
-            .then((rows) => rows[0] ?? null);
-          if (!member)
-            throw unprocessable(
-              "Unblock owner user must be an active company member",
-            );
-        }
-      }
+      await assertUnblockOwnerAllowed(deps, req, existing.companyId, updateFields.unblockDescriptor, nextStatus);
+      const requestedBlockerIds = Array.isArray(req.body.blockedByIssueIds)
+        ? (req.body.blockedByIssueIds as string[])
+        : null;
       const enteringBlocked =
         existing.status !== "blocked" && updateFields.status === "blocked";
-      if (enteringBlocked) {
-        const requestedBlockerIds = Array.isArray(req.body.blockedByIssueIds)
-          ? [...new Set(req.body.blockedByIssueIds as string[])]
-          : null;
-        const hasUnresolvedBlocker = requestedBlockerIds
-          ? requestedBlockerIds.length > 0 &&
-            (await db
-              .select({ id: issueRows.id })
-              .from(issueRows)
-              .where(
-                and(
-                  eq(issueRows.companyId, existing.companyId),
-                  inArray(issueRows.id, requestedBlockerIds),
-                  notInArray(issueRows.status, ["done", "cancelled"]),
-                ),
-              )
-              .limit(1)
-              .then((rows) => rows.length > 0))
-          : (await svc.getDependencyReadiness(existing.id))
-              .unresolvedBlockerCount > 0;
-        const [pendingInteraction, pendingApproval] = await Promise.all([
-          db
-            .select({ id: issueThreadInteractions.id })
-            .from(issueThreadInteractions)
-            .where(
-              and(
-                eq(issueThreadInteractions.companyId, existing.companyId),
-                eq(issueThreadInteractions.issueId, existing.id),
-                eq(issueThreadInteractions.status, "pending"),
-                activeIssueInteractionCondition(),
-              ),
-            )
-            .limit(1)
-            .then((rows) => rows[0] ?? null),
-          db
-            .select({ id: approvals.id })
-            .from(issueApprovals)
-            .innerJoin(approvals, eq(issueApprovals.approvalId, approvals.id))
-            .where(
-              and(
-                eq(issueApprovals.companyId, existing.companyId),
-                eq(issueApprovals.issueId, existing.id),
-                eq(approvals.status, "pending"),
-              ),
-            )
-            .limit(1)
-            .then((rows) => rows[0] ?? null),
-        ]);
-        if (
-          !hasUnresolvedBlocker &&
-          !pendingInteraction &&
-          !pendingApproval &&
-          !descriptor
-        ) {
-          res.status(422).json({
-            error:
-              "Entering blocked requires unresolved blockers, a pending interaction/approval, or unblockDescriptor",
-          });
-          return;
-        }
+      if (
+        enteringBlocked &&
+        !(await assertBlockedHasWayOut(deps, res, existing, requestedBlockerIds, Boolean(updateFields.unblockDescriptor)))
+      ) {
+        return;
       }
       if (
         reviewRequest !== undefined &&
@@ -1024,148 +907,17 @@ export function registerUpdateIssueRoute(router: Router, deps: UpdateIssueRouteD
       // Only this request may finish a mutation that intentionally stops its
       // own run (for example handing work to a signoff reviewer).
       const issueMutationStopId = randomUUID();
-      if (req.actor.source !== "mcp_oauth" && assigneeWillChange && existing.assigneeAgentId) {
-        await stopRunnerGoalForOwnershipChange({
-          companyId: existing.companyId,
-          issueId: existing.id,
-          agentId: existing.assigneeAgentId,
-        });
-        const runToStopForReassignment = await resolveActiveIssueRun(existing) ??
-          await resolveQueuedOutgoingAssigneeRun(existing);
-        // The run handing its own task to a person finishes its turn instead of
-        // cancelling itself. Native and legacy alike: the reassignment clears
-        // the execution lock, the native tool binding and finalizer stop acting
-        // for a task the run no longer owns, and later REST mutations from the
-        // outgoing run are rejected (assertHandedOffRunTaskOwnership).
-        const isHumanSelfHandoff =
-          req.actor.type === "agent" &&
-          req.actor.source === "agent_jwt" &&
-          nextAssigneeAgentId === null &&
-          typeof nextAssigneeUserId === "string" &&
-          req.actor.agentId === existing.assigneeAgentId &&
-          (runToStopForReassignment?.runtimeMode === "legacy" || runToStopForReassignment?.runtimeMode === "native") &&
-          runToStopForReassignment.id === req.actor.runId &&
-          runToStopForReassignment.agentId === req.actor.agentId &&
-          runToStopForReassignment.companyId === existing.companyId &&
-          runToStopForReassignment.contextSnapshot?.issueId === existing.id;
-        // Record the native hand-off on the run before the task changes, so the
-        // run's terminal fence accepts the task it gave away. A failed update
-        // leaves the record unused: the fence also requires the person to own it.
-        if (isHumanSelfHandoff && runToStopForReassignment.runtimeMode === "native" &&
-            !await recordNativeHumanSelfHandoff(db, { companyId: existing.companyId, runId: runToStopForReassignment.id,
-              agentId: runToStopForReassignment.agentId, issueId: existing.id, assigneeUserId: nextAssigneeUserId as string })) {
-          // The run is no longer the running native run of this task: do not
-          // save an assignment its own terminal fence would then refuse.
-          throw conflict("The run handing off this task is no longer running it. Read the task again and retry.", {
-            code: "native_self_handoff_run_changed",
-            runId: runToStopForReassignment.id,
-          });
-        }
-        if (runToStopForReassignment && !isHumanSelfHandoff) {
-          let cancelled: Awaited<ReturnType<typeof heartbeat.cancelRun>> = null;
-          try {
-            cancelled = await heartbeat.cancelRun(
-              runToStopForReassignment.id,
-              "Cancelled before issue reassignment",
-              {
-                errorCode: "issue_reassigned",
-                suppressImmediateRecovery: true,
-                resultJson: { reassignmentStopConfirmed: true, issueMutationStopId },
-                eventMessage: "run cancelled before issue reassignment",
-                eventPayload: { issueId: existing.id },
-              },
-            );
-          } catch (error) {
-            // The durable Stop intent is committed; only its remote owner's
-            // acknowledgement is outstanding. Settle below like any pending Stop.
-            if (!(error instanceof HttpError && parseObject(error.details).code === "native_stop_pending")) throw error;
-          }
-          if (!cancelled || cancelled.status !== "cancelled") {
-            // A native Stop can outlast this request. Once its durable fence is
-            // committed the stop will complete, so apply the reassignment now:
-            // the new assignee's wake defers behind the stopping run and is
-            // promoted when it releases the issue. Refusing here would stop the
-            // work but drop the reassignment. A run that already finished on its
-            // own needs no stop. A failed native run may still own a same-run
-            // retry, so it keeps requiring a confirmed stop.
-            // Read the server-owned Stop fence through the bounded evidence projection,
-            // which is available even where the presentation projection hides resultJson.
-            const current = await heartbeat.getRun(runToStopForReassignment.id, { includeExecutionEvidence: true });
-            const finishedWithoutRetry = Boolean(current) && (
-              ["succeeded", "cancelled", "timed_out", "interrupted"].includes(current!.status) ||
-              (current!.status === "failed" && current!.runtimeMode !== "native"));
-            const stopDurablyRequested = current?.runtimeMode === "native" &&
-              ["running", "queued"].includes(current.status) &&
-              parseObject(current.resultJson).reassignmentStopRequested === true;
-            if (!finishedWithoutRetry && !stopDurablyRequested) {
-              throw conflict(
-                "The active agent run could not be stopped before reassignment",
-                {
-                  code: "runner_goal_reassignment_stop_unconfirmed",
-                  runId: runToStopForReassignment.id,
-                },
-              );
-            }
-          }
-          interruptedRunId = runToStopForReassignment.id;
-        }
-      }
-
-      const terminalizingIssue =
-        typeof updateFields.status === "string" &&
-        updateFields.status !== existing.status &&
-        isClosedIssueStatus(updateFields.status);
-      if (
-        req.actor.source !== "mcp_oauth" && !assigneeWillChange &&
-        terminalizingIssue &&
-        existing.assigneeAgentId
-      ) {
-        const goalStopAction = await stopRunnerGoalForOwnershipChange({
-          companyId: existing.companyId,
-          issueId: existing.id,
-          agentId: existing.assigneeAgentId,
-        });
-        const runToStopForTerminalization = goalStopAction ||
-          (req.actor.type === "board" && existing.executionRunId)
-          ? await resolveActiveIssueRun(existing)
-          : null;
-        // Closing a native task revokes its tool binding. Retire the board's
-        // active executor before releasing that binding, even without a goal.
-        const mustStopNativeRun = req.actor.type === "board" &&
-          runToStopForTerminalization?.runtimeMode === "native";
-        if (runToStopForTerminalization && (goalStopAction || mustStopNativeRun)) {
-          const cancelled = await heartbeat.cancelRun(
-            runToStopForTerminalization.id,
-            "Cancelled before issue terminalization",
-            {
-              errorCode: "issue_terminalized",
-              resultJson: {
-                terminalizationStopConfirmed: true,
-                issueMutationStopId,
-                ...(actor.actorType === "user" ? {
-                  cancelledByActorType: "user",
-                  cancelledByUserId: actor.actorId,
-                } : {}),
-              },
-              eventMessage: "run cancelled before issue terminalization",
-              eventPayload: {
-                issueId: existing.id,
-                status: updateFields.status,
-              },
-            },
-          );
-          if (!cancelled || cancelled.status !== "cancelled") {
-            throw conflict(
-              "The active agent run could not be stopped before terminalizing the issue",
-              {
-                code: "runner_goal_terminalization_stop_unconfirmed",
-                runId: runToStopForTerminalization.id,
-              },
-            );
-          }
-          interruptedRunId = cancelled.id;
-        }
-      }
+      const stoppedRunId = await stopRunsBeforeIssueUpdate(deps, {
+        req,
+        existing,
+        actor,
+        requestedStatus: updateFields.status,
+        nextAssigneeAgentId,
+        nextAssigneeUserId,
+        assigneeWillChange,
+        issueMutationStopId,
+      });
+      if (stoppedRunId) interruptedRunId = stoppedRunId;
 
       const nextParentId =
         plannedParentId === undefined
