@@ -1,4 +1,4 @@
-import { and, eq, ne, sql } from "drizzle-orm";
+import { and, eq, inArray, ne, sql } from "drizzle-orm";
 import { type Db, agents, budgetPolicies, hermesQuotaReadings, runQuotaShares } from "@paperclipai/db";
 import { logger } from "../../middleware/logger.js";
 import { windowKindForDuration, type QuotaWindowKind } from "../../services/ai-connection-quota-collector.js";
@@ -24,29 +24,6 @@ import { hermesQuotaAdapter, type HermesQuotaAdapter, type HermesQuotaSnapshot }
  */
 
 export const HERMES_LOCAL_ADAPTER_TYPE = "hermes_local";
-
-type QuotaReadFailure = "spawn_failed" | "timeout" | "output_too_large" | "command_failed" | "invalid_output" | "account_failed";
-const recentReadFailures = new Map<string, { reason: QuotaReadFailure; at: number; providers?: Set<string> }>();
-const failureKey = (companyId: string, home: string, command: string) => JSON.stringify([companyId, home, command]);
-
-function recordAccountFailure(profile: { companyIds: Set<string>; hermesHome: string; hermesCommand: string }, accounts: HermesQuotaSnapshot["accounts"]) {
-  const providers = new Set(accounts.filter((account) => account.error).map((account) => account.provider));
-  for (const companyId of profile.companyIds) {
-    const key = failureKey(companyId, profile.hermesHome, profile.hermesCommand);
-    if (providers.size) recentReadFailures.set(key, { reason: "account_failed", at: Date.now(), providers });
-    else recentReadFailures.delete(key);
-  }
-}
-
-export function hermesQuotaReadFailure(agent: { companyId: string; adapterConfig: unknown }, adapter: HermesQuotaAdapter = hermesQuotaAdapter): QuotaReadFailure | null {
-  const profile = adapter.profileForAgent((agent.adapterConfig ?? {}) as Record<string, unknown>);
-  if (!profile) return null;
-  const failure = recentReadFailures.get(failureKey(agent.companyId, profile.hermesHome, profile.hermesCommand));
-  if (!failure || Date.now() - failure.at > hermesQuotaReadingStaleMs()) return null;
-  const provider = hermesProviderForAgent((agent.adapterConfig ?? {}) as Record<string, unknown>, adapter);
-  if (failure.providers && provider && !failure.providers.has(provider)) return null;
-  return failure.reason;
-}
 
 function positiveMsEnv(name: string, fallback: number): number {
   const raw = process.env[name];
@@ -101,7 +78,6 @@ type SnapshotWindow = {
   windowSec: number | null;
   usedPercent: number;
   resetsAt: Date | null;
-  fetchedAt: Date | null;
 };
 
 function validDate(value: unknown): Date | null {
@@ -115,7 +91,6 @@ function snapshotWindows(snapshot: HermesQuotaSnapshot): SnapshotWindow[] {
   const out: SnapshotWindow[] = [];
   for (const account of snapshot.accounts ?? []) {
     if (!account || account.error || typeof account.provider !== "string" || !account.provider) continue;
-    if (account.fetchedAt !== undefined && !validDate(account.fetchedAt)) continue;
     for (const window of account.windows ?? []) {
       if (!window || typeof window.key !== "string" || !window.key) continue;
       if (typeof window.usedPercent !== "number" || !Number.isFinite(window.usedPercent)) continue;
@@ -126,7 +101,6 @@ function snapshotWindows(snapshot: HermesQuotaSnapshot): SnapshotWindow[] {
         windowSec: typeof window.windowSec === "number" && Number.isFinite(window.windowSec) ? Math.round(window.windowSec) : null,
         usedPercent: Math.min(100, Math.max(0, window.usedPercent)),
         resetsAt: validDate(window.resetsAt),
-        fetchedAt: validDate(account.fetchedAt),
       });
     }
   }
@@ -146,10 +120,9 @@ export async function upsertHermesQuotaSnapshot(db: Db, input: {
   now?: Date;
 }): Promise<number> {
   const now = input.now ?? new Date();
+  const fetchedAt = validDate(input.snapshot.fetchedAt) ?? now;
   let written = 0;
   for (const window of snapshotWindows(input.snapshot)) {
-    const fetchedAt = window.fetchedAt ?? validDate(input.snapshot.fetchedAt);
-    if (!fetchedAt || fetchedAt.getTime() > Date.now()) continue;
     await db
       .insert(hermesQuotaReadings)
       .values({
@@ -181,7 +154,7 @@ export async function upsertHermesQuotaSnapshot(db: Db, input: {
           source: input.source,
           updatedAt: now,
         },
-        setWhere: sql`excluded.fetched_at >= ${hermesQuotaReadings.fetchedAt} OR ${hermesQuotaReadings.fetchedAt} > ${new Date().toISOString()}`,
+        setWhere: sql`excluded.fetched_at >= ${hermesQuotaReadings.fetchedAt}`,
       });
     written += 1;
   }
@@ -212,42 +185,37 @@ export async function nextHermesQuotaPollAt(db: Db, now: number = Date.now()): P
 
 export type HermesQuotaPollResult = { profiles: number; read: number; failed: number; written: number };
 
-export async function reconcileHermesFleetProfiles(db: Db, adapter: HermesQuotaAdapter = hermesQuotaAdapter): Promise<void> {
-  if (!adapter.ensureProfile) return;
-  const rows = await db.select({ adapterConfig: agents.adapterConfig }).from(agents)
-    .where(and(eq(agents.adapterType, HERMES_LOCAL_ADAPTER_TYPE), ne(agents.status, "terminated")));
-  const profiles = new Map<string, { profile: NonNullable<ReturnType<HermesQuotaAdapter["profileForAgent"]>>; optedOut: boolean }>();
-  for (const row of rows) {
-    const config = (row.adapterConfig ?? {}) as Record<string, unknown>;
-    const profile = adapter.profileForAgent(config);
-    if (!profile) continue;
-    const previous = profiles.get(profile.hermesHome);
-    profiles.set(profile.hermesHome, { profile, optedOut: Boolean(previous?.optedOut || config.fleetSkills === false) });
-  }
-  for (const { profile, optedOut } of profiles.values()) {
-    if (optedOut) continue;
-    try {
-      await adapter.ensureProfile({}, profile);
-    } catch (error) {
-      logger.warn({ err: error, hermesHome: profile.hermesHome }, "hermes fleet profile reconciliation failed");
-    }
-  }
-}
-
 /** When each profile was last read directly, for the rotation. Process memory: a restart only resets the order. */
 const defaultLastDirectReadAt = new Map<string, number>();
 
-/** Read each profile directly; account identities may change between profiles. */
+function accountKey(provider: string, identity: string | null): string | null {
+  return identity ? `${provider}\u0000${identity}` : null;
+}
+
+/**
+ * One poll pass. Profiles usually share provider accounts (one Claude
+ * subscription behind fifteen Hermes profiles), and the providers' usage
+ * endpoints rate-limit per account: reading every profile every 5 minutes got
+ * Anthropic answering "Rate limited", which left half the profiles stale and
+ * held their agents (fail-closed). So each account is read once per pass:
+ *
+ * - profiles are visited least recently read first, so the direct read
+ *   rotates and every profile is read in turn (a changed login shows up);
+ * - a profile is read when one of its known accounts (from its earlier rows)
+ *   has not been read yet in this pass, or when it has no known account;
+ * - otherwise it gets a copy of this pass's windows for its accounts, with the
+ *   fetch time of the read they come from. An account that answered with an
+ *   error counts as read: it is not retried on the next profile.
+ *
+ * Accounts without an identity cannot be matched across profiles; a profile
+ * with one is always read.
+ */
 export async function pollHermesQuotaReadings(
   db: Db,
   adapter: HermesQuotaAdapter = hermesQuotaAdapter,
   now: Date = new Date(),
   options: { lastDirectReadAt?: Map<string, number> } = {},
 ): Promise<HermesQuotaPollResult> {
-  await reconcileHermesFleetProfiles(db, adapter);
-  for (const [key, failure] of recentReadFailures) {
-    if (Date.now() - failure.at > hermesQuotaReadingStaleMs()) recentReadFailures.delete(key);
-  }
   const lastDirectReadAt = options.lastDirectReadAt ?? defaultLastDirectReadAt;
   const concerned = await db
     .select({ companyId: agents.companyId, adapterConfig: agents.adapterConfig })
@@ -263,9 +231,27 @@ export async function pollHermesQuotaReadings(
     profiles.set(key, entry);
   }
 
+  const knownAccounts = new Map<string, { keys: Set<string>; unmatched: boolean }>();
+  const homes = [...new Set([...profiles.values()].map((p) => p.hermesHome))];
+  if (homes.length > 0) {
+    const known = await db
+      .selectDistinct({ hermesHome: hermesQuotaReadings.hermesHome, provider: hermesQuotaReadings.provider, identity: hermesQuotaReadings.identity })
+      .from(hermesQuotaReadings)
+      .where(inArray(hermesQuotaReadings.hermesHome, homes));
+    for (const row of known) {
+      const entry = knownAccounts.get(row.hermesHome) ?? { keys: new Set<string>(), unmatched: false };
+      const key = accountKey(row.provider, row.identity);
+      if (key) entry.keys.add(key);
+      else entry.unmatched = true;
+      knownAccounts.set(row.hermesHome, entry);
+    }
+  }
+
   const ordered = [...profiles.values()].sort(
     (a, b) => (lastDirectReadAt.get(a.hermesHome) ?? 0) - (lastDirectReadAt.get(b.hermesHome) ?? 0),
   );
+  /** Accounts read in this pass: the snapshot account and its fetch time. */
+  const readThisPass = new Map<string, { account: HermesQuotaSnapshot["accounts"][number]; fetchedAt: string }>();
   const result: HermesQuotaPollResult = { profiles: profiles.size, read: 0, failed: 0, written: 0 };
 
   const write = async (companyIds: Set<string>, hermesHome: string, snapshot: HermesQuotaSnapshot) => {
@@ -279,19 +265,25 @@ export async function pollHermesQuotaReadings(
   };
 
   for (const profile of ordered) {
+    const known = knownAccounts.get(profile.hermesHome);
+    const covered = known && !known.unmatched && known.keys.size > 0 && [...known.keys].every((key) => readThisPass.has(key));
+    if (covered) {
+      // Copied windows keep the time of the read they come from, one snapshot per fetch.
+      const byFetch = new Map<string, HermesQuotaSnapshot["accounts"]>();
+      for (const key of known.keys) {
+        const shared = readThisPass.get(key)!;
+        if (shared.account.error) continue;
+        byFetch.set(shared.fetchedAt, [...(byFetch.get(shared.fetchedAt) ?? []), shared.account]);
+      }
+      for (const [fetchedAt, accounts] of byFetch) {
+        await write(profile.companyIds, profile.hermesHome, { version: 1, fetchedAt, accounts });
+      }
+      continue;
+    }
+
     let snapshot: HermesQuotaSnapshot | null = null;
     try {
-      if (adapter.readSnapshotResult) {
-        const reading = await adapter.readSnapshotResult(profile);
-        for (const companyId of profile.companyIds) {
-          const key = failureKey(companyId, profile.hermesHome, profile.hermesCommand);
-          if (reading.ok) recentReadFailures.delete(key);
-          else recentReadFailures.set(key, { reason: reading.reason, at: Date.now() });
-        }
-        snapshot = reading.ok ? reading.snapshot : null;
-      } else {
-        snapshot = await adapter.readSnapshot({ hermesHome: profile.hermesHome, hermesCommand: profile.hermesCommand });
-      }
+      snapshot = await adapter.readSnapshot({ hermesHome: profile.hermesHome, hermesCommand: profile.hermesCommand });
     } catch (error) {
       logger.warn({ err: error, hermesHome: profile.hermesHome }, "hermes quota poll read threw");
     }
@@ -301,7 +293,12 @@ export async function pollHermesQuotaReadings(
       continue;
     }
     result.read += 1;
-    recordAccountFailure(profile, snapshot.accounts);
+    for (const account of snapshot.accounts ?? []) {
+      const key = account && typeof account.provider === "string"
+        ? accountKey(account.provider, typeof account.identity === "string" && account.identity ? account.identity : null)
+        : null;
+      if (key && !readThisPass.has(key)) readThisPass.set(key, { account, fetchedAt: snapshot.fetchedAt });
+    }
     await write(profile.companyIds, profile.hermesHome, snapshot);
   }
   return result;
@@ -339,7 +336,6 @@ export async function hermesAgentQuotaReadings(
     .where(and(
       eq(hermesQuotaReadings.companyId, agent.companyId),
       eq(hermesQuotaReadings.hermesHome, profile.hermesHome),
-      sql`${hermesQuotaReadings.fetchedAt} <= ${now.toISOString()}`,
       ...(provider ? [eq(hermesQuotaReadings.provider, provider)] : []),
     ));
   const fresh = new Map<QuotaWindowKind, HermesAgentQuotaReading>();

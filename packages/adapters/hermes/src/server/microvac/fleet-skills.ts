@@ -7,7 +7,6 @@
 // same packaged skill is replaced instead of failing the run as
 // "occupied by another installation".
 
-import { randomUUID } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -94,13 +93,10 @@ export async function ensureOwnedLink(source: string, target: string): Promise<O
     if (linked && path.resolve(path.dirname(target), linked) === path.resolve(source)) return "kept";
   }
   await fs.mkdir(path.dirname(target), { recursive: true });
-  const temporary = path.join(path.dirname(target), `.${path.basename(target)}.microvac-link-${randomUUID()}`);
+  const temporary = path.join(path.dirname(target), `.${path.basename(target)}.microvac-link-${process.pid}`);
+  await fs.rm(temporary, { force: true });
   await fs.symlink(path.resolve(source), temporary);
-  try {
-    await fs.rename(temporary, target);
-  } finally {
-    await fs.rm(temporary, { force: true });
-  }
+  await fs.rename(temporary, target);
   return existing ? "replaced" : "created";
 }
 
@@ -182,13 +178,9 @@ export async function ensurePluginsEnabled(
   }
   if (!changed) return "unchanged";
   await fs.mkdir(hermesHome, { recursive: true });
-  const temporary = path.join(hermesHome, `.config.yaml.microvac-${randomUUID()}`);
-  try {
-    await fs.writeFile(temporary, doc.toString({ lineWidth: 0 }), { mode: 0o600 });
-    await fs.rename(temporary, file);
-  } finally {
-    await fs.rm(temporary, { force: true });
-  }
+  const temporary = path.join(hermesHome, `.config.yaml.microvac-${process.pid}`);
+  await fs.writeFile(temporary, doc.toString({ lineWidth: 0 }), { mode: 0o600 });
+  await fs.rename(temporary, file);
   return text === null ? "created" : "updated";
 }
 
