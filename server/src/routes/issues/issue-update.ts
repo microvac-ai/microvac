@@ -1,4 +1,4 @@
-import type { Request, Router } from "express";
+import type { Router } from "express";
 import { updateIssueSchema } from "@paperclipai/shared";
 import { z } from "zod";
 import { HttpError, conflict, unprocessable } from "../../errors.js";
@@ -19,10 +19,9 @@ import type { IssueParentDepthPolicy } from "../../services/issue-hierarchy.js";
 import { applyActorMonitorScheduledBy, assertCanManageIssueMonitor, composeIssueMonitorPolicy, monitorPoliciesEqual } from "../../services/issue-monitors.js";
 import { assertIssueReviewVerdictActorAllowed } from "../../services/issue-review-policy.js";
 import type { IssuePostCommitAction } from "../../services/issues.js";
-import { parsePullRequestReference, prCiWatchService, pullRequestUrl as pullRequestUrlFor } from "../../services/pr-ci-watch.js";
+import { parsePullRequestReference } from "../../services/pr-ci-watch.js";
 import { ensurePersonalPrivateProject } from "../../services/projects.js";
 import { hasQueuedInteractionResponse } from "../../services/queued-interaction-response.js";
-import { deliverAgentUnblockNotification } from "../../services/routable-blocked.js";
 import { getAccessibleResource, getActorInfo } from "../authz.js";
 import { assertNoAgentHostWorkspaceCommandMutation, collectIssueWorkspaceCommandPaths } from "../workspace-command-authz.js";
 import { auditAgentIssueCommentAttributionSpoof, authenticatedActorResponsibleUserId, issueWriteAuthorizationReason } from "./comment-attribution.js";
@@ -43,19 +42,14 @@ import { logIssueUpdated, type IssueUpdateOutcome } from "./issue-update-activit
 import { addIssueUpdateComment, visibleReferences } from "./issue-update-comment.js";
 import { assertBlockedHasWayOut, assertUnblockOwnerAllowed } from "./issue-update-blocked.js";
 import { stopRunsBeforeIssueUpdate } from "./issue-update-stop-runs.js";
+import { cancelRunOfCancelledIssue, describeWorkspaceChange, notifyUnblockOwner, readUpdatedBlockers, reportActorRunActivity, syncIssueReferences } from "./issue-update-after-save.js";
+import { sendUpdatedIssue, watchPullRequestCi } from "./issue-update-response.js";
 import { recordIssueUpdateFollowUps } from "./issue-update-follow-ups.js";
 import { wakeAgentsAfterIssueUpdate } from "./issue-update-wakeups.js";
-import { buildIssueWorkspaceChangeActivityDetails, emptyWorkspaceNameMaps, hasIssueWorkspaceAuditChange, summarizeIssueWorkspaceForActivity } from "./workspace-activity.js";
 
 const updateIssueRouteSchema = updateIssueSchema.extend({
   interrupt: z.boolean().optional(),
 });
-
-function prefersMinimalIssueUpdateResponse(req: Request) {
-  return (req.get("Prefer") ?? "")
-    .split(",")
-    .some((preference) => preference.trim().toLowerCase() === "return=minimal");
-}
 
 export function registerUpdateIssueRoute(router: Router, deps: UpdateIssueRouteDeps) {
   const {
@@ -82,7 +76,6 @@ export function registerUpdateIssueRoute(router: Router, deps: UpdateIssueRouteD
     decideIssueAccess,
     denyIssueWrite,
     directParentReportDisabledForIssue,
-    externalObjectsSvc,
     flushIssuePostCommitActions,
     getClosedIssueExecutionWorkspace,
     guardReopenedWorkspaceConsumption,
@@ -95,7 +88,6 @@ export function registerUpdateIssueRoute(router: Router, deps: UpdateIssueRouteD
     projectsSvc,
     queueTaskWatchdogEvaluation,
     recoveryActionsSvc,
-    redactIssueRelationEdges,
     reopenClosedIssueExecutionWorkspaceOrRespond,
     requireRecoveryActionAuthority,
     requireRecoverySourceMutationAuthority,
@@ -1231,135 +1223,28 @@ export function registerUpdateIssueRoute(router: Router, deps: UpdateIssueRouteD
         publishActivity(publication);
       await flushIssuePostCommitActions(postCommitIssueActions);
 
-      if (enteringBlocked) {
-        const blockedIssue = issue;
-        let ownerNotifiedAt: Date | null = null;
-        await deliverAgentUnblockNotification({
-          issue: blockedIssue,
-          wakeup: heartbeat.wakeup,
-          markNotified: async (blockedOwnerNotifiedAt) => {
-            ownerNotifiedAt = blockedOwnerNotifiedAt;
-          },
-        });
-        if (ownerNotifiedAt) {
-          await db
-            .update(issueRows)
-            .set({ blockedOwnerNotifiedAt: ownerNotifiedAt })
-            .where(
-              and(
-                eq(issueRows.id, blockedIssue.id),
-                eq(issueRows.companyId, blockedIssue.companyId),
-              ),
-            );
-          issue = { ...blockedIssue, blockedOwnerNotifiedAt: ownerNotifiedAt };
-        }
-      }
+      if (enteringBlocked) issue = await notifyUnblockOwner(deps, issue);
 
-      let cancelledStatusRunId: string | null = null;
-      if (
-        runToCancelForCancelledStatus &&
-        runToCancelForCancelledStatus.id !== interruptedRunId
-      ) {
-        try {
-          const cancelled = await heartbeat.cancelRun(
-            runToCancelForCancelledStatus.id,
-          );
-          if (cancelled) {
-            cancelledStatusRunId = cancelled.id;
-            await logActivity(db, {
-              companyId: cancelled.companyId,
-              actorType: actor.actorType,
-              actorId: actor.actorId,
-              agentId: actor.agentId,
-              runId: actor.runId,
-              agentApiKeyId: actor.agentApiKeyId,
-              action: "heartbeat.cancelled",
-              entityType: "heartbeat_run",
-              entityId: cancelled.id,
-              issueId: existing.id,
-              details: {
-                agentId: cancelled.agentId,
-                source: "issue_status_cancelled",
-                issueId: existing.id,
-              },
-            });
-          }
-        } catch (err) {
-          logger.warn(
-            {
-              err,
-              issueId: existing.id,
-              runId: runToCancelForCancelledStatus.id,
-            },
-            "failed to cancel run for cancelled issue",
-          );
-          await logActivity(db, {
-            companyId: existing.companyId,
-            actorType: actor.actorType,
-            actorId: actor.actorId,
-            agentId: actor.agentId,
-            runId: actor.runId,
-            agentApiKeyId: actor.agentApiKeyId,
-            action: "heartbeat.cancel_failed",
-            entityType: "heartbeat_run",
-            entityId: runToCancelForCancelledStatus.id,
-            issueId: existing.id,
-            details: { source: "issue_status_cancelled", issueId: existing.id },
-          });
-        }
-      }
+      const cancelledStatusRunId =
+        runToCancelForCancelledStatus && runToCancelForCancelledStatus.id !== interruptedRunId
+          ? await cancelRunOfCancelledIssue(deps, existing, actor, runToCancelForCancelledStatus)
+          : null;
 
       if (req.body.assigneeAgentId !== undefined) {
         await retainBacklogHumanAssignment(db, issue, actor);
       }
 
-      if (titleOrDescriptionChanged) {
-        await issueReferencesSvc.syncIssue(issue.id);
-        await externalObjectsSvc.syncIssueSafely(issue.id);
-      }
-      const updateReferenceSummaryAfter = titleOrDescriptionChanged
-        ? await issueReferencesSvc.listIssueReferenceSummary(issue.id)
+      const referenceChange = titleOrDescriptionChanged
+        ? await syncIssueReferences(deps, issue.id, updateReferenceSummaryBefore)
         : null;
-      const updateReferenceDiff =
-        updateReferenceSummaryBefore && updateReferenceSummaryAfter
-          ? issueReferencesSvc.diffIssueReferenceSummary(
-              updateReferenceSummaryBefore,
-              updateReferenceSummaryAfter,
-            )
-          : null;
-      let issueResponse: typeof issue & {
-        blockedBy?: unknown;
-        blocks?: unknown;
-        activeRecoveryAction?: unknown;
-      relatedWork?: unknown;
-        referencedIssueIdentifiers?: string[];
-      } = issue;
-      let updatedRelations: Awaited<
-        ReturnType<typeof svc.getRelationSummaries>
-      > | null = null;
-      if (issue && Array.isArray(req.body.blockedByIssueIds)) {
-        updatedRelations = await svc.getRelationSummaries(issue.id);
-      const visibleUpdatedRelations = await redactIssueRelationEdges(req, issue.companyId, updatedRelations);
-        issueResponse = {
-          ...issue,
-          blockedByIssueIds:
-          issue.blockedByIssueIds ?? [...new Set(req.body.blockedByIssueIds as string[])].sort(),
-        blockedBy: visibleUpdatedRelations.blockedBy,
-        blocks: visibleUpdatedRelations.blocks,
-        };
-      }
+      const updateReferenceSummaryAfter = referenceChange?.after ?? null;
+      const updatedBlockers = requestedBlockerIds
+        ? await readUpdatedBlockers(deps, req, issue, requestedBlockerIds)
+        : null;
+      let issueResponse: typeof issue & Record<string, unknown> = { ...issue, ...updatedBlockers?.response };
       await routinesSvc.syncRunStatusForIssue(issue.id);
 
-      if (actor.runId) {
-        await heartbeat
-          .reportRunActivity(actor.runId)
-          .catch((err) =>
-            logger.warn(
-              { err, runId: actor.runId },
-              "failed to clear detached run warning after issue activity",
-            ),
-          );
-      }
+      await reportActorRunActivity(deps, actor.runId);
 
       // Use the service's row-lock-backed receipt as the activity source of truth.
       // Requested fields alone miss server-side effects such as cleared run locks,
@@ -1368,27 +1253,7 @@ export function registerUpdateIssueRoute(router: Router, deps: UpdateIssueRouteD
       const previous: Record<string, unknown> = Object.fromEntries(
         Object.entries(issueChanges).map(([key, change]) => [key, change.from]),
       );
-      let workspaceChange = null;
-      if (hasIssueWorkspaceAuditChange(previous)) {
-        try {
-          workspaceChange = await buildIssueWorkspaceChangeActivityDetails(
-            db,
-            issue.companyId,
-            existing,
-            issue,
-          );
-        } catch (err) {
-          logger.warn(
-            { err, issueId: issue.id },
-            "failed to enrich issue workspace change activity details",
-          );
-          const fallbackNames = emptyWorkspaceNameMaps();
-          workspaceChange = {
-            from: summarizeIssueWorkspaceForActivity(existing, fallbackNames),
-            to: summarizeIssueWorkspaceForActivity(issue, fallbackNames),
-          };
-        }
-      }
+      const workspaceChange = await describeWorkspaceChange(deps, existing, issue, previous);
       const reopened =
         commentBody &&
         effectiveMoveToTodoRequested &&
@@ -1449,7 +1314,7 @@ export function registerUpdateIssueRoute(router: Router, deps: UpdateIssueRouteD
           reviewInteractionId,
           cancelledStatusRunId,
           workspaceChange,
-          referenceDiff: updateReferenceDiff,
+          referenceDiff: referenceChange?.diff ?? null,
         });
       }
 
@@ -1458,9 +1323,9 @@ export function registerUpdateIssueRoute(router: Router, deps: UpdateIssueRouteD
         issue,
         actor,
         runOwnerUserId: req.actor.type === "agent" ? req.actor.onBehalfOfUserId : null,
-        requestedBlockerIds: Array.isArray(req.body.blockedByIssueIds) ? (req.body.blockedByIssueIds as string[]) : null,
+        requestedBlockerIds,
         previousRelations: existingRelations,
-        nextRelations: updatedRelations,
+        nextRelations: updatedBlockers?.relations ?? null,
         previousExecutionPolicy,
         nextExecutionPolicy,
       });
@@ -1543,41 +1408,8 @@ export function registerUpdateIssueRoute(router: Router, deps: UpdateIssueRouteD
       });
 
       await queueTaskWatchdogEvaluation(issue, actor.runId);
-      // MON-1168: the PR's CI is watched natively once the update committed;
-      // the agent can end its run, the watch wakes it when the CI finishes.
-      const prCiWatch = watchedPullRequest
-        ? await prCiWatchService(db).watchPullRequest({
-          companyId: issue.companyId,
-          issueId: issue.id,
-          reference: watchedPullRequest,
-          requestedByAgentId: actor.agentId,
-          requestedByUserId: actor.actorType === "user" ? actor.actorId : null,
-        })
-        : null;
-      const prCiWatchResponse = prCiWatch
-        ? {
-          prCiWatch: {
-            id: prCiWatch.id,
-            status: prCiWatch.status,
-            pullRequestUrl: pullRequestUrlFor({ owner: prCiWatch.owner, repo: prCiWatch.repo, number: prCiWatch.prNumber }),
-          },
-        }
-        : {};
-      const changes = issueResponse.changes ?? {};
-      if (prefersMinimalIssueUpdateResponse(req)) {
-        res.setHeader("Preference-Applied", "return=minimal");
-        res.json({
-          id: issueResponse.id,
-          identifier: issueResponse.identifier,
-          updatedAt: issueResponse.updatedAt,
-          changes,
-          comment,
-          ...(parentAdjusted ? { parentAdjusted } : {}),
-          ...prCiWatchResponse,
-        });
-        return;
-      }
-      res.json({ ...issueResponse, changes, comment, ...(parentAdjusted ? { parentAdjusted } : {}), ...prCiWatchResponse });
+      const prCiWatch = await watchPullRequestCi(deps, issue, actor, watchedPullRequest);
+      sendUpdatedIssue(req, res, issueResponse, comment, { ...(parentAdjusted ? { parentAdjusted } : {}), ...prCiWatch });
     },
   );
 }
