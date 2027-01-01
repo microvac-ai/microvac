@@ -14,6 +14,8 @@ Agents write most of the code, and they also write the tests. In the 7 days befo
 
 **2. CI makes the evidence.** It runs the same cases on the base version and on the new version. The repository holds the cases (the inputs). It never holds the results, so no stored result exists that an agent can approve silently.
 
+The pipeline keeps its rule "no CI artifacts" (`quality-release.yml`). CI publishes the evidence as text and JSON in the output of a check run on the pull request, and Microvac reads it there. Screens need another store: that choice is open.
+
 **3. The agent announces first.** Before it writes code, the agent states which behaviours will change. CI compares the announced changes with the observed ones. Each difference is a surprise, in both directions: a change that nobody announced, or an announced change that does not appear.
 
 **4. The author does not choose the cases.** A second agent chooses them. It reads the request and the grill, not the code. Antoine can add cases.
