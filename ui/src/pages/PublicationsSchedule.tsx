@@ -24,21 +24,55 @@ import { statusBadgeVariant, statusLabel, typeLabel } from "./Publications";
  * only read already-server-derived fields.
  */
 
-/** ISO datetime -> value an <input type="datetime-local"> accepts, in local time. */
+/**
+ * Planification is a company-wide schedule, not a per-visitor one: every date shown or typed
+ * is explicit Europe/Paris wall-clock time (DST included), never the browser's local zone
+ * (ticket MON-2118 acceptance criterion). This avoids depending on a timezone library: the
+ * platform's own Intl.DateTimeFormat already carries the IANA tz database.
+ */
+const PLANNING_TIME_ZONE = "Europe/Paris";
+
+function parisOffsetMinutes(date: Date): number {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: PLANNING_TIME_ZONE,
+    hourCycle: "h23",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  }).formatToParts(date);
+  const get = (type: string) => Number(parts.find((part) => part.type === type)?.value ?? 0);
+  const asUtc = Date.UTC(get("year"), get("month") - 1, get("day"), get("hour"), get("minute"), get("second"));
+  return (asUtc - date.getTime()) / 60000;
+}
+
+/** ISO datetime -> value an <input type="datetime-local"> accepts, as Europe/Paris wall-clock time. */
 export function toDatetimeLocalValue(iso: string): string {
   const date = new Date(iso);
-  const local = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
-  return local.toISOString().slice(0, 16);
+  const offsetMinutes = parisOffsetMinutes(date);
+  const paris = new Date(date.getTime() + offsetMinutes * 60000);
+  return paris.toISOString().slice(0, 16);
 }
 
-/** <input type="datetime-local"> value (interpreted as local time) -> ISO datetime for the API. */
+/** <input type="datetime-local"> value (interpreted as Europe/Paris wall-clock time) -> ISO datetime for the API. */
 export function fromDatetimeLocalValue(value: string): string {
-  return new Date(value).toISOString();
+  const guessUtcMs = Date.parse(`${value}:00Z`);
+  // Two passes: the offset at the guessed instant can itself cross a DST boundary when the
+  // local value falls right around a spring-forward/fall-back transition.
+  const firstOffset = parisOffsetMinutes(new Date(guessUtcMs));
+  const refinedOffset = parisOffsetMinutes(new Date(guessUtcMs - firstOffset * 60000));
+  return new Date(guessUtcMs - refinedOffset * 60000).toISOString();
 }
 
-/** Date and time in the language of the app: the browser's own format can swap day and month. */
+/** Date and time in the language of the app, always Europe/Paris: the browser's own format can swap day/month and zone. */
 export function formatPublicationDate(iso: string): string {
-  return new Intl.DateTimeFormat(i18n.language, { dateStyle: "long", timeStyle: "short" }).format(new Date(iso));
+  return new Intl.DateTimeFormat(i18n.language, {
+    dateStyle: "long",
+    timeStyle: "short",
+    timeZone: PLANNING_TIME_ZONE,
+  }).format(new Date(iso));
 }
 
 /** Outcome badge for a dated publication: never "publiée" without a proof link (ticket acceptance criterion). */

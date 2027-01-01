@@ -4,7 +4,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { PublicationsCalendar, PublicationsTimeline } from "./PublicationsSchedule";
+import { PublicationsCalendar, PublicationsTimeline, formatPublicationDate, fromDatetimeLocalValue, toDatetimeLocalValue } from "./PublicationsSchedule";
 import type { Publication } from "@/api/publications";
 
 function publication(overrides: Partial<Publication>): Publication {
@@ -35,6 +35,40 @@ async function flushReact() {
     await new Promise((resolve) => window.setTimeout(resolve, 0));
   });
 }
+
+describe("Europe/Paris time helpers (MON-2118: explicit Paris zone, never the browser's)", () => {
+  it("renders winter time (CET, UTC+1) regardless of the runner's own zone", () => {
+    expect(toDatetimeLocalValue("2024-01-15T10:00:00.000Z")).toBe("2024-01-15T11:00");
+    expect(fromDatetimeLocalValue("2024-01-15T11:00")).toBe("2024-01-15T10:00:00.000Z");
+  });
+
+  it("renders summer time (CEST, UTC+2) regardless of the runner's own zone", () => {
+    expect(toDatetimeLocalValue("2024-07-15T10:00:00.000Z")).toBe("2024-07-15T12:00");
+    expect(fromDatetimeLocalValue("2024-07-15T12:00")).toBe("2024-07-15T10:00:00.000Z");
+  });
+
+  it("crosses the spring-forward transition (2024-03-31, CET -> CEST)", () => {
+    // 00:30 UTC is still CET (01:30 local) just before the 01:00 UTC jump to CEST.
+    expect(toDatetimeLocalValue("2024-03-31T00:30:00.000Z")).toBe("2024-03-31T01:30");
+    expect(fromDatetimeLocalValue("2024-03-31T01:30")).toBe("2024-03-31T00:30:00.000Z");
+    // 01:30 UTC is already CEST (03:30 local): 02:00-02:59 CET never happens that day.
+    expect(toDatetimeLocalValue("2024-03-31T01:30:00.000Z")).toBe("2024-03-31T03:30");
+    expect(fromDatetimeLocalValue("2024-03-31T03:30")).toBe("2024-03-31T01:30:00.000Z");
+  });
+
+  it("crosses the fall-back transition (2024-10-27, CEST -> CET)", () => {
+    // 00:30 UTC is still CEST (02:30 local) just before the 01:00 UTC jump back to CET.
+    expect(toDatetimeLocalValue("2024-10-27T00:30:00.000Z")).toBe("2024-10-27T02:30");
+    // 01:30 UTC is already CET (02:30 local again): the 02:00-02:59 hour repeats that day.
+    expect(toDatetimeLocalValue("2024-10-27T01:30:00.000Z")).toBe("2024-10-27T02:30");
+  });
+
+  it("formats dates with the Paris zone even when the page language changes", () => {
+    const formatted = formatPublicationDate("2024-07-15T22:30:00.000Z");
+    // 22:30 UTC in July is 00:30 the next day in Paris (CEST, UTC+2): the date itself rolls over.
+    expect(formatted).toContain("16");
+  });
+});
 
 describe("PublicationsTimeline", () => {
   let container: HTMLDivElement;
