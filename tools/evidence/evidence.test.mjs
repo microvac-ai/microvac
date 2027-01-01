@@ -74,6 +74,13 @@ describe("the comparison", () => {
     assert.equal(compareBehaviour(grid, error, error).threwInBoth, 10);
   });
 
+  test("does not compare a version where every case gives an error: the inputs do not fit it", () => {
+    const error = run(Array(10).fill({ $threw: "items.filter is not a function" }));
+    const result = compareBehaviour(grid, error, run([...before]), [change({})]);
+    assert.deepEqual([result.status, result.groups, result.surprises, result.notChecked], ["not_compared", [], [], ["a"]]);
+    assert.match(result.reason, /^before: every case gives an error \(items\.filter is not a function\)/);
+  });
+
   test("on a curve, points that move together are one line", () => {
     const curve = { ...grid, draw: { as: "curve", along: "spend" } };
     const result = compareBehaviour(curve, run([1, 2, 3, 4, 5, 1, 2, 3, 4, 5]), run([1, 2, 4, 6, 8, 1, 2, 3, 4, 5]));

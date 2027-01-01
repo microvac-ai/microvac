@@ -64,7 +64,7 @@ The repository is public. Do not put private data in a case.
 
 - **Line to read:** neighbour cases with the same change are one group. Four cases from 80 % to 95 % are one line.
 - **Surprise:** a change that nobody announced, or an announced change that does not appear.
-- **Not compared:** one version did not run. The reason is always given. It is never "no change".
+- **Not compared:** one version did not run, or gives an error for every case (its arguments are probably different). The reason is always given. It is never "no change".
 - **Warning:** cases that give an error in both versions. Their inputs are probably wrong.
 
 The JSON has `"format": "microvac-evidence"` and `"version": 1`. Increase the version when a reader of the old format would fail.

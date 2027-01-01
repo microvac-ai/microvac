@@ -50,17 +50,25 @@ function changedGroups(behaviour, before, after, announced) {
 
 const threw = (result) => result !== null && typeof result === "object" && "$threw" in result;
 
+/** Why a version cannot be compared with the other one, or null. */
+function unusable(version, other) {
+  if (version.status !== "run") return version.reason;
+  // An argument that moved gives an error in one version only. This is not a change of the rule.
+  if (!version.results.every(threw) || (other.status === "run" && other.results.every(threw))) return null;
+  return `every case gives an error (${version.results[0].$threw}). The inputs probably do not fit this version.`;
+}
+
 /**
  * `before` and `after` are { status: "run", results } or { status: "not_run", reason }.
- * A version that did not run gives "not_compared", never "no change".
+ * A version that did not run, or that gives only errors, gives "not_compared", never "no change".
  */
 export function compareBehaviour(behaviour, before, after, announced = []) {
   const own = announced.filter((change) => change.behaviour === behaviour.id);
   const cases = positionsOf(behaviour.axes).length;
-  const missing = Object.entries({ before, after }).filter(([, version]) => version.status !== "run");
+  const missing = Object.entries({ before: unusable(before, after), after: unusable(after, before) }).filter(([, reason]) => reason !== null);
   if (missing.length > 0) {
     return {
-      status: "not_compared", cases, reason: missing.map(([name, version]) => `${name}: ${version.reason}`).join(" "),
+      status: "not_compared", cases, reason: missing.map(([name, reason]) => `${name}: ${reason}`).join(" "),
       groups: [], surprises: [], notChecked: own.map((change) => change.id),
     };
   }

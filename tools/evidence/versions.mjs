@@ -79,7 +79,8 @@ function withFiles(source, directory) {
   return `${imports.join("\n")}\n${body}`;
 }
 
-const declares = (source, name) => new RegExp(`^(?:export )?(?:async )?(?:function\\*?|const|let) ${name.replaceAll("$", "\\$")}\\b`, "m").test(source);
+const DECLARATION = /^(?:export )?(?:async )?(?:function\*?|const|let) ([\w$]+)/gm;
+const declares = (source, name) => [...source.matchAll(DECLARATION)].some((match) => match[1] === name);
 
 /** A rule can be private in its file. The entry needs a name for it. */
 const withNames = (source, functions) =>
