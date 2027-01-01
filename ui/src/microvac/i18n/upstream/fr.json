@@ -16926,6 +16926,11 @@
       "selectAnOrganizationTo": "Sélectionnez une organisation pour voir les projets."
     },
     "Planning": {
+      "cancelPublication": "Annuler la publication",
+      "changeCancellation": "Modifier l'annulation de la publication",
+      "nothingCancelled": "Aucun contenu annulé.",
+      "restore": "Rétablir",
+      "sectionCancelled": "Annulés",
       "confirmDate": "Confirmer",
       "confirmTheSelection": "Confirmer la sélection",
       "loadPlanning": "Charger la planification",

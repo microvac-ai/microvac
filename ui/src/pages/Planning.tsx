@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { publicationsApi, publicationText, type Publication } from "@/api/publications";
+import { publicationsApi, publicationStoryboard, publicationText, type Publication } from "@/api/publications";
 import {
   PublicationsCalendar,
   PublicationsTimeline,
@@ -21,7 +21,7 @@ import {
   fromDatetimeLocalValue,
   toDatetimeLocalValue,
 } from "./PublicationsSchedule";
-import { statusBadgeVariant, statusLabel, typeLabel } from "./Publications";
+import { PublicationMediaPreview, statusBadgeVariant, statusLabel, typeLabel } from "./Publications";
 
 /**
  * Planification (MON-2118, slice A of MON-2100 tranche 3/3): a dedicated
@@ -38,8 +38,6 @@ import { statusBadgeVariant, statusLabel, typeLabel } from "./Publications";
  * packages/microvac-publications/src/client.tsx), postpone/advance actions
  * on an already-scheduled item, the connector-less channel's "to publish /
  * copy text / paste link" flow, and explicit Europe/Paris time display.
- * Deferred to slice C (MON-2212, blocked on PR #503): cancel/restore and
- * its own section.
  */
 
 const DATE_AWAITING_STATUS = "send_authorization" as const;
@@ -87,12 +85,14 @@ function AwaitingDateRow({
   onToggleCheck,
   busy,
   onConfirm,
+  onCancel,
 }: {
   publication: Publication;
   checked: boolean;
   onToggleCheck: (value: boolean) => void;
   busy: boolean;
   onConfirm: (scheduledAtIso: string) => void;
+  onCancel: () => void;
 }) {
   const [value, setValue] = useState(() => toDatetimeLocalValue(publication.proposedAt ?? new Date().toISOString()));
   return (
@@ -124,6 +124,7 @@ function AwaitingDateRow({
       <Button size="sm" disabled={busy || !value} onClick={() => onConfirm(fromDatetimeLocalValue(value))}>
         {T("pages.Planning.confirmDate")}
       </Button>
+      <Button size="sm" variant="outline" disabled={busy} onClick={onCancel}>{T("pages.Planning.cancelPublication")}</Button>
     </li>
   );
 }
@@ -137,6 +138,7 @@ function AwaitingDateSection({
   checkedProposals,
   bulkBusy,
   onConfirmSelection,
+  onCancel,
 }: {
   items: readonly Publication[];
   checkedIds: Set<string>;
@@ -146,6 +148,7 @@ function AwaitingDateSection({
   checkedProposals: Publication[];
   bulkBusy: boolean;
   onConfirmSelection: () => void;
+  onCancel: (publication: Publication) => void;
 }) {
   return (
     <section data-testid="planning-section-awaiting-date" className="space-y-2">
@@ -170,6 +173,7 @@ function AwaitingDateSection({
               onToggleCheck={(value) => onToggleCheck(publication.id, value)}
               busy={busy}
               onConfirm={(scheduledAtIso) => onConfirm(publication, scheduledAtIso)}
+              onCancel={() => onCancel(publication)}
             />
           ))}
         </ul>
@@ -178,7 +182,7 @@ function AwaitingDateSection({
   );
 }
 
-function ScheduledSection({ items }: { items: readonly Publication[] }) {
+function ScheduledSection({ items, busy, onCancel }: { items: readonly Publication[]; busy: boolean; onCancel: (item: Publication) => void }) {
   return (
     <section data-testid="planning-section-scheduled" className="space-y-2">
       <h2 className="text-sm font-semibold text-foreground">{T("pages.Planning.sectionScheduled")}</h2>
@@ -189,6 +193,7 @@ function ScheduledSection({ items }: { items: readonly Publication[] }) {
           {items.map((publication) => (
             <PlanningRow key={publication.id} publication={publication} testId="planning-scheduled-row">
               <span className="text-sm text-foreground">{formatPublicationDate(publication.scheduledAt!)}</span>
+              <Button size="sm" variant="outline" disabled={busy} onClick={() => onCancel(publication)}>{T("pages.Planning.cancelPublication")}</Button>
             </PlanningRow>
           ))}
         </ul>
@@ -197,7 +202,7 @@ function ScheduledSection({ items }: { items: readonly Publication[] }) {
   );
 }
 
-function DueOrLateSection({ items }: { items: readonly Publication[] }) {
+function DueOrLateSection({ items, busy, onCancel }: { items: readonly Publication[]; busy: boolean; onCancel: (item: Publication) => void }) {
   return (
     <section data-testid="planning-section-due-or-late" className="space-y-2">
       <h2 className="text-sm font-semibold text-foreground">{T("pages.Planning.sectionDueOrLate")}</h2>
@@ -208,6 +213,7 @@ function DueOrLateSection({ items }: { items: readonly Publication[] }) {
           {items.map((publication) => (
             <PlanningRow key={publication.id} publication={publication} tone="due" testId="planning-due-row">
               <span className="text-sm font-medium text-amber-600 dark:text-amber-400">{formatPublicationDate(publication.scheduledAt!)}</span>
+              <Button size="sm" variant="outline" disabled={busy} onClick={() => onCancel(publication)}>{T("pages.Planning.cancelPublication")}</Button>
             </PlanningRow>
           ))}
         </ul>
@@ -235,6 +241,28 @@ function PublishedSection({ items }: { items: readonly Publication[] }) {
   );
 }
 
+function CancelledSection({ items, busy, onRestore }: { items: readonly Publication[]; busy: boolean; onRestore: (item: Publication) => void }) {
+  return (
+    <section data-testid="planning-section-cancelled" className="space-y-2">
+      <h2 className="text-sm font-semibold text-foreground">{T("pages.Planning.sectionCancelled")}</h2>
+      {items.length === 0 ? <EmptyState icon={CalendarClock} message={T("pages.Planning.nothingCancelled")} /> : (
+        <ul className="flex flex-col gap-2">
+          {items.map((item) => (
+            <li key={item.id} className="flex flex-wrap items-start gap-2 rounded-md border border-border p-3">
+              <Badge variant="outline">{typeLabel(item.type)}</Badge>
+              <div className="min-w-0 flex-1 space-y-2 whitespace-pre-wrap break-words text-sm">
+                <p>{publicationText(item.content) || publicationStoryboard(item.content).join("\n") || T("pages.Publications.noTextContent")}</p>
+                <PublicationMediaPreview content={item.content} />
+              </div>
+              <Button size="sm" variant="outline" disabled={busy} onClick={() => onRestore(item)}>{T("pages.Planning.restore")}</Button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 /** Groups the plain list by where each publication stands in the send pipeline (ADR 0042). */
 function usePlanningSections(publications: readonly Publication[]) {
   const now = new Date();
@@ -253,7 +281,8 @@ function usePlanningSections(publications: readonly Publication[]) {
     () => publications.filter((item) => item.status === "published" || item.status === "to_verify" || item.status === "failed"),
     [publications],
   );
-  return { awaitingDate, scheduled, dueOrLate, published };
+  const cancelled = useMemo(() => publications.filter((item) => item.status === "cancelled"), [publications]);
+  return { awaitingDate, scheduled, dueOrLate, published, cancelled };
 }
 
 /** All server calls and shared error handling Planning's page body needs. */
@@ -298,7 +327,14 @@ function usePlanningMutations(
     onError: mutationErrorHandler(T("pages.Planning.confirmTheSelection")),
   });
 
-  return { planMutation, scheduleMutation, bulkConfirmMutation };
+  const cancellationMutation = useMutation({
+    mutationFn: ({ publication, restore }: { publication: Publication; restore: boolean }) =>
+      (restore ? publicationsApi.restore : publicationsApi.cancel)(selectedCompanyId!, publication.id, publication.version),
+    onSuccess: () => { setActionError(null); onBulkConfirmed(); invalidateList(); },
+    onError: mutationErrorHandler(T("pages.Planning.changeCancellation")),
+  });
+
+  return { planMutation, scheduleMutation, bulkConfirmMutation, cancellationMutation };
 }
 
 export function Planning() {
@@ -321,7 +357,7 @@ export function Planning() {
   const listView = useQueryView(listQuery);
   const invalidateList = () => queryClient.invalidateQueries({ queryKey: listKey });
 
-  const { planMutation, scheduleMutation, bulkConfirmMutation } = usePlanningMutations(
+  const { planMutation, scheduleMutation, bulkConfirmMutation, cancellationMutation } = usePlanningMutations(
     selectedCompanyId,
     invalidateList,
     setActionError,
@@ -329,7 +365,8 @@ export function Planning() {
   );
 
   const publications = listQuery.data ?? [];
-  const { awaitingDate, scheduled, dueOrLate, published } = usePlanningSections(publications);
+  const { awaitingDate, scheduled, dueOrLate, published, cancelled } = usePlanningSections(publications);
+  const cancel = (publication: Publication) => cancellationMutation.mutate({ publication, restore: false });
   const checkedProposals = awaitingDate.filter((item) => checkedIds.has(item.id) && item.proposedAt !== null);
 
   if (!selectedCompanyId) {
@@ -369,15 +406,17 @@ export function Planning() {
                 return next;
               });
             }}
-            busy={planMutation.isPending}
+            busy={planMutation.isPending || cancellationMutation.isPending || bulkConfirmMutation.isPending}
+            onCancel={cancel}
             onConfirm={(publication, scheduledAtIso) => planMutation.mutate({ publication, scheduledAtIso })}
             checkedProposals={checkedProposals}
             bulkBusy={bulkConfirmMutation.isPending}
             onConfirmSelection={() => bulkConfirmMutation.mutate(checkedProposals)}
           />
-          <ScheduledSection items={scheduled} />
-          <DueOrLateSection items={dueOrLate} />
+          <ScheduledSection items={scheduled} busy={cancellationMutation.isPending} onCancel={cancel} />
+          <DueOrLateSection items={dueOrLate} busy={cancellationMutation.isPending} onCancel={cancel} />
           <PublishedSection items={published} />
+          <CancelledSection items={cancelled} busy={cancellationMutation.isPending} onRestore={(publication) => cancellationMutation.mutate({ publication, restore: true })} />
         </TabsContent>
 
         <TabsContent value="timeline">
