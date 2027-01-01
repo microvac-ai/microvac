@@ -16926,10 +16926,15 @@
       "selectAnOrganizationTo": "Select an organization to view projects."
     },
     "Planning": {
+      "acceptAdvance": "Accept",
       "cancelPublication": "Cancel publication",
       "changeCancellation": "Change publication cancellation",
+      "currentlyScheduledValue": "Currently scheduled for {{value}}",
+      "declineAdvance": "Decline",
       "nothingCancelled": "No cancelled content.",
+      "requestedDateValue": "Requested for {{value}}",
       "restore": "Restore",
+      "sectionAdvanceRequests": "Pending advance requests",
       "sectionCancelled": "Cancelled",
       "confirmDate": "Confirm",
       "confirmTheSelection": "Confirm the selection",

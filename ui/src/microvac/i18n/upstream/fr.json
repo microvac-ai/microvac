@@ -16926,10 +16926,15 @@
       "selectAnOrganizationTo": "Sélectionnez une organisation pour voir les projets."
     },
     "Planning": {
+      "acceptAdvance": "Accepter",
       "cancelPublication": "Annuler la publication",
       "changeCancellation": "Modifier l'annulation de la publication",
+      "currentlyScheduledValue": "Actuellement planifiée pour {{value}}",
+      "declineAdvance": "Refuser",
       "nothingCancelled": "Aucun contenu annulé.",
+      "requestedDateValue": "Demandée pour {{value}}",
       "restore": "Rétablir",
+      "sectionAdvanceRequests": "Demandes d'avance en attente",
       "sectionCancelled": "Annulés",
       "confirmDate": "Confirmer",
       "confirmTheSelection": "Confirmer la sélection",
