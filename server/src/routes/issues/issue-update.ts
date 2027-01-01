@@ -9,7 +9,6 @@ import { substituteDefaultWatchPlanTemplate } from "../../microvac/watch-plan/po
 import { logger } from "../../middleware/logger.js";
 import { validateIssueMutationBody } from "../../middleware/validate.js";
 import { assertAgentInteraction } from "../../services/agent-interaction-policy.js";
-import { telemetryAdapterType } from "../../services/agent-task-run-telemetry.js";
 import { getExecutionBlocker } from "../../services/execution-blocker.js";
 import { enqueueFastResponse } from "../../services/fast-responses.js";
 import { retainBacklogHumanAssignment } from "../../services/human-directed-work.js";
@@ -18,7 +17,7 @@ import type { ActivityPublication } from "../../services/index.js";
 import { applyIssueExecutionPolicyTransition, normalizeIssueExecutionPolicy, normalizeStoredIssueExecutionPolicy, parseIssueExecutionState } from "../../services/issue-execution-policy.js";
 import { planParentChange } from "../../services/issue-hierarchy.js";
 import type { IssueParentDepthPolicy } from "../../services/issue-hierarchy.js";
-import { applyActorMonitorScheduledBy, assertCanManageIssueMonitor, composeIssueMonitorPolicy, monitorPoliciesEqual, summarizeIssueMonitor } from "../../services/issue-monitors.js";
+import { applyActorMonitorScheduledBy, assertCanManageIssueMonitor, composeIssueMonitorPolicy, monitorPoliciesEqual } from "../../services/issue-monitors.js";
 import { activeIssueInteractionCondition } from "../../services/issue-question-context.js";
 import { assertIssueReviewVerdictActorAllowed } from "../../services/issue-review-policy.js";
 import type { IssuePostCommitAction } from "../../services/issues.js";
@@ -27,8 +26,6 @@ import { parsePullRequestReference, prCiWatchService, pullRequestUrl as pullRequ
 import { ensurePersonalPrivateProject } from "../../services/projects.js";
 import { hasQueuedInteractionResponse } from "../../services/queued-interaction-response.js";
 import { deliverAgentUnblockNotification } from "../../services/routable-blocked.js";
-import { resolveTelemetryPerson, withTelemetryActor } from "../../telemetry-company-scope.js";
-import { getTelemetryClient } from "../../telemetry.js";
 import { getAccessibleResource, getActorInfo } from "../authz.js";
 import { assertNoAgentHostWorkspaceCommandMutation, collectIssueWorkspaceCommandPaths } from "../workspace-command-authz.js";
 import { auditAgentIssueCommentAttributionSpoof, authenticatedActorResponsibleUserId, issueWriteAuthorizationReason } from "./comment-attribution.js";
@@ -41,12 +38,12 @@ import { agents, approvals, companyMemberships, issueApprovals, issueExecutionDe
 import type { Db } from "@paperclipai/db";
 import { GITHUB_PR_CHECKS_MONITOR_KIND } from "@paperclipai/shared";
 import type { ExecutionWorkspace, IssueParentAdjustment } from "@paperclipai/shared";
-import { trackAgentTaskCompleted } from "@paperclipai/shared/telemetry";
 import { and, eq, inArray, notInArray, sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
-import { diffExecutionParticipants, type NormalizedExecutionPolicy } from "./execution-participants.js";
+import { type NormalizedExecutionPolicy } from "./execution-participants.js";
 import { assertActorMayWriteIssueScope } from "./issue-scope.js";
 import type { UpdateIssueRouteDeps } from "./issue-update-deps.js";
+import { recordIssueUpdateFollowUps } from "./issue-update-follow-ups.js";
 import { wakeAgentsAfterIssueUpdate } from "./issue-update-wakeups.js";
 import {
   buildIssueWorkspaceChangeActivityDetails,
@@ -69,7 +66,6 @@ export function registerUpdateIssueRoute(router: Router, deps: UpdateIssueRouteD
   const {
     access,
     activeExecutionParticipantAgentId,
-    agentsSvc,
     assertAgentIssueCommentAllowed,
     assertAgentIssueMutationAllowed,
     assertAgentMayLeaveBlocked,
@@ -87,11 +83,9 @@ export function registerUpdateIssueRoute(router: Router, deps: UpdateIssueRouteD
     assertNativeRunKeepsOwnExecutionLock,
     cancelScheduledRetrySupersededByComment,
     commentWasCreatedByAssigneeRun,
-    companySkillsSvc,
     db,
     decideIssueAccess,
     denyIssueWrite,
-    destroyReusableSandboxLeasesForTerminalIssue,
     directParentReportDisabledForIssue,
     externalObjectsSvc,
     flushIssuePostCommitActions,
@@ -122,7 +116,6 @@ export function registerUpdateIssueRoute(router: Router, deps: UpdateIssueRouteD
     steerAutomaticGoalComment,
     stopRunnerGoalForOwnershipChange,
     svc,
-    listSuccessfulRunHandoffStates,
   } = deps;
   router.patch(
     "/issues/:id",
@@ -1747,267 +1740,17 @@ export function registerUpdateIssueRoute(router: Router, deps: UpdateIssueRouteD
           },
         });
 
-      if (
-        existing.status === "in_progress" &&
-        issue.status !== existing.status &&
-        issue.status !== "in_progress"
-      ) {
-        await listSuccessfulRunHandoffStates(db, issue.companyId, [issue.id], {
-          hydrateLiveness: false,
-        })
-          .then(async (handoffStates) => {
-            const handoff = handoffStates.get(issue.id);
-            if (handoff?.state !== "required") return;
-            await logActivity(db, {
-              companyId: issue.companyId,
-              actorType: actor.actorType,
-              actorId: actor.actorId,
-              agentId: actor.agentId,
-              runId: actor.runId,
-              agentApiKeyId: actor.agentApiKeyId,
-              action: "issue.successful_run_handoff_resolved",
-              entityType: "issue",
-              entityId: issue.id,
-              details: {
-                identifier: issue.identifier,
-                sourceRunId: handoff.sourceRunId,
-                correctiveRunId: handoff.correctiveRunId,
-                resolvedByStatus: issue.status,
-              },
-            });
-          })
-          .catch((err) => {
-            logger.warn(
-              { err, issueId: issue.id },
-              "failed to log successful run handoff resolution",
-            );
-          });
-      }
-
-      if (Array.isArray(req.body.blockedByIssueIds)) {
-        const previousBlockedByIds = new Set(
-          (existingRelations?.blockedBy ?? []).map((relation) => relation.id),
-        );
-        const nextBlockedByIds = new Set(
-          req.body.blockedByIssueIds as string[],
-        );
-        const addedBlockedByIssueIds = [...nextBlockedByIds].filter(
-          (candidate) => !previousBlockedByIds.has(candidate),
-        );
-        const removedBlockedByIssueIds = [...previousBlockedByIds].filter(
-          (candidate) => !nextBlockedByIds.has(candidate),
-        );
-        const nextBlockedByRelations = updatedRelations?.blockedBy ?? [];
-        const previousBlockedByRelations = existingRelations?.blockedBy ?? [];
-        if (
-          addedBlockedByIssueIds.length > 0 ||
-          removedBlockedByIssueIds.length > 0
-        ) {
-          await logActivity(db, {
-            companyId: issue.companyId,
-            actorType: actor.actorType,
-            actorId: actor.actorId,
-            agentId: actor.agentId,
-            runId: actor.runId,
-            agentApiKeyId: actor.agentApiKeyId,
-            action: "issue.blockers_updated",
-            entityType: "issue",
-            entityId: issue.id,
-            details: {
-              identifier: issue.identifier,
-              blockedByIssueIds: req.body.blockedByIssueIds,
-              addedBlockedByIssueIds,
-              removedBlockedByIssueIds,
-              blockedByIssues: nextBlockedByRelations.map(
-                summarizeIssueRelationForActivity,
-              ),
-              addedBlockedByIssues: nextBlockedByRelations
-                .filter((relation) =>
-                  addedBlockedByIssueIds.includes(relation.id),
-                )
-                .map(summarizeIssueRelationForActivity),
-              removedBlockedByIssues: previousBlockedByRelations
-                .filter((relation) =>
-                  removedBlockedByIssueIds.includes(relation.id),
-                )
-                .map(summarizeIssueRelationForActivity),
-            },
-          });
-        }
-      }
-
-      const reviewerChanges = diffExecutionParticipants(
-        previousExecutionPolicy,
-        nextExecutionPolicy,
-        "review",
-      );
-      if (
-        reviewerChanges.addedParticipants.length > 0 ||
-        reviewerChanges.removedParticipants.length > 0
-      ) {
-        await logActivity(db, {
-          companyId: issue.companyId,
-          actorType: actor.actorType,
-          actorId: actor.actorId,
-          agentId: actor.agentId,
-          runId: actor.runId,
-          agentApiKeyId: actor.agentApiKeyId,
-          action: "issue.reviewers_updated",
-          entityType: "issue",
-          entityId: issue.id,
-          details: {
-            identifier: issue.identifier,
-            participants: reviewerChanges.participants,
-            addedParticipants: reviewerChanges.addedParticipants,
-            removedParticipants: reviewerChanges.removedParticipants,
-          },
-        });
-      }
-
-      const approverChanges = diffExecutionParticipants(
-        previousExecutionPolicy,
-        nextExecutionPolicy,
-        "approval",
-      );
-      if (
-        approverChanges.addedParticipants.length > 0 ||
-        approverChanges.removedParticipants.length > 0
-      ) {
-        await logActivity(db, {
-          companyId: issue.companyId,
-          actorType: actor.actorType,
-          actorId: actor.actorId,
-          agentId: actor.agentId,
-          runId: actor.runId,
-          agentApiKeyId: actor.agentApiKeyId,
-          action: "issue.approvers_updated",
-          entityType: "issue",
-          entityId: issue.id,
-          details: {
-            identifier: issue.identifier,
-            participants: approverChanges.participants,
-            addedParticipants: approverChanges.addedParticipants,
-            removedParticipants: approverChanges.removedParticipants,
-          },
-        });
-      }
-
-      const nextStoredExecutionPolicy = normalizeStoredIssueExecutionPolicy(
-        issue.executionPolicy ?? null,
-      );
-      const previousMonitor = summarizeIssueMonitor(
+      await recordIssueUpdateFollowUps(deps, {
         existing,
-        previousExecutionPolicy,
-      );
-      const nextMonitor = summarizeIssueMonitor(
         issue,
-        nextStoredExecutionPolicy,
-      );
-      const monitorScheduledChanged =
-        previousMonitor.nextCheckAt !== nextMonitor.nextCheckAt;
-      if (
-        nextMonitor.nextCheckAt &&
-        (monitorScheduledChanged || previousMonitor.notes !== nextMonitor.notes)
-      ) {
-        await logActivity(db, {
-          companyId: issue.companyId,
-          actorType: actor.actorType,
-          actorId: actor.actorId,
-          agentId: actor.agentId,
-          runId: actor.runId,
-          agentApiKeyId: actor.agentApiKeyId,
-          action: "issue.monitor_scheduled",
-          entityType: "issue",
-          entityId: issue.id,
-          details: {
-            identifier: issue.identifier,
-            nextCheckAt: nextMonitor.nextCheckAt,
-            previousNextCheckAt: previousMonitor.nextCheckAt,
-            notes: nextMonitor.notes,
-            scheduledBy: nextMonitor.scheduledBy,
-            serviceName: nextMonitor.serviceName,
-            timeoutAt: nextMonitor.timeoutAt,
-            maxAttempts: nextMonitor.maxAttempts,
-            recoveryPolicy: nextMonitor.recoveryPolicy,
-          },
-        });
-      } else if (!nextMonitor.nextCheckAt && previousMonitor.nextCheckAt) {
-        await logActivity(db, {
-          companyId: issue.companyId,
-          actorType: actor.actorType,
-          actorId: actor.actorId,
-          agentId: actor.agentId,
-          runId: actor.runId,
-          agentApiKeyId: actor.agentApiKeyId,
-          action: "issue.monitor_cleared",
-          entityType: "issue",
-          entityId: issue.id,
-          details: {
-            identifier: issue.identifier,
-            previousNextCheckAt: previousMonitor.nextCheckAt,
-            reason: nextMonitor.clearReason ?? "manual",
-            notes: previousMonitor.notes,
-          },
-        });
-      }
-
-      if (issue.status === "done" && existing.status !== "done") {
-        const tc = getTelemetryClient();
-        if (tc && actor.agentId) {
-          const actorAgent = await agentsSvc.getById(actor.agentId);
-          if (actorAgent) {
-            const model =
-              typeof actorAgent.adapterConfig?.model === "string"
-                ? actorAgent.adapterConfig.model
-                : undefined;
-            const person = resolveTelemetryPerson({
-              taskCreatedByUserId: issue.createdByUserId,
-              taskAssignedByUserId: issue.responsibleUserId,
-              runOwnerUserId: req.actor.type === "agent" ? req.actor.onBehalfOfUserId : null,
-            });
-            withTelemetryActor({ companyId: issue.companyId, person }, () => trackAgentTaskCompleted(tc, {
-              agentRole: actorAgent.role,
-              agentId: actorAgent.id,
-              adapterType: telemetryAdapterType(actorAgent),
-              model,
-              taskId: issue.id,
-            }));
-          }
-        }
-      }
-
-      if (
-        issue.harnessKind === "skill_test" &&
-        existing.status !== issue.status &&
-        (issue.status === "done" || issue.status === "cancelled")
-      ) {
-        const completedRun = await companySkillsSvc.completeTestRunForIssue({
-          companyId: issue.companyId,
-          issueId: issue.id,
-          outcome: issue.status === "done" ? "succeeded" : "cancelled",
-          error:
-            issue.status === "cancelled" ? "Harness issue was cancelled" : null,
-        });
-        if (completedRun) {
-          await logActivity(db, {
-            companyId: issue.companyId,
-            actorType: actor.actorType,
-            actorId: actor.actorId,
-            agentId: actor.agentId,
-            runId: actor.runId,
-            agentApiKeyId: actor.agentApiKeyId,
-            action: "company.skill_test_run_completed",
-            entityType: "company_skill_test_run",
-            entityId: completedRun.id,
-            issueId: issue.id,
-            details: {
-              issueId: issue.id,
-              status: completedRun.status,
-              outputDocumentKey: completedRun.outputDocumentKey,
-            },
-          });
-        }
-      }
+        actor,
+        runOwnerUserId: req.actor.type === "agent" ? req.actor.onBehalfOfUserId : null,
+        requestedBlockerIds: Array.isArray(req.body.blockedByIssueIds) ? (req.body.blockedByIssueIds as string[]) : null,
+        previousRelations: existingRelations,
+        nextRelations: updatedRelations,
+        previousExecutionPolicy,
+        nextExecutionPolicy,
+      });
 
       let comment: Awaited<ReturnType<typeof svc.addComment>> | null =
         transactionalComment;
