@@ -207,7 +207,7 @@ import {
 import { createProductionSetupTokenReaper } from "./services/setup-token-reaper.js";
 import { localAiLoginService } from "./services/local-ai-login.js";
 import { collectQuotaReadings, nextQuotaCollectionAt } from "./services/ai-connection-quota-collector.js";
-import { nextHermesQuotaPollAt, pollHermesQuotaReadings } from "./microvac/hermes-quota/readings.js";
+import { nextHermesQuotaPollAt, pollHermesQuotaReadings, reconcileHermesFleetProfiles } from "./microvac/hermes-quota/readings.js";
 import { registerGitHubBotCloudSetupPoller } from "./services/chat-github-cloud-ingress.js";
 import { resolveWorktreeRunExecutionActivationState } from "./services/instance-settings.js";
 import {
@@ -1527,6 +1527,8 @@ async function startServerWithDatabaseTeardown(
   ], () => !heartbeatSchedulerStopped);
   const unsubscribeLocalLoginCleanup = localLoginCleanup.subscribeCleanupReady(localLoginCleanupWork.wake);
   server.on("close", unsubscribeLocalLoginCleanup);
+  trackHeartbeatSchedulerWork(startupTimeline.background("hermes_fleet_reconciliation", () => reconcileHermesFleetProfiles(db)));
+
   // The quota-usage collector (MON-1659): a fixed interval while any active
   // quota_percent policy exists, dormant otherwise (MON-1719); a policy write
   // notifies this queue.
