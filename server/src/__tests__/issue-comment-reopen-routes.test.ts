@@ -146,6 +146,9 @@ const mockExternalObjectService = vi.hoisted(() => ({
 const mockObserveCrossIssueInfluence = vi.hoisted(() => vi.fn());
 const mockCrossIssueInfluenceLimitError = vi.hoisted(() => vi.fn());
 const mockCrossIssueInfluenceRunContextError = vi.hoisted(() => vi.fn());
+const mockProjectService = vi.hoisted(() => ({
+  getById: vi.fn(async (): Promise<unknown> => null),
+}));
 const mockRunnerGoalService = vi.hoisted(() => ({
   projection: vi.fn(async () => null),
   act: vi.fn(),
@@ -255,7 +258,7 @@ vi.mock("../services/index.js", () => ({
   issueThreadInteractionService: () => mockIssueThreadInteractionService,
   issueTreeControlService: () => mockIssueTreeControlService,
   logActivity: mockLogActivity,
-  projectService: () => ({}),
+  projectService: () => mockProjectService,
   routineService: () => mockRoutineService,
   workProductService: () => ({}),
 }));
@@ -4304,6 +4307,191 @@ describe("issue comment reopen routes", () => {
 
       expect([res.status, res.body.error]).toEqual([code, error]);
       expectNothingWritten();
+    });
+
+    it("does not find a task that does not exist", async () => {
+      mockIssueService.getById.mockResolvedValue(null);
+
+      const res = await patch({ status: "done" });
+
+      expect([res.status, res.body.error]).toEqual([404, "Issue not found"]);
+      expectNothingWritten();
+    });
+
+    it("lets only an owner or an administrator change who sees a task", async () => {
+      givenIssue("todo", { createdByUserId: "owner", responsibleUserId: "owner" });
+      givenRows("instance_user_roles", []);
+      givenRows("company_memberships", [{ role: "member" }]);
+      const member = {
+        type: "board", userId: "member", companyIds: ["company-1"], source: "session", isInstanceAdmin: false,
+        memberships: [{ companyId: "company-1", status: "active", membershipRole: "member" }],
+      };
+
+      const res = await patch({ visibility: "private" }, member);
+
+      expect(res.status, JSON.stringify(res.body)).toBe(403);
+      expect(res.body.error).toMatch(/manage issue privacy/);
+      expectNothingWritten();
+    });
+
+    it("refuses an agent that writes in the name of a user, and records the attempt", async () => {
+      givenIssue("todo");
+
+      const res = await patch({ comment: "hello", onBehalfOfUserId: "local-board" }, agentActor());
+
+      expect(res.status, JSON.stringify(res.body)).toBe(422);
+      expect(res.body.details.code).toBe("issue_write_attribution_spoof_rejected");
+      expect(logged("issue.attribution_spoof_rejected")).toHaveLength(1);
+      expectNothingWritten();
+    });
+
+    it("refuses a private task without a responsible user", async () => {
+      givenIssue("todo", { projectId: null, responsibleUserId: null });
+
+      const res = await patch({ visibility: "private" }, agentActor());
+
+      expect([res.status, res.body.error]).toEqual([422, "Private tasks require a responsible user"]);
+      expectNothingWritten();
+    });
+
+    it.each([
+      ["does not exist", null],
+      ["belongs to another company", { id: otherAgentId, companyId: "company-2" }],
+    ])("refuses a project that %s", async (_name, project) => {
+      givenIssue("todo");
+      mockProjectService.getById.mockResolvedValueOnce(project);
+
+      const res = await patch({ projectId: otherAgentId });
+
+      expect([res.status, res.body.error]).toEqual([404, "Project not found"]);
+      expectNothingWritten();
+    });
+
+    it("refuses a project that the user must not see", async () => {
+      givenIssue("todo");
+      mockProjectService.getById.mockResolvedValueOnce({ id: otherAgentId, companyId: "company-1" });
+      const decide = mockAccessService.decide.getMockImplementation()!;
+      mockAccessService.decide.mockImplementation(async (input: { action?: string }) =>
+        input.action === "project:read" ? { allowed: false, action: input.action, reason: "deny_missing_grant" } : decide(input));
+
+      const res = await patch({ projectId: otherAgentId });
+
+      expect([res.status, res.body.error]).toEqual([404, "Project not found"]);
+      expectNothingWritten();
+    });
+
+    it("refuses to put the task of an agent below a parent that the agent must not change", async () => {
+      // The requested parent is a subtask, so the task goes beside it, below its parent.
+      const rootId = "55555555-5555-4555-8555-555555555555";
+      const childId = "66666666-6666-4666-8666-666666666666";
+      const issue = givenIssue("todo", { parentId: null });
+      const tree: Record<string, unknown> = {
+        [issueId]: issue,
+        [rootId]: { ...issue, id: rootId, identifier: "PAP-1" },
+        [childId]: { ...issue, id: childId, identifier: "PAP-2", parentId: rootId },
+      };
+      mockIssueService.getById.mockImplementation(async (id?: string) => tree[id ?? issueId] ?? null);
+      // The task has no subtasks of its own.
+      const from = mockDbSelectFrom.getMockImplementation()!;
+      mockDbSelectFrom.mockImplementation((table) => {
+        const query = from(table) as { where: (condition: SQL) => unknown };
+        return { where: (condition: SQL) => {
+          const isSubtaskSearch = new PgDialect().sqlToQuery(condition).sql.includes('"issues"."parent_id" =');
+          return isSubtaskSearch ? { limit: async () => [] } : query.where(condition);
+        } };
+      });
+      const decide = mockAccessService.decide.getMockImplementation()!;
+      mockAccessService.decide.mockImplementation(async (input: { action?: string; resource?: { issueId?: string } }) =>
+        input.action === "issue:mutate" && input.resource?.issueId === rootId
+          ? { allowed: false, action: input.action, reason: "deny_missing_grant", explanation: "No." }
+          : decide(input));
+
+      const res = await patch({ parentId: childId }, agentActor());
+
+      expect(res.status, JSON.stringify(res.body)).toBe(403);
+      expect(res.body.details.code).toBe("issue_write_not_visible");
+      expect(mockAccessService.decide).toHaveBeenCalledWith(expect.objectContaining({
+        action: "issue:mutate", resource: expect.objectContaining({ issueId: rootId }),
+      }));
+      expectNothingWritten();
+    });
+
+    it("refuses an agent that reopens a cancelled task", async () => {
+      givenIssue("cancelled");
+
+      const res = await patch({ comment: "again", reopen: true }, agentActor());
+
+      expect([res.status, res.body.error]).toEqual([409, "Cancelled issues must be restored through the dedicated restore flow"]);
+      expectNothingWritten();
+    });
+
+    it("refuses a guarded policy update that would end the review", async () => {
+      const policy = await createAgentReviewPolicy(otherAgentId);
+      givenIssue("in_review", createReviewIssue(policy, otherAgentId));
+
+      const res = await patch({ executionPolicy: null, expectedExecutionPolicy: policy });
+
+      expect([res.status, res.body.error]).toEqual([422, "Snapshot-guarded policy updates cannot change task status or ownership"]);
+      expectNothingWritten();
+    });
+
+    describe("from a connected MCP client", () => {
+      const mcpUser = { type: "board", userId: "local-board", companyIds: ["company-1"], source: "mcp_oauth", isInstanceAdmin: true };
+
+      it("cannot decide a review", async () => {
+        givenIssue("in_review");
+
+        const res = await patch({ status: "done" }, mcpUser);
+
+        expect([res.status, res.body.details?.code]).toEqual([403, "MCP_REVIEW_REQUIRED"]);
+        // The refusal comes before the update locks the task.
+        expect(mockIssueService.getByIdForUpdate).not.toHaveBeenCalled();
+        expectNothingWritten();
+      });
+
+      it("cannot change a task that an agent works on", async () => {
+        givenIssue("in_progress");
+        givenRows("heartbeat_runs", [{ id: activeRun.id }]);
+
+        const res = await patch({ status: "done" }, mcpUser);
+
+        expect([res.status, res.body.details?.code]).toEqual([409, "MCP_ACTIVE_EXECUTION"]);
+        // The refusal comes before the update locks the task.
+        expect(mockIssueService.getByIdForUpdate).not.toHaveBeenCalled();
+        expectNothingWritten();
+      });
+
+      it("cannot change a task that enters review during the request", async () => {
+        const issue = givenIssue("todo");
+        mockIssueService.getByIdForUpdate.mockResolvedValue({ ...issue, status: "in_review" });
+
+        const res = await patch({ status: "done" }, mcpUser);
+
+        expect([res.status, res.body.details?.code]).toEqual([403, "MCP_REVIEW_REQUIRED"]);
+        expectNothingWritten();
+      });
+    });
+
+    it("does not find a task that is deleted before it is locked", async () => {
+      givenIssue("todo");
+      mockIssueService.getByIdForUpdate.mockResolvedValue(null);
+
+      const res = await patch({ status: "done" });
+
+      expect([res.status, res.body.error]).toEqual([404, "Issue not found"]);
+      expectNothingWritten();
+    });
+
+    it("does not save the comment of an agent when the task is deleted before the update", async () => {
+      givenIssue("todo");
+      mockIssueService.update.mockResolvedValue(null);
+
+      const res = await patch({ comment: "hello", title: "New title" }, agentActor());
+
+      expect([res.status, res.body.error]).toEqual([404, "Issue not found"]);
+      expect(mockIssueService.update).toHaveBeenCalledTimes(1);
+      expect(mockIssueService.addComment).not.toHaveBeenCalled();
+      expect(mockHeartbeatService.wakeup).not.toHaveBeenCalled();
     });
 
     it("refuses a chat message", async () => {
