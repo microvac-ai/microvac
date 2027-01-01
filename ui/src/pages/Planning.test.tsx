@@ -12,6 +12,7 @@ const planMock = vi.hoisted(() => vi.fn());
 const scheduleMock = vi.hoisted(() => vi.fn());
 const cancelMock = vi.hoisted(() => vi.fn());
 const restoreMock = vi.hoisted(() => vi.fn());
+const outcomeMock = vi.hoisted(() => vi.fn());
 
 vi.mock("@/api/publications", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/api/publications")>();
@@ -23,6 +24,7 @@ vi.mock("@/api/publications", async (importOriginal) => {
       schedule: (...args: unknown[]) => scheduleMock(...args),
       cancel: (...args: unknown[]) => cancelMock(...args),
       restore: (...args: unknown[]) => restoreMock(...args),
+      recordOutcome: (...args: unknown[]) => outcomeMock(...args),
     },
   };
 });
@@ -115,6 +117,59 @@ describe("Planning", () => {
     expect(container.textContent).toContain("Due today or late");
     expect(container.textContent).toContain("Published");
 
+    await act(async () => root.unmount());
+  });
+
+  it("offers manual publication for due LinkedIn content", async () => {
+    listMock.mockResolvedValue([publication({ status: "scheduled", scheduledAt: "2020-01-01T10:00:00Z", content: { text: "Complete text to publish" } })]);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const root = await renderPage(client);
+    expect(container.textContent).toContain("To publish");
+    expect(container.textContent).toContain("Complete text to publish");
+    expect(findButton("Copy text")).toBeTruthy();
+    expect(container.querySelector('input[aria-label="Published link"]')).toBeTruthy();
+    await act(async () => root.unmount());
+  });
+
+  it("does not offer manual publication for future or connected channels", async () => {
+    listMock.mockResolvedValue([
+      publication({ id: "future", status: "scheduled", scheduledAt: "2099-01-01T10:00:00Z" }),
+      publication({ id: "connected", type: "bluesky_text", status: "scheduled", scheduledAt: "2020-01-01T10:00:00Z" }),
+    ]);
+    const root = await renderPage(new QueryClient({ defaultOptions: { queries: { retry: false } } }));
+    expect(findButton("Copy text")).toBeUndefined();
+    expect(container.querySelector('input[aria-label="Published link"]')).toBeNull();
+    await act(async () => root.unmount());
+  });
+
+  it("copies the text and records the published link, showing server link validation", async () => {
+    let item = publication({ status: "scheduled", version: 3, scheduledAt: "2020-01-01T10:00:00Z", content: { text: "Complete\npost" } });
+    listMock.mockImplementation(async () => [item]);
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+    outcomeMock.mockRejectedValueOnce({ status: 400, body: { error: "Validation error", details: [{ path: ["link"], message: "Publication link must be a valid URL" }] } });
+    outcomeMock.mockImplementationOnce(async () => { item = { ...item, status: "published", outcomeLink: "https://example.com/post", version: 4 }; return item; });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const root = await renderPage(client);
+    await act(async () => { findButton("Copy text")?.click(); });
+    expect(writeText).toHaveBeenCalledWith("Complete\npost");
+    const input = container.querySelector<HTMLInputElement>('input[aria-label="Published link"]')!;
+    async function enter(value: string) {
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+    }
+    await enter("invalid");
+    await act(async () => { findButton("Record publication")?.click(); });
+    await flushReact();
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain("Enter a valid publication URL");
+    await enter("https://example.com/post");
+    await act(async () => { findButton("Record publication")?.click(); });
+    await flushReact();
+    await flushReact();
+    expect(outcomeMock).toHaveBeenLastCalledWith("company-1", "pub-1", 3, "published", "https://example.com/post");
+    expect(container.querySelector('[data-testid="planning-section-published"]')?.textContent).toContain("Complete");
     await act(async () => root.unmount());
   });
 

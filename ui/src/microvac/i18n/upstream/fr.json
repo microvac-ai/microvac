@@ -16926,6 +16926,13 @@
       "selectAnOrganizationTo": "Sélectionnez une organisation pour voir les projets."
     },
     "Planning": {
+      "toPublish": "À publier",
+      "copyText": "Copier le texte",
+      "copied": "Copié",
+      "copyFailed": "Impossible de copier le texte. Sélectionnez-le et copiez-le manuellement.",
+      "publishedLink": "Lien publié",
+      "recordPublished": "Enregistrer la publication",
+      "invalidPublishedLink": "Saisissez une URL de publication valide.",
       "cancelPublication": "Annuler la publication",
       "changeCancellation": "Modifier l'annulation de la publication",
       "nothingCancelled": "Aucun contenu annulé.",

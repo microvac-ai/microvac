@@ -36,8 +36,7 @@ import { PublicationMediaPreview, statusBadgeVariant, statusLabel, typeLabel } f
  * are merged — /accept-advance, /decline-advance — but this page does not
  * call them yet), the real menu badge count (placeholder here, see
  * packages/microvac-publications/src/client.tsx), postpone/advance actions
- * on an already-scheduled item, the connector-less channel's "to publish /
- * copy text / paste link" flow, and explicit Europe/Paris time display.
+ * on an already-scheduled item.
  */
 
 const DATE_AWAITING_STATUS = "send_authorization" as const;
@@ -202,7 +201,40 @@ function ScheduledSection({ items, busy, onCancel }: { items: readonly Publicati
   );
 }
 
-function DueOrLateSection({ items, busy, onCancel }: { items: readonly Publication[]; busy: boolean; onCancel: (item: Publication) => void }) {
+function ManualPublication({ publication, companyId, invalidateList }: { publication: Publication; companyId: string; invalidateList: () => void }) {
+  const [link, setLink] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  const outcome = useMutation({
+    mutationFn: () => publicationsApi.recordOutcome(companyId, publication.id, publication.version, "published", link),
+    onSuccess: () => { setError(null); invalidateList(); },
+    onError: (err: unknown) => {
+      const body = err && typeof err === "object" && "body" in err ? err.body : null;
+      const details = body && typeof body === "object" && "details" in body ? body.details : null;
+      const invalidLink = Array.isArray(details) && details.some((issue) => Array.isArray(issue?.path) && issue.path[0] === "link");
+      setError(invalidLink ? T("pages.Planning.invalidPublishedLink") : describeError(err, { action: T("pages.Planning.recordPublished") }).body);
+      if (classifyError(err) === "conflict") invalidateList();
+    },
+  });
+  const text = publicationText(publication.content);
+  return (
+    <div className="w-full min-w-0 space-y-2">
+      <Badge variant="secondary">{T("pages.Planning.toPublish")}</Badge>
+      <p className="whitespace-pre-wrap break-words text-sm">{text}</p>
+      <Button size="sm" variant="outline" onClick={async () => {
+        try { await navigator.clipboard.writeText(text); setCopied(true); setError(null); }
+        catch { setError(T("pages.Planning.copyFailed")); }
+      }}>{copied ? T("pages.Planning.copied") : T("pages.Planning.copyText")}</Button>
+      <div className="flex flex-wrap gap-2">
+        <input aria-label={T("pages.Planning.publishedLink")} value={link} onChange={(event) => setLink(event.target.value)} className="min-w-0 flex-1 rounded-md border border-input bg-background px-2 text-sm text-foreground" />
+        <Button size="sm" disabled={outcome.isPending || !link.trim()} onClick={() => outcome.mutate()}>{T("pages.Planning.recordPublished")}</Button>
+      </div>
+      {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
+    </div>
+  );
+}
+
+function DueOrLateSection({ items, busy, onCancel, companyId, invalidateList }: { items: readonly Publication[]; busy: boolean; onCancel: (item: Publication) => void; companyId: string; invalidateList: () => void }) {
   return (
     <section data-testid="planning-section-due-or-late" className="space-y-2">
       <h2 className="text-sm font-semibold text-foreground">{T("pages.Planning.sectionDueOrLate")}</h2>
@@ -214,6 +246,9 @@ function DueOrLateSection({ items, busy, onCancel }: { items: readonly Publicati
             <PlanningRow key={publication.id} publication={publication} tone="due" testId="planning-due-row">
               <span className="text-sm font-medium text-amber-600 dark:text-amber-400">{formatPublicationDate(publication.scheduledAt!)}</span>
               <Button size="sm" variant="outline" disabled={busy} onClick={() => onCancel(publication)}>{T("pages.Planning.cancelPublication")}</Button>
+              {(publication.type === "linkedin_text" || publication.type === "linkedin_text_media") && new Date(publication.scheduledAt!).getTime() <= Date.now() ? (
+                <ManualPublication publication={publication} companyId={companyId} invalidateList={invalidateList} />
+              ) : null}
             </PlanningRow>
           ))}
         </ul>
@@ -414,7 +449,7 @@ export function Planning() {
             onConfirmSelection={() => bulkConfirmMutation.mutate(checkedProposals)}
           />
           <ScheduledSection items={scheduled} busy={cancellationMutation.isPending} onCancel={cancel} />
-          <DueOrLateSection items={dueOrLate} busy={cancellationMutation.isPending} onCancel={cancel} />
+          <DueOrLateSection items={dueOrLate} busy={cancellationMutation.isPending} onCancel={cancel} companyId={selectedCompanyId} invalidateList={invalidateList} />
           <PublishedSection items={published} />
           <CancelledSection items={cancelled} busy={cancellationMutation.isPending} onRestore={(publication) => cancellationMutation.mutate({ publication, restore: true })} />
         </TabsContent>
