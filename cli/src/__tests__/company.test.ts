@@ -1,3 +1,6 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { Command } from "commander";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CompanyPortabilityPreviewResult } from "@paperclipai/shared";
@@ -175,6 +178,14 @@ describe("company CLI commands", () => {
     delete process.env.PAPERCLIP_API_URL;
     delete process.env.PAPERCLIP_API_KEY;
     delete process.env.PAPERCLIP_COMPANY_ID;
+    // Force an empty CLI context profile for every test: without this, a real
+    // ~/.paperclip/context.json (or any ancestor .paperclip/context.json) on the
+    // runtime machine leaks its companyId into resolveCommandContext and silently
+    // changes which API calls the commands below make (MON-2177/MON-2178).
+    process.env.PAPERCLIP_CONTEXT = path.join(
+      fs.mkdtempSync(path.join(os.tmpdir(), "paperclip-company-context-")),
+      "context.json",
+    );
     fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
     logSpy = vi.spyOn(console, "log").mockImplementation(() => undefined);
@@ -236,6 +247,52 @@ describe("company CLI commands", () => {
       expect.objectContaining({ method: "GET" }),
     );
     expect(JSON.parse(String(logSpy.mock.calls[0]?.[0]))).toMatchObject({ id: COMPANY_ID, name: "Paperclip" });
+  });
+
+  it("ignores an ambient CLI context profile left on HOME/PAPERCLIP_HOME by another tool", async () => {
+    // Regression for MON-2177/MON-2178: a developer machine (or another CLI
+    // invocation) can leave a real ~/.paperclip/context.json with a companyId
+    // set in its default profile. The isolated PAPERCLIP_CONTEXT fixture set in
+    // beforeEach must keep that ambient profile out of scope even when
+    // HOME/PAPERCLIP_HOME still point at it.
+    const ambientHome = fs.mkdtempSync(path.join(os.tmpdir(), "paperclip-company-ambient-"));
+    const ambientPaperclipHome = path.join(ambientHome, ".paperclip");
+    fs.mkdirSync(ambientPaperclipHome, { recursive: true });
+    fs.writeFileSync(
+      path.join(ambientPaperclipHome, "context.json"),
+      JSON.stringify({
+        version: 2,
+        currentProfile: "default",
+        profiles: { default: { companyId: "99999999-9999-4999-8999-999999999999" } },
+      }),
+    );
+    process.env.HOME = ambientHome;
+    process.env.PAPERCLIP_HOME = ambientPaperclipHome;
+
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse({ id: "agent-1", companyId: COMPANY_ID }))
+      .mockResolvedValueOnce(jsonResponse(company()));
+
+    await runCommand([
+      "company",
+      "current",
+      "--api-base",
+      "http://paperclip.test",
+      "--api-key",
+      "agent-token",
+      "--json",
+    ]);
+
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      1,
+      "http://paperclip.test/api/agents/me",
+      expect.objectContaining({ method: "GET" }),
+    );
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      2,
+      `http://paperclip.test/api/companies/${COMPANY_ID}`,
+      expect.objectContaining({ method: "GET" }),
+    );
   });
 
   it("lists the scoped agent company when board-wide company listing is denied", async () => {
