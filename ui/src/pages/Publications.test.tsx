@@ -371,7 +371,9 @@ describe("Publications", () => {
     await act(async () => { planButtons[planButtons.length - 1]?.dispatchEvent(new MouseEvent("click", { bubbles: true })); });
     await flushReact();
 
-    expect(planMock).toHaveBeenCalledWith("company-1", "pub-1", 1, new Date("2027-03-01T10:00").toISOString());
+    // 2027-03-01 is winter (CET, UTC+1): DST only starts on the last Sunday of March.
+    // The value is interpreted as explicit Europe/Paris time (MON-2118), not the test runner's zone.
+    expect(planMock).toHaveBeenCalledWith("company-1", "pub-1", 1, "2027-03-01T09:00:00.000Z");
 
     await act(async () => root.unmount());
   });
@@ -458,45 +460,6 @@ describe("Publications", () => {
     await act(async () => root.unmount());
   });
 
-  it("shows the same validated and dated publications in the fil tab, regardless of the list status filter", async () => {
-    listMock.mockResolvedValue([
-      publication({ id: "pub-scheduled", status: "scheduled", scheduledAt: "2027-01-10T09:00:00.000Z", content: { text: "Scheduled post" } }),
-      publication({ id: "pub-published", status: "published", outcomeLink: "https://example.com/post", scheduledAt: "2026-02-01T09:00:00.000Z", content: { text: "Published post" } }),
-      publication({ id: "pub-draft", status: "draft", content: { text: "Still a draft" } }),
-    ]);
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    const root = await renderPage(client);
-    await switchToListView();
-
-    const timelineTab = findButton("Timeline");
-    expect(timelineTab).toBeTruthy();
-    await act(async () => {
-      timelineTab?.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0 }));
-      timelineTab?.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
-      timelineTab?.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, button: 0 }));
-      timelineTab?.dispatchEvent(new MouseEvent("mouseup", { bubbles: true, button: 0 }));
-      timelineTab?.dispatchEvent(new MouseEvent("click", { bubbles: true, button: 0 }));
-    });
-    await flushReact();
-
-    expect(container.querySelectorAll('[data-testid="publications-timeline-row"]')).toHaveLength(2);
-    expect(container.textContent).toContain("Scheduled post");
-    expect(container.textContent).toContain("Published post");
-    expect(container.textContent).not.toContain("Still a draft");
-    expect(container.textContent).toContain("Published");
-
-    const calendarTab = findButton("Calendar");
-    await act(async () => {
-      calendarTab?.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0 }));
-      calendarTab?.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
-      calendarTab?.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, button: 0 }));
-      calendarTab?.dispatchEvent(new MouseEvent("mouseup", { bubbles: true, button: 0 }));
-      calendarTab?.dispatchEvent(new MouseEvent("click", { bubbles: true, button: 0 }));
-    });
-    await flushReact();
-
-    expect(container.querySelector('[data-testid="publications-calendar"]')).toBeTruthy();
-
-    await act(async () => root.unmount());
-  });
+  // MON-2118: the fil/calendar views moved to the dedicated Planning page
+  // (ui/src/pages/Planning.test.tsx carries the equivalent coverage there).
 });

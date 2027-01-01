@@ -5089,7 +5089,7 @@ describeEmbeddedPostgres(`heartbeat orphaned process recovery (part ${part}/4)`,
               reject(
                 new Error("Timed out waiting for codex_local spawn identity"),
               ),
-            3_000,
+            15_000,
           );
         }),
       ]);

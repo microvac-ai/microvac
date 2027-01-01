@@ -98,6 +98,10 @@ export const publicationsApi = {
   /** Plans the send: the one human action that authorizes sending and stores its date, atomically (ADR 0042). */
   plan: (companyId: string, id: string, expectedVersion: number, scheduledAt: string) =>
     api.post<Publication>(`/companies/${companyId}/publications/${id}/plan`, { expectedVersion, scheduledAt }),
+  cancel: (companyId: string, id: string, expectedVersion: number) =>
+    api.post<Publication>(`/companies/${companyId}/publications/${id}/cancel`, { expectedVersion }),
+  restore: (companyId: string, id: string, expectedVersion: number) =>
+    api.post<Publication>(`/companies/${companyId}/publications/${id}/restore`, { expectedVersion }),
   recordOutcome: (companyId: string, id: string, expectedVersion: number, outcome: ContentStageOutcome, link?: string) =>
     api.post<Publication>(`/companies/${companyId}/publications/${id}/record-outcome`, { expectedVersion, outcome, link }),
   bulkDecide: (companyId: string, decisions: BulkPublicationDecision[]) =>

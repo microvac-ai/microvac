@@ -16925,6 +16925,32 @@
       "projects": "Projets",
       "selectAnOrganizationTo": "Sélectionnez une organisation pour voir les projets."
     },
+    "Planning": {
+      "cancelPublication": "Annuler la publication",
+      "changeCancellation": "Modifier l'annulation de la publication",
+      "nothingCancelled": "Aucun contenu annulé.",
+      "restore": "Rétablir",
+      "sectionCancelled": "Annulés",
+      "confirmDate": "Confirmer",
+      "confirmTheSelection": "Confirmer la sélection",
+      "loadPlanning": "Charger la planification",
+      "noContentAwaitingADate": "Aucun contenu n'attend de date.",
+      "noDateProposedYet": "Aucune date proposée",
+      "nothingDueOrLate": "Rien n'est dû aujourd'hui ou en retard.",
+      "nothingPublishedYet": "Rien n'est encore publié.",
+      "nothingScheduled": "Rien n'est planifié.",
+      "planning": "Planification",
+      "proposedDateValue": "Proposée : {{value}}",
+      "sectionAwaitingDate": "En attente d'une date",
+      "sectionDueOrLate": "Dû aujourd'hui ou en retard",
+      "sectionPublished": "Publié",
+      "sectionScheduled": "Planifié",
+      "selectThisProposal": "Sélectionner cette proposition",
+      "valueSelected": "{{value}} sélectionné(s)",
+      "viewCalendar": "Calendrier",
+      "viewSections": "Sections",
+      "viewTimeline": "Fil"
+    },
     "Publications": {
       "allStatuses": "Tous les statuts",
       "allTypes": "Tous les types",
@@ -17017,10 +17043,8 @@
       "verdictReopen": "Rouvert",
       "verdictRework": "Retouche demandée",
       "versionValue": "Version {{value}}",
-      "viewCalendar": "Calendrier",
       "viewList": "Liste",
-      "viewReview": "Relecture",
-      "viewTimeline": "Fil"
+      "viewReview": "Relecture"
     },
     "Responsibilities": {
       "addArea": "Ajouter un domaine",

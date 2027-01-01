@@ -16,6 +16,7 @@ import type { HermesQuotaAdapter } from "../../microvac/hermes-quota/adapter.js"
 import {
   HERMES_LOCAL_ADAPTER_TYPE,
   hermesAgentQuotaReadings,
+  hermesQuotaReadFailure,
   hermesQuotaPollIntervalMs,
   hermesQuotaReadingStaleMs,
 } from "../../microvac/hermes-quota/readings.js";
@@ -157,6 +158,15 @@ export type QuotaBudgetWaitDependencies = Pick<
   hermesQuota?: HermesQuotaAdapter;
 };
 
+const HERMES_QUOTA_FAILURE_DESCRIPTIONS = {
+  spawn_failed: "the quota command could not start",
+  timeout: "the quota command timed out",
+  output_too_large: "the quota command produced too much output",
+  command_failed: "the quota command failed",
+  account_failed: "an account quota request failed",
+  invalid_output: "the quota command returned invalid output",
+};
+
 /** Holds new work while the agent's quota budget is at its threshold or unreadable. */
 export function createQuotaBudgetWait(db: Db, deps: QuotaBudgetWaitDependencies) {
   const {
@@ -201,8 +211,11 @@ export function createQuotaBudgetWait(db: Db, deps: QuotaBudgetWaitDependencies)
     const retryAt = verdict.reason === "quota_budget_at_threshold"
       ? verdict.resetsAt
       : new Date(now.getTime() + Math.max(1000, hermes ? hermesQuotaPollIntervalMs() : quotaCollectorIntervalMs()));
+    const failure = hermes && verdict.reason !== "quota_budget_at_threshold" ? hermesQuotaReadFailure(agent, hermesQuota) : null;
     const message = verdict.reason === "quota_budget_at_threshold"
       ? `This agent's quota budget is at or over its threshold for its ${verdict.windowKind} window. Paperclip will try again after ${retryAt.toISOString()}; the run in progress, if any, keeps running.`
+      : failure
+      ? `This profile's latest quota read failed: ${HERMES_QUOTA_FAILURE_DESCRIPTIONS[failure]} (ADR 0031: fail-closed). Work is held until a fresh reading arrives.`
       : verdict.reason === "quota_budget_stale"
       ? `This agent's quota budget reading is too old to trust (ADR 0031: fail-closed). Work is held until a fresh reading arrives.`
       : hermes

@@ -25,6 +25,8 @@ export const BOARD_ROUTE_ROOTS = new Set([
   "floorplan",
   // Microvac: Publications page of the publications plugin (ui/src/lib/company-routes.ts).
   "publications",
+  // Microvac: Planification page of the publications plugin (ui/src/lib/company-routes.ts).
+  "planning",
 ]);
 
 const URL_PATTERN = /https?:\/\/(?:\[[0-9A-Fa-f:.]+\](?::\d+)?|[^\s/?#()<>[\]"'`]+)[^\s()<>[\]"'`]*/gi;

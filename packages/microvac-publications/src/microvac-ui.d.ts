@@ -9,9 +9,11 @@ type AnyComponent = ComponentType<any>;
 
 export declare const upstream: {
   readonly Publications: AnyComponent;
+  readonly Planning: AnyComponent;
 };
 export declare const icons: {
   readonly FileText: AnyComponent;
+  readonly Calendar: AnyComponent;
 };
 
 export type PluginMessages = { [key: string]: string | PluginMessages };

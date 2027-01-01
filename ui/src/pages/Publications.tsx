@@ -36,7 +36,7 @@ import {
   type BulkPublicationDecision,
   type Publication,
 } from "@/api/publications";
-import { PublicationsCalendar, PublicationsTimeline, formatPublicationDate, fromDatetimeLocalValue, toDatetimeLocalValue } from "./PublicationsSchedule";
+import { formatPublicationDate, fromDatetimeLocalValue, toDatetimeLocalValue } from "./PublicationsSchedule";
 import { PublicationsLotReview } from "./PublicationsLotReview";
 
 // MON-2105 (ADR 0042): cutover of the Publications page from the V1
@@ -365,7 +365,7 @@ export function Publications() {
 
   const [statusFilter, setStatusFilter] = useState<string>(ALL);
   const [typeFilter, setTypeFilter] = useState<string>(ALL);
-  const [view, setView] = useState<"review" | "list" | "timeline" | "calendar">("review");
+  const [view, setView] = useState<"review" | "list">("review");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [checkedIds, setCheckedIds] = useState<Set<string>>(new Set());
   const [showCreate, setShowCreate] = useState(false);
@@ -489,13 +489,6 @@ export function Publications() {
     onError: mutationErrorHandler(T("pages.Publications.requestReworkOnThe")),
   });
 
-  const scheduleMutation = useMutation({
-    mutationFn: ({ publication, scheduledAt }: { publication: Publication; scheduledAt: string }) =>
-      publicationsApi.schedule(selectedCompanyId!, publication.id, publication.version, scheduledAt),
-    onSuccess: () => { setActionError(null); invalidateList(); },
-    onError: mutationErrorHandler(T("pages.Publications.changeDate")),
-  });
-
   // MON-2096: the lot review board submits a mixed batch of decisions in one
   // call (server endpoint already supports it, see `bulkDecide` above) and
   // edits a single item's content in place — both independent of the
@@ -560,8 +553,6 @@ export function Publications() {
         <TabsList>
           <TabsTrigger value="review">{T("pages.Publications.viewReview")}</TabsTrigger>
           <TabsTrigger value="list">{T("pages.Publications.viewList")}</TabsTrigger>
-          <TabsTrigger value="timeline">{T("pages.Publications.viewTimeline")}</TabsTrigger>
-          <TabsTrigger value="calendar">{T("pages.Publications.viewCalendar")}</TabsTrigger>
         </TabsList>
 
         <TabsContent value="review">
@@ -748,21 +739,6 @@ export function Publications() {
           )}
         </TabsContent>
 
-        <TabsContent value="timeline">
-          <PublicationsTimeline
-            publications={listQuery.data ?? []}
-            busy={scheduleMutation.isPending}
-            onSchedule={(publication, scheduledAt) => scheduleMutation.mutate({ publication, scheduledAt })}
-          />
-        </TabsContent>
-
-        <TabsContent value="calendar">
-          <PublicationsCalendar
-            publications={listQuery.data ?? []}
-            busy={scheduleMutation.isPending}
-            onSchedule={(publication, scheduledAt) => scheduleMutation.mutate({ publication, scheduledAt })}
-          />
-        </TabsContent>
       </Tabs>
     </div>
   );
