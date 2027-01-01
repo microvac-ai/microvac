@@ -48,7 +48,7 @@ function workspaceFile({ directory, exports }, subpath) {
   const entries = typeof exports === "string" || !Object.keys(exports).some((key) => key.startsWith(".")) ? { ".": exports } : exports;
   const key = subpath ? `./${subpath}` : ".";
   const star = Object.keys(entries).find((candidate) => candidate.endsWith("/*") && key.startsWith(candidate.slice(0, -1)));
-  const path = entries[key] ? target(entries[key]) : star && target(entries[star])?.replace("*", key.slice(star.length - 1));
+  const path = entries[key] ? target(entries[key]) : star && target(entries[star])?.replaceAll("*", key.slice(star.length - 1));
   if (!path) return null;
   const source = path.replace("./dist/", "./src/").replace(/(\.d\.ts|\.js)$/, "");
   return [path, `${source}.ts`, `${source}.tsx`].map((candidate) => join(directory, candidate)).find((candidate) => existsSync(candidate)) ?? null;
