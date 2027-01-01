@@ -33,7 +33,8 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@deepseek-ai/schemastery": "3.20.0-alpha.2"
+    "@deepseek-ai/schemastery": "3.20.0-alpha.2",
+    "zod": "^4.6.6"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",

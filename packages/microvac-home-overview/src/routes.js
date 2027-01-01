@@ -1,0 +1,75 @@
+// @ts-check
+/**
+ * Routes of subjects (ADR 0048), served by the core below
+ * `/companies/:companyId/home-overview` while the plugin runs. The core checks
+ * the access to the company; the `tasks` of a request use the rights of its caller.
+ */
+import { z } from "zod";
+import { SubjectError } from "./desk.js";
+
+const title = z.string().trim().min(1).max(160);
+const goalId = z.string().uuid().nullable();
+const createSchema = z.object({ title, goalId: goalId.optional() }).strict();
+const editSchema = z
+  .object({ title, goalId, state: z.enum(["active", "set_aside", "closed"]) })
+  .partial()
+  .strict()
+  .refine((changes) => Object.keys(changes).length > 0, "Give at least one change");
+const attachSchema = z.object({ subjectId: z.string().uuid().nullable() }).strict();
+const taskIdSchema = z.string().uuid();
+
+/**
+ * @typedef {{
+ *   companyId: string, params: Record<string, string>, body: unknown,
+ *   actor: { type: "agent", agentId: string } | { type: "board", userId: string },
+ *   tasks: { rootOf(taskId: string): Promise<string | null>, readable(taskIds: string[]): Promise<string[]> },
+ *   log(action: string, entry: { entityType?: string, entityId?: string, details?: Record<string, unknown> }): Promise<void>,
+ * }} RouteRequest
+ * @typedef {{ method: "get" | "post" | "put" | "patch", path: string, access: "company" | "boardOrAgent" | "board", run(request: RouteRequest): Promise<unknown> }} Route
+ */
+
+/** @param {import("./desk.js").SubjectDesk} desk @returns {Route[]} */
+export function subjectRoutes(desk) {
+  return [
+    {
+      method: "get",
+      path: "/subjects",
+      access: "company",
+      run: ({ companyId, tasks }) => desk.list(companyId, (ids) => tasks.readable(ids)),
+    },
+    {
+      method: "post",
+      path: "/subjects",
+      access: "boardOrAgent",
+      async run({ companyId, body, log }) {
+        const subject = await desk.create(companyId, createSchema.parse(body));
+        await log("subject_created", { details: { subjectId: subject.id, goalId: subject.goalId } });
+        return subject;
+      },
+    },
+    {
+      method: "patch",
+      path: "/subjects/:subjectId",
+      access: "board",
+      async run({ companyId, params, body, log }) {
+        const changes = editSchema.parse(body);
+        const subject = await desk.edit(companyId, params.subjectId, changes);
+        await log("subject_updated", { details: { subjectId: subject.id, state: subject.state, goalId: subject.goalId, changed: Object.keys(changes) } });
+        return subject;
+      },
+    },
+    {
+      method: "put",
+      path: "/tasks/:taskId/subject",
+      access: "boardOrAgent",
+      async run({ companyId, params, body, actor, tasks, log }) {
+        const { subjectId } = attachSchema.parse(body);
+        const rootId = await tasks.rootOf(taskIdSchema.parse(params.taskId));
+        if (!rootId) throw new SubjectError(404, "task_not_found", "Task not found");
+        const { changed, subject } = await desk.attach(companyId, rootId, subjectId, actor.type === "agent" ? "agent" : "person");
+        if (changed) await log("task_attached", { entityType: "issue", entityId: rootId, details: { subjectId } });
+        return { taskId: rootId, subject };
+      },
+    },
+  ];
+}

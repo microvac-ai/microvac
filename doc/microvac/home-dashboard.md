@@ -121,3 +121,16 @@ it shadowed the classic summary: the classic Dashboard page crashed on
 path; `/microvac/all-companies/dashboard` reads the classic summaries again and
 `/microvac/all-companies/home-dashboard` wraps the home aggregation.
 `server/src/microvac/home-dashboard/routes.test.ts` guards the split.
+
+## Subjects
+
+The plugin `home-overview` owns the subjects of a company (ADR 0048). Its routes are below `/api/companies/:companyId/home-overview`:
+
+| Route | Who | What |
+|---|---|---|
+| `GET /subjects` | Member or agent | The subjects, and the links to the root tasks that the caller can read |
+| `POST /subjects` | Person or agent | Creates a subject: `{ title, goalId? }` |
+| `PATCH /subjects/:subjectId` | Person | Changes `title`, `goalId` or `state` (`active`, `set_aside`, `closed`) |
+| `PUT /tasks/:taskId/subject` | Person or agent | Links the root of the task: `{ subjectId }`, or `null` for no subject |
+
+An agent that tries to change the choice of a person gets a 409 with the code `person_chose`.
