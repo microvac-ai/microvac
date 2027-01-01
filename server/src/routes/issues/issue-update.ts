@@ -12,7 +12,7 @@ import { assertAgentInteraction } from "../../services/agent-interaction-policy.
 import { getExecutionBlocker } from "../../services/execution-blocker.js";
 import { enqueueFastResponse } from "../../services/fast-responses.js";
 import { retainBacklogHumanAssignment } from "../../services/human-directed-work.js";
-import { issueThreadInteractionService, logActivity, publishActivity } from "../../services/index.js";
+import { logActivity, publishActivity } from "../../services/index.js";
 import type { ActivityPublication } from "../../services/index.js";
 import { applyIssueExecutionPolicyTransition, normalizeIssueExecutionPolicy, normalizeStoredIssueExecutionPolicy, parseIssueExecutionState } from "../../services/issue-execution-policy.js";
 import { planParentChange } from "../../services/issue-hierarchy.js";
@@ -33,7 +33,6 @@ import { isAssigneeSelfCommentOnTerminalIssue, shouldHumanCommentResumeInProgres
 import { buildExecutionStageWakeup } from "./execution-stage-wakeup.js";
 import { isClosedIssueStatus } from "./issue-status.js";
 import { readNonEmptyString } from "./json-values.js";
-import { summarizeIssueReferenceActivityDetails, summarizeIssueRelationForActivity } from "./reference-activity.js";
 import { agents, approvals, companyMemberships, issueApprovals, issueExecutionDecisions, issueThreadInteractions, issues as issueRows } from "@paperclipai/db";
 import type { Db } from "@paperclipai/db";
 import { GITHUB_PR_CHECKS_MONITOR_KIND } from "@paperclipai/shared";
@@ -43,6 +42,8 @@ import { randomUUID } from "node:crypto";
 import { type NormalizedExecutionPolicy } from "./execution-participants.js";
 import { assertActorMayWriteIssueScope } from "./issue-scope.js";
 import type { UpdateIssueRouteDeps } from "./issue-update-deps.js";
+import { logIssueUpdated, type IssueUpdateOutcome } from "./issue-update-activity.js";
+import { addIssueUpdateComment, visibleReferences } from "./issue-update-comment.js";
 import { recordIssueUpdateFollowUps } from "./issue-update-follow-ups.js";
 import { wakeAgentsAfterIssueUpdate } from "./issue-update-wakeups.js";
 import {
@@ -94,14 +95,12 @@ export function registerUpdateIssueRoute(router: Router, deps: UpdateIssueRouteD
     heartbeat,
     issueReferencesSvc,
     loadRouteParentChain,
-    logExpiredRequestConfirmations,
     nativeRunStatusReportedByFinish,
     normalizeIssueAssigneeAgentReference,
     operatorInterruptCancelOptions,
     projectsSvc,
     queueTaskWatchdogEvaluation,
     recoveryActionsSvc,
-    redactIssueReferenceEdges,
     redactIssueRelationEdges,
     reopenClosedIssueExecutionWorkspaceOrRespond,
     requireRecoveryActionAuthority,
@@ -113,7 +112,6 @@ export function registerUpdateIssueRoute(router: Router, deps: UpdateIssueRouteD
     revalidateActiveSourceRecoveryAfterCommittedWrite,
     routinesSvc,
     sourceTrustForActorWrite,
-    steerAutomaticGoalComment,
     stopRunnerGoalForOwnershipChange,
     svc,
   } = deps;
@@ -1618,7 +1616,6 @@ export function registerUpdateIssueRoute(router: Router, deps: UpdateIssueRouteD
       const previous: Record<string, unknown> = Object.fromEntries(
         Object.entries(issueChanges).map(([key, change]) => [key, change.from]),
       );
-      const hasFieldChanges = Object.keys(issueChanges).length > 0;
       let workspaceChange = null;
       if (hasIssueWorkspaceAuditChange(previous)) {
         try {
@@ -1679,66 +1676,30 @@ export function registerUpdateIssueRoute(router: Router, deps: UpdateIssueRouteD
           activeRecoveryAction: null,
         };
       }
-      if (!persistReviewActivityTransactionally)
-        await logActivity(db, {
-          companyId: issue.companyId,
-          actorType: actor.actorType,
-          actorId: actor.actorId,
-          agentId: actor.agentId,
-          runId: actor.runId,
-          agentApiKeyId: actor.agentApiKeyId,
-          responsibleUserIdOverride: authenticatedActorResponsibleUserId(req),
-          action: "issue.updated",
-          entityType: "issue",
-          entityId: issue.id,
-          details: {
-            ...updateFields,
-            ...parentAdjustedActivityDetails,
-            identifier: issue.identifier,
-            authorizationReason: issueMutationAuthorizationReason,
-            changes: issueChanges,
-            ...(reviewInteractionId ? { reviewInteractionId } : {}),
-            ...(commentBody ? { source: "comment" } : {}),
-            ...(resumeRequested === true
-              ? { resumeIntent: true, followUpRequested: true }
-              : {}),
-            ...(reopened
-              ? { reopened: true, reopenedFrom: reopenFromStatus }
-              : {}),
-            ...(scheduledRetrySupersededByComment
-              ? {
-                  scheduledRetrySupersededByComment: true,
-                  scheduledRetryRunId:
-                    scheduledRetryForHumanComment?.runId ?? null,
-                  ...(cancelledScheduledRetryRunId
-                    ? { cancelledScheduledRetryRunId }
-                    : {}),
-                }
-              : {}),
-            ...(interruptedRunId ? { interruptedRunId } : {}),
-            ...(cancelledStatusRunId ? { cancelledStatusRunId } : {}),
-            ...(workspaceChange ? { workspaceChange } : {}),
-            _previous: hasFieldChanges ? previous : undefined,
-            ...summarizeIssueReferenceActivityDetails(
-              updateReferenceDiff
-                ? {
-                    addedReferencedIssues:
-                      updateReferenceDiff.addedReferencedIssues.map(
-                        summarizeIssueRelationForActivity,
-                      ),
-                    removedReferencedIssues:
-                      updateReferenceDiff.removedReferencedIssues.map(
-                        summarizeIssueRelationForActivity,
-                      ),
-                    currentReferencedIssues:
-                      updateReferenceDiff.currentReferencedIssues.map(
-                        summarizeIssueRelationForActivity,
-                      ),
-                  }
-                : null,
-            ),
-          },
+      const outcome: IssueUpdateOutcome = {
+        req,
+        issue,
+        actor,
+        authorizationReason: issueMutationAuthorizationReason,
+        resumeRequested: resumeRequested === true,
+        reopened: Boolean(reopened),
+        reopenFromStatus,
+        supersededRetry: scheduledRetrySupersededByComment
+          ? { runId: scheduledRetryForHumanComment?.runId ?? null, cancelledRunId: cancelledScheduledRetryRunId }
+          : null,
+        interruptedRunId,
+      };
+      if (!persistReviewActivityTransactionally) {
+        await logIssueUpdated(deps, outcome, {
+          hasComment: Boolean(commentBody),
+          fields: { ...updateFields, ...parentAdjustedActivityDetails },
+          previous,
+          reviewInteractionId,
+          cancelledStatusRunId,
+          workspaceChange,
+          referenceDiff: updateReferenceDiff,
         });
+      }
 
       await recordIssueUpdateFollowUps(deps, {
         existing,
@@ -1752,156 +1713,24 @@ export function registerUpdateIssueRoute(router: Router, deps: UpdateIssueRouteD
         nextExecutionPolicy,
       });
 
-      let comment: Awaited<ReturnType<typeof svc.addComment>> | null =
-        transactionalComment;
-      let goalCommentSteered = false;
-      let lostReviewPathRef: string | null = null;
-      if (commentBody) {
-        const commentReferenceSummaryBefore =
-          updateReferenceSummaryAfter ??
-          (await issueReferencesSvc.listIssueReferenceSummary(issue.id));
-        const addCommentAndReceipt = async (tx: Db) => {
-          const saved = await svc.addComment(
-          id,
-          commentBody,
-          {
-            agentId: actor.agentId ?? undefined,
-            userId: actor.actorType === "user" ? actor.actorId : undefined,
-            runId: actor.runId,
-            onBehalfOfUserId: authenticatedActorResponsibleUserId(req),
-          },
-          {
-            authorizationReason: issueMutationAuthorizationReason,
-            clientRequestId: actor.actorType === "user" ? commentClientRequestId : undefined,
-            mirrorToSlack: actor.actorType === "user",
-            sourceTrust: await sourceTrustForActorWrite(issue, actor),
-          },
-          tx as unknown as Db,
-        );
-          if (actor.actorType === "user" && issue.assigneeAgentId && !["backlog", "done", "cancelled"].includes(issue.status)) await enqueueFastResponse(tx as unknown as Db, {
-            companyId: issue.companyId, issueId: issue.id, agentId: issue.assigneeAgentId, responsibleUserId: actor.actorId,
-            sourceCommentId: saved.id, sourceKey: `comment:${saved.id}`, acceptedAt: new Date(saved.createdAt),
-          });
-          return saved;
-        };
-        comment ??= actor.actorType === "user" && issue.assigneeAgentId && !["backlog", "done", "cancelled"].includes(issue.status)
-          ? await db.transaction(tx => addCommentAndReceipt(tx as unknown as Db))
-          : await addCommentAndReceipt(db);
-        await issueReferencesSvc.syncComment(comment.id);
-        await externalObjectsSvc.syncCommentSafely(comment.id);
-        goalCommentSteered = await steerAutomaticGoalComment(issue, actor, comment);
-        const commentReferenceSummaryAfter =
-          await issueReferencesSvc.listIssueReferenceSummary(issue.id);
-        const commentReferenceDiff =
-          issueReferencesSvc.diffIssueReferenceSummary(
-            commentReferenceSummaryBefore,
-            commentReferenceSummaryAfter,
-          );
-      const visibleCommentReferenceSummary = await redactIssueReferenceEdges(
-        req,
-        issue.companyId,
-        commentReferenceSummaryAfter,
-      );
-        issueResponse = {
-          ...issueResponse,
-        relatedWork: visibleCommentReferenceSummary,
-        referencedIssueIdentifiers: visibleCommentReferenceSummary.outbound.map(
-            (item) => item.issue.identifier ?? item.issue.id,
-          ),
-        };
-
-        await logActivity(db, {
-          companyId: issue.companyId,
-          actorType: actor.actorType,
-          actorId: actor.actorId,
-          agentId: actor.agentId,
-          runId: actor.runId,
-          agentApiKeyId: actor.agentApiKeyId,
-          responsibleUserIdOverride: authenticatedActorResponsibleUserId(req),
-          action: "issue.comment_added",
-          entityType: "issue",
-          entityId: issue.id,
-          details: {
-            commentId: comment.id,
-            bodySnippet: comment.body.slice(0, 120),
-            identifier: issue.identifier,
-            issueTitle: issue.title,
-            authorizationReason: issueMutationAuthorizationReason,
-            ...(resumeRequested === true
-              ? { resumeIntent: true, followUpRequested: true }
-              : {}),
-            ...(reopened
-              ? {
-                  reopened: true,
-                  reopenedFrom: reopenFromStatus,
-                  source: "comment",
-                }
-              : {}),
-            ...(scheduledRetrySupersededByComment
-              ? {
-                  scheduledRetrySupersededByComment: true,
-                  scheduledRetryRunId:
-                    scheduledRetryForHumanComment?.runId ?? null,
-                  ...(cancelledScheduledRetryRunId
-                    ? { cancelledScheduledRetryRunId }
-                    : {}),
-                }
-              : {}),
-            ...(interruptedRunId ? { interruptedRunId } : {}),
-            ...(hasFieldChanges ? { updated: true, changes: issueChanges } : {}),
-            ...summarizeIssueReferenceActivityDetails({
-              addedReferencedIssues:
-                commentReferenceDiff.addedReferencedIssues.map(
-                  summarizeIssueRelationForActivity,
-                ),
-              removedReferencedIssues:
-                commentReferenceDiff.removedReferencedIssues.map(
-                  summarizeIssueRelationForActivity,
-                ),
-              currentReferencedIssues:
-                commentReferenceDiff.currentReferencedIssues.map(
-                  summarizeIssueRelationForActivity,
-                ),
-            }),
-          },
-        });
-
-        const expiredInteractions = await issueThreadInteractionService(
-          db,
-        ).expireRequestConfirmationsSupersededByComment(issue, comment, {
-          agentId: actor.agentId,
-          userId: actor.actorType === "user" ? actor.actorId : null,
-        });
-        await logExpiredRequestConfirmations({
-          issue,
-          interactions: expiredInteractions,
-          actor,
-          source: "issue.comment",
-        });
-        if (issue.status === "in_review" && expiredInteractions.length > 0) {
-          const reviewAttention = await svc
-            .listReviewAttention(issue.companyId, [issue])
-            .then((map) => map.get(issue.id));
-          if (reviewAttention?.state === "stalled") {
-            const expiredInteractionIds = expiredInteractions
-              .map((interaction) => interaction.id)
-              .sort();
-            lostReviewPathRef =
-              expiredInteractionIds.length === 1
-                ? expiredInteractionIds[0]!
-                : `interactions:${expiredInteractionIds.join(",")}`;
-          }
-        }
-      } else if (updateReferenceSummaryAfter) {
-      const visibleUpdateReferenceSummary = await redactIssueReferenceEdges(req, issue.companyId, updateReferenceSummaryAfter);
-        issueResponse = {
-          ...issueResponse,
-        relatedWork: visibleUpdateReferenceSummary,
-        referencedIssueIdentifiers: visibleUpdateReferenceSummary.outbound.map(
-            (item) => item.issue.identifier ?? item.issue.id,
-          ),
-        };
-      }
+      const commentResult = commentBody
+        ? await addIssueUpdateComment(deps, outcome, {
+            id,
+            body: commentBody,
+            clientRequestId: commentClientRequestId,
+            saved: transactionalComment,
+            referencesBefore: updateReferenceSummaryAfter,
+          })
+        : null;
+      const comment = commentResult?.comment ?? transactionalComment;
+      const goalCommentSteered = commentResult?.goalCommentSteered ?? false;
+      const lostReviewPathRef = commentResult?.lostReviewPathRef ?? null;
+      const references =
+        commentResult?.references ??
+        (updateReferenceSummaryAfter
+          ? await visibleReferences(deps, req, issue.companyId, updateReferenceSummaryAfter)
+          : {});
+      issueResponse = { ...issueResponse, ...references };
 
       const commentIsFromAssigneeRun = comment
         ? await commentWasCreatedByAssigneeRun(comment, issue.assigneeAgentId)
