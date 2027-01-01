@@ -1,39 +1,34 @@
 import type { Router } from "express";
 import { updateIssueSchema } from "@paperclipai/shared";
 import { z } from "zod";
-import { HttpError, conflict, unprocessable } from "../../errors.js";
+import { conflict, unprocessable } from "../../errors.js";
 import { projectPauseService } from "../../microvac/project-pause/service.js";
 import { assertAgentRunSettingsAllowed } from "../../microvac/run-settings-policy.js";
 import { substituteDefaultWatchPlanTemplate } from "../../microvac/watch-plan/port.js";
-import { logger } from "../../middleware/logger.js";
 import { validateIssueMutationBody } from "../../middleware/validate.js";
 import { assertAgentInteraction } from "../../services/agent-interaction-policy.js";
 import { getExecutionBlocker } from "../../services/execution-blocker.js";
-import { enqueueFastResponse } from "../../services/fast-responses.js";
 import { retainBacklogHumanAssignment } from "../../services/human-directed-work.js";
 import { logActivity, publishActivity } from "../../services/index.js";
-import type { ActivityPublication } from "../../services/index.js";
 import { applyIssueExecutionPolicyTransition, normalizeIssueExecutionPolicy, normalizeStoredIssueExecutionPolicy, parseIssueExecutionState } from "../../services/issue-execution-policy.js";
 import { planParentChange } from "../../services/issue-hierarchy.js";
 import type { IssueParentDepthPolicy } from "../../services/issue-hierarchy.js";
 import { applyActorMonitorScheduledBy, assertCanManageIssueMonitor, composeIssueMonitorPolicy, monitorPoliciesEqual } from "../../services/issue-monitors.js";
 import { assertIssueReviewVerdictActorAllowed } from "../../services/issue-review-policy.js";
-import type { IssuePostCommitAction } from "../../services/issues.js";
 import { parsePullRequestReference } from "../../services/pr-ci-watch.js";
 import { ensurePersonalPrivateProject } from "../../services/projects.js";
 import { hasQueuedInteractionResponse } from "../../services/queued-interaction-response.js";
 import { getAccessibleResource, getActorInfo } from "../authz.js";
 import { assertNoAgentHostWorkspaceCommandMutation, collectIssueWorkspaceCommandPaths } from "../workspace-command-authz.js";
-import { auditAgentIssueCommentAttributionSpoof, authenticatedActorResponsibleUserId, issueWriteAuthorizationReason } from "./comment-attribution.js";
+import { auditAgentIssueCommentAttributionSpoof, issueWriteAuthorizationReason } from "./comment-attribution.js";
 import { isAssigneeSelfCommentOnTerminalIssue, shouldHumanCommentResumeInProgressScheduledRetry, shouldImplicitlyMoveCommentedIssueToTodo } from "./comment-reopen-rules.js";
 import { buildExecutionStageWakeup } from "./execution-stage-wakeup.js";
 import { isClosedIssueStatus } from "./issue-status.js";
 import { readNonEmptyString } from "./json-values.js";
-import { issueExecutionDecisions, issues as issueRows } from "@paperclipai/db";
-import type { Db } from "@paperclipai/db";
+import { issues as issueRows } from "@paperclipai/db";
 import { GITHUB_PR_CHECKS_MONITOR_KIND } from "@paperclipai/shared";
 import type { ExecutionWorkspace, IssueParentAdjustment } from "@paperclipai/shared";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { type NormalizedExecutionPolicy } from "./execution-participants.js";
 import { assertActorMayWriteIssueScope } from "./issue-scope.js";
@@ -44,6 +39,7 @@ import { assertBlockedHasWayOut, assertUnblockOwnerAllowed } from "./issue-updat
 import { stopRunsBeforeIssueUpdate } from "./issue-update-stop-runs.js";
 import { cancelRunOfCancelledIssue, describeWorkspaceChange, notifyUnblockOwner, readUpdatedBlockers, reportActorRunActivity, syncIssueReferences } from "./issue-update-after-save.js";
 import { sendUpdatedIssue, watchPullRequestCi } from "./issue-update-response.js";
+import { saveIssueUpdate } from "./issue-update-save.js";
 import { recordIssueUpdateFollowUps } from "./issue-update-follow-ups.js";
 import { wakeAgentsAfterIssueUpdate } from "./issue-update-wakeups.js";
 
@@ -96,7 +92,6 @@ export function registerUpdateIssueRoute(router: Router, deps: UpdateIssueRouteD
     resolveManagedIssueForPrivacy,
     revalidateActiveSourceRecoveryAfterCommittedWrite,
     routinesSvc,
-    sourceTrustForActorWrite,
     svc,
   } = deps;
   router.patch(
@@ -934,11 +929,6 @@ export function registerUpdateIssueRoute(router: Router, deps: UpdateIssueRouteD
           checkoutRunId: existing.checkoutRunId,
           executionRunId: existing.executionRunId,
         }));
-      const stopRelayResult: {
-        value: Awaited<ReturnType<typeof svc.addStopRelayCommentIfNeeded>>;
-      } = { value: null };
-      const postCommitActivityPublications: ActivityPublication[] = [];
-      const postCommitIssueActions: IssuePostCommitAction[] = [];
       const issueUpdateData = {
         ...updateFields,
         ...(updateFields.parentId !== undefined ? { parentDepthPolicy } : {}),
@@ -951,106 +941,6 @@ export function registerUpdateIssueRoute(router: Router, deps: UpdateIssueRouteD
         actorRunId: actor.agentId ? actor.runId : null,
         actorRunStopId: actor.agentId && interruptedRunId === actor.runId ? issueMutationStopId : null,
         actorUserId: actor.actorType === "user" ? actor.actorId : null,
-      };
-      const shouldCollectCompletionPublication =
-        actor.actorType === "user" &&
-        existing.status !== "done" &&
-        updateFields.status === "done";
-      const shouldCollectTerminalIssueActions =
-        updateFields.status === "done" || updateFields.status === "cancelled";
-      const updateIssue = (tx?: Parameters<typeof svc.update>[2]) => {
-        if (tx) {
-          if (shouldCollectCompletionPublication) {
-            return svc.update(
-              id,
-              issueUpdateData,
-              tx,
-              postCommitActivityPublications,
-              postCommitIssueActions,
-            );
-          }
-          return shouldCollectTerminalIssueActions
-            ? svc.update(
-                id,
-                issueUpdateData,
-                tx,
-                undefined,
-                postCommitIssueActions,
-              )
-            : svc.update(id, issueUpdateData, tx);
-        }
-        return shouldCollectCompletionPublication
-          ? svc.update(id, issueUpdateData, db, postCommitActivityPublications)
-          : svc.update(id, issueUpdateData);
-      };
-      const assertLockedReviewPolicyAllowsMutation = async (
-        tx: Parameters<typeof svc.update>[2],
-      ) => {
-        const lockedExisting = await svc.getByIdForUpdate(id, tx);
-        if (!lockedExisting) return false;
-        if (mcpReviewSensitiveMutation) await assertMcpTaskParticipation(tx ?? db, lockedExisting);
-        const lockedPolicyChangeRequested =
-          req.body.reviewPolicy !== undefined &&
-          req.body.reviewPolicy !== lockedExisting.reviewPolicy;
-        // A deferred native approval is still a review verdict even though
-        // its status write is left to the run's finish report.
-        const lockedReviewVerdictRequested =
-          lockedExisting.status === "in_review" &&
-          (updateFields.status === "done" ||
-            updateFields.status === "cancelled" ||
-            deferredNativeStageApproval);
-        if (
-          (lockedReviewVerdictRequested || lockedPolicyChangeRequested) &&
-          lockedExisting.reviewPolicy != null &&
-          lockedExisting.reviewPolicy !== "anyone"
-        ) {
-          await assertIssueReviewVerdictActorAllowed(tx as unknown as Db, {
-            issue: lockedExisting,
-            actor: { type: actor.actorType, id: actor.actorId },
-            reviewPolicy: lockedExisting.reviewPolicy,
-          });
-        }
-        return true;
-      };
-      const persistReviewTransitionActivity = async (
-        tx: Parameters<typeof svc.update>[2],
-        updated: NonNullable<Awaited<ReturnType<typeof svc.update>>>,
-      ) => {
-        if (!persistReviewActivityTransactionally) return;
-        const changes = updated.changes ?? {};
-        const previous = Object.fromEntries(
-          Object.entries(changes).map(([key, change]) => [key, change.from]),
-        );
-        await logActivity(
-          tx as unknown as Db,
-          {
-            companyId: updated.companyId,
-            actorType: actor.actorType,
-            actorId: actor.actorId,
-            agentId: actor.agentId,
-            runId: actor.runId,
-            agentApiKeyId: actor.agentApiKeyId,
-            responsibleUserIdOverride: authenticatedActorResponsibleUserId(req),
-            action: "issue.updated",
-            entityType: "issue",
-            entityId: updated.id,
-            details: {
-              ...updateFields,
-              ...parentAdjustedActivityDetails,
-              identifier: updated.identifier,
-              authorizationReason: issueMutationAuthorizationReason,
-              changes,
-              ...(reviewInteractionId ? { reviewInteractionId } : {}),
-              ...(commentBody ? { source: "comment" } : {}),
-              ...(resumeRequested === true
-                ? { resumeIntent: true, followUpRequested: true }
-                : {}),
-              ...(interruptedRunId ? { interruptedRunId } : {}),
-              _previous: Object.keys(changes).length > 0 ? previous : undefined,
-            },
-          },
-          postCommitActivityPublications,
-        );
       };
       // Reopen the closed isolated workspace only after every access, validation,
       // and policy gate passes, and just before the update persists. A rejected
@@ -1091,137 +981,59 @@ export function registerUpdateIssueRoute(router: Router, deps: UpdateIssueRouteD
         generation: reopenedGeneration,
         finalIssueStatus: () => issue?.status,
       });
-      const decision =
-        transition.decision && decisionId ? transition.decision : null;
-      let transactionalComment: Awaited<ReturnType<typeof svc.addComment>> | null =
-        null;
-      const commentWithAdapterOverrides = Boolean(
-        commentBody && updateFields.assigneeAdapterOverrides !== undefined,
-      );
-      const agentCommentUpdate = Boolean(commentBody && actor.actorType === "agent");
-      const transactionalCommentSourceTrust = commentAttachmentIds?.length || commentWithAdapterOverrides || agentCommentUpdate
-        ? await sourceTrustForActorWrite(existing, actor)
-        : undefined;
-      const shouldUseTransactionalIssueUpdate =
-        Boolean(commentAttachmentIds?.length) ||
-        agentCommentUpdate ||
-        commentWithAdapterOverrides ||
-        Boolean(decision) ||
-        shouldRelayStop ||
-        persistReviewActivityTransactionally ||
-        reviewPolicySensitiveMutationRequested;
-      try {
-        if (shouldUseTransactionalIssueUpdate) {
-          issue = await db.transaction(async (tx) => {
-            if (agentCommentUpdate && existing.conversationAgentId && existing.conversationAgentId !== actor.agentId) {
-              // Acquire the company privacy-tree lock before assertAgentInteraction
-              // locks the destination conversation row so concurrent peer PATCH and
-              // POST comment requests follow the same global lock order.
-              await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`issue-privacy-tree:${existing.companyId}`}, 0))`);
+      const saved = await saveIssueUpdate(deps, {
+        id,
+        req,
+        existing,
+        actor,
+        authorizationReason: issueMutationAuthorizationReason,
+        data: issueUpdateData,
+        nextStatus: updateFields.status,
+        comment: commentBody
+          ? {
+              body: commentBody,
+              clientRequestId: commentClientRequestId,
+              attachmentIds: commentAttachmentIds,
+              withAdapterOverrides: updateFields.assigneeAdapterOverrides !== undefined,
             }
-            if (agentCommentUpdate) await assertAgentInteraction(tx, {
-              companyId: existing.companyId, actorAgentId: actor.agentId,
-              operation: "comment", issueId: id, texts: [commentBody], lock: true,
-            });
-            if (
-              reviewPolicySensitiveMutationRequested &&
-              !(await assertLockedReviewPolicyAllowsMutation(tx))
-            )
-              return null;
-            const updated = await updateIssue(tx);
-            if (!updated) return null;
-            if (commentAttachmentIds?.length || commentWithAdapterOverrides || agentCommentUpdate) {
-              // Adapter settings, reassignment, comment and upload binding commit together.
-              // A failed comment or invalid receipt rolls back the issue update.
-              transactionalComment = await svc.addComment(
-                id,
-                commentBody,
-                {
-                  agentId: actor.agentId ?? undefined,
-                  userId:
-                    actor.actorType === "user" ? actor.actorId : undefined,
-                  runId: actor.runId,
-                  onBehalfOfUserId: authenticatedActorResponsibleUserId(req),
-                },
-                {
-                  attachmentIds: commentAttachmentIds,
-                  clientRequestId: actor.actorType === "user" ? commentClientRequestId : undefined,
-                  mirrorToSlack: actor.actorType === "user",
-                  authorizationReason: issueMutationAuthorizationReason,
-                  sourceTrust: transactionalCommentSourceTrust,
-                },
-                tx,
-              );
-              if (actor.actorType === "user" && updated.assigneeAgentId && !["backlog", "done", "cancelled"].includes(updated.status)) await enqueueFastResponse(tx as unknown as Db, {
-                companyId: updated.companyId, issueId: updated.id, agentId: updated.assigneeAgentId, responsibleUserId: actor.actorId,
-                sourceCommentId: transactionalComment.id, sourceKey: `comment:${transactionalComment.id}`, acceptedAt: new Date(transactionalComment.createdAt),
-              });
+          : null,
+        decision: transition.decision && decisionId ? { ...transition.decision, id: decisionId } : null,
+        relayStop: shouldRelayStop,
+        reviewGuard: reviewPolicySensitiveMutationRequested
+          ? {
+              fromMcp: mcpReviewSensitiveMutation,
+              requestedPolicy: req.body.reviewPolicy,
+              // A deferred native approval is still a review verdict even though
+              // its status write is left to the run's finish report.
+              decidesReview:
+                updateFields.status === "done" ||
+                updateFields.status === "cancelled" ||
+                deferredNativeStageApproval,
             }
-
-            if (decision && decisionId) {
-              await tx.insert(issueExecutionDecisions).values({
-                id: decisionId,
-                companyId: updated.companyId,
-                issueId: updated.id,
-                stageId: decision.stageId,
-                stageType: decision.stageType,
-                actorAgentId: actor.agentId ?? null,
-                actorUserId: actor.actorType === "user" ? actor.actorId : null,
-                outcome: decision.outcome,
-                body: decision.body,
-                createdByRunId: actor.runId ?? null,
-              });
+          : null,
+        reviewActivity: persistReviewActivityTransactionally
+          ? {
+              ...updateFields,
+              ...parentAdjustedActivityDetails,
+              ...(reviewInteractionId ? { reviewInteractionId } : {}),
+              ...(commentBody ? { source: "comment" } : {}),
+              ...(resumeRequested === true ? { resumeIntent: true, followUpRequested: true } : {}),
+              ...(interruptedRunId ? { interruptedRunId } : {}),
             }
-
-            if (shouldRelayStop) {
-              stopRelayResult.value = await svc.addStopRelayCommentIfNeeded(
-                updated,
-                tx,
-              );
-            }
-
-            await persistReviewTransitionActivity(tx, updated);
-
-            return updated;
-          });
-        } else {
-          issue = await updateIssue();
-        }
-      } catch (err) {
-        if (err instanceof HttpError && err.status === 422) {
-          logger.warn(
-            {
-              issueId: id,
-              companyId: existing.companyId,
-              assigneePatch: {
-                assigneeAgentId:
-                  normalizedAssigneeAgentId === undefined
-                    ? "__omitted__"
-                    : normalizedAssigneeAgentId,
-                assigneeUserId:
-                  req.body.assigneeUserId === undefined
-                    ? "__omitted__"
-                    : req.body.assigneeUserId,
-              },
-              currentAssignee: {
-                assigneeAgentId: existing.assigneeAgentId,
-                assigneeUserId: existing.assigneeUserId,
-              },
-              error: err.message,
-              details: err.details,
-            },
-            "issue update rejected with 422",
-          );
-        }
-        throw err;
-      }
+          : null,
+        requestedAssignee: {
+          assigneeAgentId: normalizedAssigneeAgentId,
+          assigneeUserId: req.body.assigneeUserId,
+        },
+      });
+      issue = saved.issue;
       if (!issue) {
         res.status(404).json({ error: "Issue not found" });
         return;
       }
-      for (const publication of postCommitActivityPublications)
+      for (const publication of saved.publications)
         publishActivity(publication);
-      await flushIssuePostCommitActions(postCommitIssueActions);
+      await flushIssuePostCommitActions(saved.actions);
 
       if (enteringBlocked) issue = await notifyUnblockOwner(deps, issue);
 
@@ -1335,11 +1147,11 @@ export function registerUpdateIssueRoute(router: Router, deps: UpdateIssueRouteD
             id,
             body: commentBody,
             clientRequestId: commentClientRequestId,
-            saved: transactionalComment,
+            saved: saved.comment,
             referencesBefore: updateReferenceSummaryAfter,
           })
         : null;
-      const comment = commentResult?.comment ?? transactionalComment;
+      const comment = commentResult?.comment ?? saved.comment;
       const goalCommentSteered = commentResult?.goalCommentSteered ?? false;
       const lostReviewPathRef = commentResult?.lostReviewPathRef ?? null;
       const references =
@@ -1404,7 +1216,7 @@ export function registerUpdateIssueRoute(router: Router, deps: UpdateIssueRouteD
         reopenFromStatus,
         interruptedRunId,
         lostReviewPathRef,
-        stopRelay: stopRelayResult.value,
+        stopRelay: saved.stopRelay,
       });
 
       await queueTaskWatchdogEvaluation(issue, actor.runId);
