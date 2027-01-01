@@ -6,8 +6,10 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { doctor } from "../commands/doctor.js";
 import { writeConfig } from "../config/store.js";
 import type { PaperclipConfig } from "../config/schema.js";
+import { MANAGED_STORE_MARKER } from "../install-store.js";
 
 const ORIGINAL_ENV = { ...process.env };
+const cleanupDirectories: string[] = [];
 
 async function availablePort(): Promise<number> {
   const server = net.createServer();
@@ -92,10 +94,23 @@ describe("doctor", () => {
     delete process.env.PAPERCLIP_AGENT_JWT_SECRET;
     delete process.env.PAPERCLIP_SECRETS_MASTER_KEY;
     delete process.env.PAPERCLIP_SECRETS_MASTER_KEY_FILE;
+    // Isolate HOME/PAPERCLIP_HOME for every test: without this, managedInstallChecks()
+    // (invoked by doctor() with no explicit paths) scans the real developer/runtime
+    // machine's managed-install store. Leftover artifacts there without a manifest
+    // make the "Managed install manifest" check fail regardless of what this test
+    // configures (MON-2177/MON-2178).
+    const syntheticHome = fs.mkdtempSync(path.join(os.tmpdir(), "paperclip-doctor-home-"));
+    cleanupDirectories.push(syntheticHome);
+    process.env.HOME = syntheticHome;
+    process.env.PAPERCLIP_HOME = path.join(syntheticHome, ".paperclip");
   });
 
   afterEach(() => {
     process.env = { ...ORIGINAL_ENV };
+    while (cleanupDirectories.length > 0) {
+      const dir = cleanupDirectories.pop();
+      if (dir) fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it("re-runs repairable checks so repaired failures do not remain blocking", async () => {
@@ -110,5 +125,26 @@ describe("doctor", () => {
     expect(summary.failed).toBe(0);
     expect(summary.warned).toBe(0);
     expect(process.env.PAPERCLIP_AGENT_JWT_SECRET).toBeTruthy();
+  });
+
+  it("surfaces a real managed-install failure without depending on machine state", async () => {
+    // Reproduces the shard3-retry.log "Managed install manifest" failure (MON-2177)
+    // in full isolation: managed-install artifacts exist (a marker file) but no
+    // install manifest was ever written, which is the genuine production defect
+    // the check exists to catch. This must fail regardless of whether the
+    // runtime machine itself has a valid managed install.
+    const cliRoot = path.join(process.env.PAPERCLIP_HOME!, "cli");
+    fs.mkdirSync(cliRoot, { recursive: true });
+    fs.writeFileSync(path.join(cliRoot, ".managed-install"), MANAGED_STORE_MARKER);
+
+    const configPath = createTempConfig(await availablePort());
+
+    const summary = await doctor({
+      config: configPath,
+      repair: true,
+      yes: true,
+    });
+
+    expect(summary.failed).toBeGreaterThan(0);
   });
 });

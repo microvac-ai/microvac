@@ -1,3 +1,10 @@
+# [0.2.0-rc.156](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.155...microvac-v0.2.0-rc.156) (2027-01-01)
+
+
+### Bug Fixes
+
+* **server:** refuse an agent interruption before the comment reopens the task ([2e4163b](https://github.com/microvac-ai/microvac/commit/2e4163bdfafa10b3e8fe778f3d1d03e31cea8fc1))
+
 # [0.2.0-rc.155](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.154...microvac-v0.2.0-rc.155) (2026-12-29)
 
 
