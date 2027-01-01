@@ -29,7 +29,7 @@ import { queryKeys } from "@/lib/queryKeys";
 import { cn, relativeTime } from "@/lib/utils";
 import { cards } from "./cards";
 import { decisions } from "./decisions";
-import { FileText, LayoutDashboard, LockOpen, MessageSquareWarning, OctagonAlert, RotateCcw, UserRoundPen } from "lucide-react";
+import { Calendar, FileText, LayoutDashboard, LockOpen, MessageSquareWarning, OctagonAlert, RotateCcw, UserRoundPen } from "lucide-react";
 import { blockReasonDescription, blockReasonLabel } from "../block-reasons/BlockReasonBadge";
 import { AssigneePicker } from "./AssigneePicker";
 import { StatusIcon } from "@/components/StatusIcon";
@@ -55,6 +55,7 @@ const AllCompaniesHomePage = lazy(() =>
   import("@/microvac/home/AllCompaniesHomePage").then((module) => ({ default: module.AllCompaniesHomePage })),
 );
 const Publications = lazy(() => import("@/pages/Publications").then((module) => ({ default: module.Publications })));
+const Planning = lazy(() => import("@/pages/Planning").then((module) => ({ default: module.Planning })));
 const IssueThreadInteractionCard = lazy(() =>
   import("@/components/IssueThreadInteractionCard").then((module) => ({ default: module.IssueThreadInteractionCard })),
 );
@@ -223,7 +224,7 @@ export const microvacUi = Object.freeze({
   /** A company's icon + task prefix on an All companies row or card (1.8). */
   CompanyChip,
   /** Icons of the host's icon set (1.2). */
-  icons: Object.freeze({ LayoutDashboard, LockOpen, MessageSquareWarning, OctagonAlert, RotateCcw, UserRoundPen, FileText }),
+  icons: Object.freeze({ LayoutDashboard, LockOpen, MessageSquareWarning, OctagonAlert, RotateCcw, UserRoundPen, FileText, Calendar }),
 
   /**
    * Translation (1.5, ADR 0020): `register(namespace, { en, fr })` returns the
@@ -259,6 +260,8 @@ export const microvacUi = Object.freeze({
     AllCompaniesHomePage,
     /** The Publications page (1.11), given to the `publications` plugin (MON-1835). */
     Publications,
+    /** The Planification page (1.13, MON-2118), given to the `publications` plugin's `planning` slot. */
+    Planning,
   }),
 });
 

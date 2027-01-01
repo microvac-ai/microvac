@@ -190,7 +190,7 @@ describe("company routes", () => {
   });
 
   // A plugin page missing from the board roots is read as a company prefix: its menu link leaves the company.
-  it.each(["decisions", "blocked", "sales", "archify", "floorplan", "publications"])(
+  it.each(["decisions", "blocked", "sales", "archify", "floorplan", "publications", "planning"])(
     "prefixes the /%s plugin page with the active company",
     (page) => {
       expect(isBoardPathWithoutPrefix(`/${page}`)).toBe(true);

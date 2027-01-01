@@ -418,6 +418,8 @@ function boardRoutes(streamlinedUiEnabled: boolean, combinedInboxTasksEnabled: b
       <Route path="artifacts" element={<Artifacts />} />
       {/* Microvac: the Publications page is the publications plugin's (ADR 0009/0010, MON-1835); without it, the Decisions page. */}
       <Route path="publications" element={<PageSlot slot="publications" fallback={<Navigate to="/decisions" replace />} />} />
+      {/* Microvac: the Planification page is the publications plugin's (MON-2118, tranche 3/3 of MON-2100); without it, Publications. */}
+      <Route path="planning" element={<PageSlot slot="planning" fallback={<Navigate to="/publications" replace />} />} />
       <Route path="approvals" element={<Navigate to="/approvals/pending" replace />} />
       <Route path="approvals/pending" element={<Approvals />} />
       <Route path="approvals/all" element={<Approvals />} />
