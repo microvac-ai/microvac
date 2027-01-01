@@ -4,12 +4,14 @@ import { forbidden, notFound } from "../../errors.js";
 import { validate } from "../../middleware/validate.js";
 import { assertCompanyAccess, getActorInfo } from "../../routes/authz.js";
 import { publicationsActive, publicationsService, type PublicationMutationActor } from "./port.js";
+import type { PublicationAuthorTaskWakeDeps } from "./author-task.js";
 import {
   bulkCreatePublicationsSchema,
   bulkDecidePublicationsSchema,
   createPublicationSchema,
   expectedVersionBodySchema,
   planPublicationSendSchema,
+  proposePublicationDateSchema,
   recordPublicationOutcomeSchema,
   recordPublicationVerdictSchema,
   setScheduledDateSchema,
@@ -48,9 +50,9 @@ function mutationActor(req: Parameters<typeof getActorInfo>[0]): PublicationMuta
   };
 }
 
-export function publicationsRoutes(db: Db) {
+export function publicationsRoutes(db: Db, deps: { authorTaskWake?: PublicationAuthorTaskWakeDeps } = {}) {
   const router = Router();
-  const svc = publicationsService(db);
+  const svc = publicationsService(db, { authorTaskWake: deps.authorTaskWake });
 
   router.use("/companies/:companyId/publications", (_req, _res, next) => {
     if (!publicationsActive()) throw notFound("The publications plugin is not enabled");
@@ -161,6 +163,26 @@ export function publicationsRoutes(db: Db) {
     }));
   });
 
+  router.post("/companies/:companyId/publications/:id/propose-date", validate(proposePublicationDateSchema), async (req, res) => {
+    const companyId = req.params.companyId as string;
+    assertCompanyAccess(req, companyId);
+    res.json(await svc.proposeDate({
+      companyId, id: req.params.id as string, expectedVersion: req.body.expectedVersion,
+      proposedAt: new Date(req.body.proposedAt), actor: mutationActor(req),
+    }));
+  });
+
+  for (const decision of ["accept", "decline"] as const) {
+    router.post(`/companies/:companyId/publications/:id/${decision}-advance`, validate(expectedVersionBodySchema), async (req, res) => {
+      const companyId = req.params.companyId as string;
+      assertCompanyAccess(req, companyId);
+      res.json(await svc.decideAdvance({
+        companyId, id: req.params.id as string, expectedVersion: req.body.expectedVersion,
+        actor: mutationActor(req), accept: decision === "accept",
+      }));
+    });
+  }
+
   router.post("/companies/:companyId/publications/:id/record-outcome", validate(recordPublicationOutcomeSchema), async (req, res) => {
     const companyId = req.params.companyId as string;
     assertCompanyAccess(req, companyId);
@@ -169,10 +191,8 @@ export function publicationsRoutes(db: Db) {
     }));
   });
 
-  // Fil/calendrier (MON-1650): reschedules an already-planned send date.
-  // Open to any actor (agent or human); planning the *first* date is
-  // reserved to a human (`/plan`, above). Only valid once the send is
-  // already planned (`status === "scheduled"`).
+  // Agents may postpone a planned date; advances require human acceptance.
+  // Only valid once the send is already planned (`status === "scheduled"`).
   router.patch("/companies/:companyId/publications/:id/schedule", validate(setScheduledDateSchema), async (req, res) => {
     const companyId = req.params.companyId as string;
     assertCompanyAccess(req, companyId);

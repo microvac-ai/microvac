@@ -71,6 +71,7 @@ const FAILURE_CAUSE_BY_ERROR_CODE: Record<string, AgentRunFailureCause> = {
   provider_quota: "provider_limit",
   provider_limit_wait: "provider_limit",
   native_provider_usage_limit: "provider_limit",
+  quota_budget_wait: "provider_limit",
   native_provider_overloaded: "provider_limit",
   github_rate_limited: "provider_limit",
   ai_connection_busy: "provider_limit",

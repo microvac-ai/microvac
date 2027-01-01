@@ -25,6 +25,8 @@ export interface Publication {
   content: Record<string, unknown>;
   /** Send date, set atomically with planning the send (ADR 0042 `/plan`); modifiable after through `/schedule`. */
   scheduledAt: string | null;
+  proposedAt: string | null;
+  requestedScheduledAt: string | null;
   /** Verifiable proof link recorded with a "published" outcome; null while still "to_verify". */
   outcomeLink: string | null;
   version: number;
@@ -127,6 +129,18 @@ export function publicationText(content: Record<string, unknown>): string {
 export function publicationStoryboard(content: Record<string, unknown>): string[] {
   const value = content.storyboard;
   return Array.isArray(value) ? value.filter((panel): panel is string => typeof panel === "string") : [];
+}
+
+/**
+ * Opaque grouping key an agent sets on related content so a human reviews
+ * them together (ADR 0042 "Content lot" glossary entry, docs/microvac/GLOSSARY.md:
+ * "Publications produced together and reviewed side by side, sharing one lot
+ * key"). The server never interprets `content.lotKey`: it is free-form,
+ * grouped here client-side (MON-2096).
+ */
+export function publicationLotKey(content: Record<string, unknown>): string | null {
+  const value = content.lotKey;
+  return typeof value === "string" && value.trim() !== "" ? value : null;
 }
 
 /** Publications shown in the fil/calendrier (MON-1650, MON-1789): validated and dated, oldest date first. */

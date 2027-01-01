@@ -809,10 +809,10 @@
       "count": 1
     },
     "max-lines-per-function": {
-      "count": 26
+      "count": 23
     },
     "sonarjs/cognitive-complexity": {
-      "count": 30
+      "count": 26
     }
   },
   "server/src/routes/mcp-apps.ts": {

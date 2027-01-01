@@ -16,6 +16,8 @@ function publication(overrides: Partial<Publication>): Publication {
     stageApprovals: {},
     content: { text: "Hello world" },
     scheduledAt: null,
+    proposedAt: null,
+    requestedScheduledAt: null,
     outcomeLink: null,
     version: 1,
     createdByAgentId: "agent-1",

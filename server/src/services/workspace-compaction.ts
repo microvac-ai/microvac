@@ -16,6 +16,8 @@ export const REGENERABLE_WORKSPACE_DIR_NAMES: ReadonlySet<string> = new Set([
   "coverage",
   "storybook-static",
   "target",
+  // Provider binaries the Runner build installs (300 MB or more per worktree).
+  "provider-assets",
   ".cache",
   ".next",
   ".nuxt",

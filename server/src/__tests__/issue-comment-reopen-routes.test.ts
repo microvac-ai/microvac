@@ -25,6 +25,7 @@ const mockIssueService = vi.hoisted(() => ({
   getCurrentScheduledRetry: vi.fn(),
   findMentionedAgents: vi.fn(),
   listWakeableBlockedDependents: vi.fn(),
+  unblockReadyDependentsWithoutAssignee: vi.fn(async () => []),
   getWakeableParentAfterChildCompletion: vi.fn(),
   getRelationSummaries: vi.fn(),
 }));
@@ -4114,5 +4115,130 @@ describe("issue comment reopen routes", () => {
         }),
       ),
     );
+  });
+
+  describe("add a comment: refusals and follow-up work", () => {
+    const issueId = "11111111-1111-4111-8111-111111111111";
+    const reviewerAgentId = "33333333-3333-4333-8333-333333333333";
+    const post = async (body: Record<string, unknown>, actor?: Record<string, unknown>) =>
+      request(await installActor(createApp(), actor)).post(`/api/issues/${issueId}/comments`).send(body);
+    const loggedActions = () =>
+      (mockLogActivity.mock.calls as unknown as Array<[unknown, { action: string }]>).map(([, entry]) => entry.action);
+
+    function expectNothingWritten() {
+      expect(mockIssueService.addComment).not.toHaveBeenCalled();
+      expect(mockIssueService.update).not.toHaveBeenCalled();
+      expect(mockHeartbeatService.wakeup).not.toHaveBeenCalled();
+    }
+
+    async function approvedReview(overrides: Record<string, unknown> = {}) {
+      const issue = { ...createReviewIssue(await createAgentReviewPolicy(reviewerAgentId), reviewerAgentId), ...overrides };
+      mockIssueService.getById.mockResolvedValue(issue);
+      mockIssueService.update.mockImplementation(async (_id: string, patch: Record<string, unknown>) => ({ ...issue, ...patch, status: "done" }));
+      return issue;
+    }
+
+    it("refuses /swarm in a chat", async () => {
+      mockSwarm.refusal.mockResolvedValue(null);
+      mockIssueService.getById.mockResolvedValue({
+        ...makeIssue("todo"), conversationAgentId: "22222222-2222-4222-8222-222222222222", conversationUserId: "local-board",
+      });
+
+      const res = await post({ body: "do it", nativeCommand: "swarm" });
+
+      expect(res.status).toBe(422);
+      expect(res.body).toEqual({ error: "Swarm works in task comments, not in chats.", code: "antigravity_swarm_unavailable" });
+      expectNothingWritten();
+    });
+
+    it("refuses an interruption that an agent asks for", async () => {
+      mockIssueService.getById.mockResolvedValue(makeIssue("in_progress"));
+
+      const res = await post({ body: "stop", interrupt: true }, agentActor());
+
+      expect(res.status).toBe(403);
+      expect(res.body.error).toBe("Only board users can interrupt active runs from issue comments");
+      expect(mockHeartbeatService.cancelRun).not.toHaveBeenCalled();
+      expectNothingWritten();
+    });
+
+    it.each(["done", "blocked"] as const)("keeps a %s task as it is when it refuses the interruption", async (status) => {
+      const issue = makeIssue(status);
+      mockIssueService.getById.mockResolvedValue(issue);
+      mockIssueService.update.mockResolvedValue({ ...issue, status: "todo" });
+
+      const res = await post({ body: "start again", resume: true, interrupt: true }, agentActor());
+
+      expect(res.status).toBe(403);
+      expect(res.body.error).toBe("Only board users can interrupt active runs from issue comments");
+      expectNothingWritten();
+      expect(loggedActions()).not.toContain("issue.updated");
+    });
+
+    it("refuses to resume a task that has unresolved blockers", async () => {
+      mockIssueService.getById.mockResolvedValue(makeIssue("blocked"));
+      mockIssueService.getDependencyReadiness.mockResolvedValue({ unresolvedBlockerCount: 1 });
+
+      const res = await post({ body: "go on", resume: true });
+
+      expect(res.status).toBe(409);
+      expect(res.body.error).toBe("Issue follow-up blocked by unresolved blockers");
+      expectNothingWritten();
+    });
+
+    it("asks for a fast response to a user in the transaction of the comment, and not to an agent", async () => {
+      const { enqueueFastResponse } = await import("../services/fast-responses.js");
+      mockIssueService.getById.mockResolvedValue(makeIssue("todo"));
+
+      expect((await post({ body: "hello" })).status).toBe(201);
+      expect(enqueueFastResponse).toHaveBeenCalledTimes(1);
+      expect(enqueueFastResponse).toHaveBeenCalledWith(mockTx, expect.objectContaining({
+        issueId, responsibleUserId: "local-board", sourceCommentId: "comment-1", sourceKey: "comment:comment-1",
+      }));
+
+      expect((await post({ body: "hello" }, agentActor())).status).toBe(201);
+      expect(enqueueFastResponse).toHaveBeenCalledTimes(1);
+    });
+
+    it("records a /swarm request with the comment that approves a review", async () => {
+      mockSwarm.refusal.mockResolvedValue(null);
+      const issue = await approvedReview();
+      mockIssueService.getById.mockResolvedValue({
+        ...issue, executionState: { ...issue.executionState, currentParticipant: { type: "user", userId: "local-board" } },
+        executionPolicy: await normalizePolicy({ stages: [{
+          id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", type: "review", participants: [{ type: "user", userId: "local-board" }],
+        }] }),
+      });
+
+      const res = await post({ body: "## Review: PAP-580 - APPROVED\n\nLooks good.", nativeCommand: "swarm" });
+
+      expect(res.status, JSON.stringify(res.body)).toBe(201);
+      expect(loggedActions()).toContain("issue.updated");
+      expect(mockSwarm.record).toHaveBeenCalledTimes(1);
+      expect(mockSwarm.record).toHaveBeenCalledWith(mockTx, expect.objectContaining({ commentId: "comment-1", userId: "local-board" }));
+    });
+
+    it("closes open questions, wakes the parent and logs the dependent wake when a comment approves the task", async () => {
+      const issue = await approvedReview({ parentId: "parent-1" });
+      const parentAgentId = "44444444-4444-4444-8444-444444444444";
+      const dependentAgentId = "55555555-5555-4555-8555-555555555555";
+      mockIssueService.listWakeableBlockedDependents.mockResolvedValue([
+        { id: "dependent-1", assigneeAgentId: dependentAgentId, blockerIssueIds: [issue.id] },
+      ]);
+      mockIssueService.getWakeableParentAfterChildCompletion.mockResolvedValue({
+        id: "parent-1", assigneeAgentId: parentAgentId, childIssueIds: [issue.id], childIssueSummaries: [], childIssueSummaryTruncated: false,
+      });
+
+      const res = await post({ body: "## Review: PAP-580 - APPROVED\n\nLooks good." }, agentActor(reviewerAgentId));
+
+      expect(res.status, JSON.stringify(res.body)).toBe(201);
+      await waitForWakeup(() => expect(loggedActions()).toContain("issue.blockers_resolved_wake_emitted"));
+      expect(mockIssueService.unblockReadyDependentsWithoutAssignee).toHaveBeenCalledWith(issue.id);
+      expect(mockIssueThreadInteractionService.expirePendingInteractionsForTerminalIssue).toHaveBeenCalledTimes(1);
+      expect(mockHeartbeatService.wakeup.mock.calls.map(([agentId, wakeup]) => [agentId, wakeup.reason])).toEqual([
+        [dependentAgentId, "issue_blockers_resolved"],
+        [parentAgentId, "issue_children_completed"],
+      ]);
+    });
   });
 });

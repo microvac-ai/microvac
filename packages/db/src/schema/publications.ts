@@ -35,14 +35,12 @@ export const publications = pgTable(
     status: text("status").$type<ContentStageStatus>().notNull().default("draft"),
     stageApprovals: jsonb("phase_approvals").$type<ContentStageApprovals>().notNull().default({}),
     content: jsonb("content").$type<Record<string, unknown>>().notNull().default({}),
-    /**
-     * Send date, proposed by an agent and modifiable (MON-1650, plan of
-     * MON-1545, decision 4). Only meaningful once `status` is `scheduled`
-     * (send already authorized); null before that. Never cleared by a missed
-     * deadline (plan decision 24: a missed deadline is caught up, not
-     * abandoned) — only a new proposal or a recorded outcome moves it.
-     */
+    /** Date authorized by a human for sending. */
     scheduledAt: timestamp("scheduled_at", { withTimezone: true }),
+    /** Date of sending proposed by the author, not the time of the proposal. */
+    proposedAt: timestamp("proposed_at", { withTimezone: true }),
+    /** Earlier sending date requested by an agent, pending human approval. */
+    requestedScheduledAt: timestamp("requested_scheduled_at", { withTimezone: true }),
     /**
      * Verifiable proof link recorded with a `published` outcome (MON-1650,
      * plan decision 5: "un envoi n'est publié qu'avec un lien vérifiable").

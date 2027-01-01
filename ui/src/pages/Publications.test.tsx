@@ -85,6 +85,8 @@ function publication(overrides: Partial<Publication>): Publication {
     stageApprovals: {},
     content: { text: "Hello world", media: "https://cdn.example.com/photo.png" },
     scheduledAt: null,
+    proposedAt: null,
+    requestedScheduledAt: null,
     outcomeLink: null,
     version: 1,
     createdByAgentId: "agent-1",
@@ -157,6 +159,21 @@ describe("Publications", () => {
     return Array.from(container.querySelectorAll("button")).find((button) => button.textContent === text);
   }
 
+  // MON-2096: Relecture (review) is now the Publications page's default tab, so
+  // these pre-existing tests — written against the List tab — switch to it
+  // first. Radix's Tabs trigger listens for pointer events, not a plain click.
+  async function switchToListView() {
+    const tab = findButton("List") ?? findButton("Liste");
+    await act(async () => {
+      tab?.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0 }));
+      tab?.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
+      tab?.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, button: 0 }));
+      tab?.dispatchEvent(new MouseEvent("mouseup", { bubbles: true, button: 0 }));
+      tab?.dispatchEvent(new MouseEvent("click", { bubbles: true, button: 0 }));
+    });
+    await flushReact();
+  }
+
   async function selectFirstRow() {
     const row = container.querySelector('[data-testid="publication-row"]') as HTMLElement;
     await act(async () => { row.dispatchEvent(new MouseEvent("click", { bubbles: true })); });
@@ -170,6 +187,7 @@ describe("Publications", () => {
     ]);
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const root = await renderPage(client);
+    await switchToListView();
 
     expect(container.textContent).toContain("First post");
     expect(container.textContent).toContain("Second post");
@@ -187,6 +205,7 @@ describe("Publications", () => {
     listMock.mockResolvedValue([publication({ status: "media_review" })]);
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const root = await renderPage(client);
+    await switchToListView();
 
     await selectFirstRow();
 
@@ -204,6 +223,7 @@ describe("Publications", () => {
     listMock.mockResolvedValue([publication({ status: "media_review" })]);
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const root = await renderPage(client);
+    await switchToListView();
 
     await selectFirstRow();
 
@@ -235,6 +255,7 @@ describe("Publications", () => {
     listMock.mockResolvedValue([publication({ status: "media_review" })]);
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const root = await renderPage(client);
+    await switchToListView();
 
     await selectFirstRow();
 
@@ -263,6 +284,7 @@ describe("Publications", () => {
     listMock.mockResolvedValue([publication({ status: "rejected" })]);
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const root = await renderPage(client);
+    await switchToListView();
 
     await selectFirstRow();
 
@@ -280,6 +302,7 @@ describe("Publications", () => {
     listMock.mockResolvedValue([publication({ type: "linkedin_text", status: "text_review", content: { text: "Hello world" } })]);
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const root = await renderPage(client);
+    await switchToListView();
 
     await selectFirstRow();
 
@@ -294,6 +317,7 @@ describe("Publications", () => {
     listMock.mockResolvedValue([publication({ status: "scheduled", scheduledAt })]);
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const root = await renderPage(client);
+    await switchToListView();
 
     await selectFirstRow();
     expect(container.querySelector('[data-testid="publication-send-date"]')?.textContent).toContain("January 5, 2027");
@@ -313,6 +337,7 @@ describe("Publications", () => {
       listVerdictsMock.mockResolvedValue([verdict({ decision: "approve", createdAt: "2026-12-04T12:00:00.000Z" })]);
       const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
       const root = await renderPage(client);
+    await switchToListView();
 
       await selectFirstRow();
 
@@ -329,6 +354,7 @@ describe("Publications", () => {
     listMock.mockResolvedValue([publication({ status: "send_authorization" })]);
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const root = await renderPage(client);
+    await switchToListView();
 
     await selectFirstRow();
 
@@ -357,6 +383,7 @@ describe("Publications", () => {
     ]);
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const root = await renderPage(client);
+    await switchToListView();
 
     await selectFirstRow();
     await flushReact();
@@ -371,6 +398,7 @@ describe("Publications", () => {
     listMock.mockResolvedValue([publication({ status: "draft", type: "linkedin_text", content: { text: "Hello world" } })]);
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const root = await renderPage(client);
+    await switchToListView();
 
     await selectFirstRow();
 
@@ -407,6 +435,7 @@ describe("Publications", () => {
     ]);
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const root = await renderPage(client);
+    await switchToListView();
 
     const checkboxes = Array.from(container.querySelectorAll('[data-slot="checkbox"]')) as HTMLButtonElement[];
     expect(checkboxes).toHaveLength(2);
@@ -437,6 +466,7 @@ describe("Publications", () => {
     ]);
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const root = await renderPage(client);
+    await switchToListView();
 
     const timelineTab = findButton("Timeline");
     expect(timelineTab).toBeTruthy();

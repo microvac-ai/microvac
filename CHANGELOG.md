@@ -1,3 +1,105 @@
+# [0.2.0-rc.155](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.154...microvac-v0.2.0-rc.155) (2026-12-29)
+
+
+### Bug Fixes
+
+* **test:** keep remote-workspace-transport git fixtures off the GitHub launcher shim ([#520](https://github.com/microvac-ai/microvac/issues/520)) ([c8868b9](https://github.com/microvac-ai/microvac/commit/c8868b9a6a34b320cddbc5196fa121def96c6581))
+
+# [0.2.0-rc.154](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.153...microvac-v0.2.0-rc.154) (2026-12-29)
+
+
+### Bug Fixes
+
+* classify missing git refs with runtime notice ([dcf0a95](https://github.com/microvac-ai/microvac/commit/dcf0a9592bb6a4d948e5a128d3f8ef010031aada))
+
+# [0.2.0-rc.153](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.152...microvac-v0.2.0-rc.153) (2026-12-29)
+
+
+### Bug Fixes
+
+* **server:** compact Runner provider assets in finished worktrees ([98d6b1b](https://github.com/microvac-ai/microvac/commit/98d6b1befa6bd32a4cef69f484d788bae3d0a0e9))
+* **server:** registered-source fixture must satisfy paperclipConfigSchema ([#517](https://github.com/microvac-ai/microvac/issues/517)) ([5f953f7](https://github.com/microvac-ai/microvac/commit/5f953f76d4ff89bfb2fbd63bfa641e34a9d54659))
+
+# [0.2.0-rc.152](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.151...microvac-v0.2.0-rc.152) (2026-12-29)
+
+
+### Bug Fixes
+
+* load SSH profiles with a compatible shell ([a0a0e11](https://github.com/microvac-ai/microvac/commit/a0a0e11ef49ca515ae681ab58df24d083e145c78))
+
+# [0.2.0-rc.151](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.150...microvac-v0.2.0-rc.151) (2026-12-28)
+
+
+### Bug Fixes
+
+* **heartbeat:** stop quota_budget_wait from auto-continuing via recovery sweep ([#514](https://github.com/microvac-ai/microvac/issues/514)) ([aeb9e9e](https://github.com/microvac-ai/microvac/commit/aeb9e9e99a9d940d99d11069dd9fd1edf48e70ac))
+* **microvac:** replace loader-entry publications authority with fiber identity (MON-2083) ([#479](https://github.com/microvac-ai/microvac/issues/479)) ([15cee41](https://github.com/microvac-ai/microvac/commit/15cee411d3d16a0cde69d7cdfe67b4ec1610a6f2))
+
+# [0.2.0-rc.150](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.149...microvac-v0.2.0-rc.150) (2026-12-28)
+
+
+### Features
+
+* **publications:** decide advance requests ([bd12639](https://github.com/microvac-ai/microvac/commit/bd126394a009cc5395432dd26d6fff29726972d2))
+
+# [0.2.0-rc.149](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.148...microvac-v0.2.0-rc.149) (2026-12-28)
+
+
+### Bug Fixes
+
+* **publications:** require approval for earlier dates ([6f3a571](https://github.com/microvac-ai/microvac/commit/6f3a5715ebd2270a6ea47db70bd6554947f9b84d))
+
+# [0.2.0-rc.148](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.147...microvac-v0.2.0-rc.148) (2026-12-27)
+
+
+### Features
+
+* **publications:** allow authors to propose dates ([d37f47a](https://github.com/microvac-ai/microvac/commit/d37f47aa50a1c8b38a91db569dfd29efe9bd271f))
+
+# [0.2.0-rc.147](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.146...microvac-v0.2.0-rc.147) (2026-12-27)
+
+
+### Bug Fixes
+
+* **publications:** complete lot review date fixture ([b3fdbdb](https://github.com/microvac-ai/microvac/commit/b3fdbdba354d7cbcd3686d2c15112dc9b1fded41))
+
+
+### Features
+
+* **publications:** add planning date fields ([0de4c7c](https://github.com/microvac-ai/microvac/commit/0de4c7cde7adc89cb8377a72064345aed9d0beb4))
+
+# [0.2.0-rc.146](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.145...microvac-v0.2.0-rc.146) (2026-12-27)
+
+
+### Bug Fixes
+
+* keep manual publications out of due wake scans ([ea73efe](https://github.com/microvac-ai/microvac/commit/ea73efe104c34c9d3d7874741280e8c9c76803fe))
+
+
+### Features
+
+* **ui:** side-by-side lot review for Publications (MON-2096) ([4fddbf1](https://github.com/microvac-ai/microvac/commit/4fddbf1da62b0a8811ae6a7e05e3a21e9c72c160))
+
+# [0.2.0-rc.145](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.144...microvac-v0.2.0-rc.145) (2026-12-27)
+
+
+### Bug Fixes
+
+* **db:** accept MON-2098 author-task index as online-compatible ([b4b09de](https://github.com/microvac-ai/microvac/commit/b4b09dedc50cf15db2db1fb0f5e23d7788ec45ea))
+* **publications:** trigger a real wake for the author's task (MON-2099) ([b76a9e8](https://github.com/microvac-ai/microvac/commit/b76a9e83984b8166fe03768d375f455d244a68f1)), closes [#502](https://github.com/microvac-ai/microvac/issues/502)
+
+
+### Features
+
+* **publications:** one author task per verdict batch (MON-2098) ([8906cac](https://github.com/microvac-ai/microvac/commit/8906cac88f6320d41a9058bfa1e40a67b5562d20))
+
+# [0.2.0-rc.144](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.143...microvac-v0.2.0-rc.144) (2026-12-27)
+
+
+### Bug Fixes
+
+* **issues:** requeue unassigned blocked tickets when their last blocker finishes ([cd6c615](https://github.com/microvac-ai/microvac/commit/cd6c615bd80b9c89e18473da1c1f2233f674ca1a))
+
 # [0.2.0-rc.143](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.142...microvac-v0.2.0-rc.143) (2026-12-26)
 
 

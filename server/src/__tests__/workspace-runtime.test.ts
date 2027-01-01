@@ -166,7 +166,27 @@ async function runPnpm(cwd: string, args: string[]) {
 async function writeRegisteredSourceConfig(baseCwd: string, instanceId = "source-instance") {
   const configDir = path.join(baseCwd, ".paperclip");
   await fs.mkdir(configDir, { recursive: true });
-  await fs.writeFile(path.join(configDir, "config.json"), "{}\n", "utf8");
+  // Must satisfy paperclipConfigSchema (packages/shared/src/config-schema.ts):
+  // $meta, database, logging and server are required with no top-level
+  // defaults, and `logging.mode` has no default either. `worktree init`
+  // parses this file with the real, fail-closed schema (see
+  // cli/src/config/store.ts readConfig), so an empty `{}` is correctly
+  // rejected as invalid — the fixture must mirror a real registered
+  // source's config, not the schema's leniency.
+  await fs.writeFile(
+    path.join(configDir, "config.json"),
+    `${JSON.stringify(
+      {
+        $meta: { version: 1, updatedAt: new Date().toISOString(), source: "configure" },
+        database: {},
+        logging: { mode: "file" },
+        server: {},
+      },
+      null,
+      2,
+    )}\n`,
+    "utf8",
+  );
   await fs.writeFile(
     path.join(configDir, ".env"),
     `PAPERCLIP_INSTANCE_ID=${instanceId}\n`,
@@ -1454,6 +1474,8 @@ describe("realizeExecutionWorkspace", () => {
   });
 
   it.each([
+    ["remote_ref_not_found", "Paperclip: GitHub capability_missing; continuing without managed credentials.\nfatal: couldn't find remote ref refs/heads/absent-fixture\n", 128],
+    ["unknown", "unexpected error\nfatal: couldn't find remote ref refs/heads/absent-fixture\n", 128],
     ["authentication_failed", "fatal: Authentication failed for 'https://fixture.example.invalid/private-repo'\n", 128],
     ["dns_failure", "fatal: unable to access 'https://fixture.example.invalid/private-repo': Could not resolve host: fixture.example.invalid\n", 128],
     ["unknown", "fatal: Authentication failed for 'https://fixture.example.invalid/private-repo'\nfatal: unable to create local lock\n", 128],

@@ -1078,8 +1078,11 @@ async function refreshRemoteTrackingBaseRefWithDiagnostic(
         // clone failure marker and never changes reporting or ref validation.
         const failure = Object.assign(new Error(), { code: proc.code, stderr: proc.stderr });
         diagnostic.fetchFailureKind = classifyGitCloneFailure(remoteUrl, failure)?.reason ?? "unknown";
+        const missingRef = `fatal: couldn't find remote ref refs/heads/${remoteTracking.branch}`;
+        const wrapperNotice = "Paperclip: GitHub capability_missing; continuing without managed credentials.";
+        const stderr = proc.stderr.trim();
         if (proc.code === 128 && !proc.stdout.trim() &&
-            proc.stderr.trim() === `fatal: couldn't find remote ref refs/heads/${remoteTracking.branch}`) {
+            (stderr === missingRef || stderr === `${wrapperNotice}\n${missingRef}`)) {
           diagnostic.fetchFailureKind = "remote_ref_not_found";
         }
       },

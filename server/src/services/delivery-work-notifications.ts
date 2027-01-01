@@ -94,6 +94,9 @@ export const DELIVERY_QUEUES = {
   microvacProjectSnoozeResume: "microvac-project-snooze-resume",
   // MON-1788/MON-1792: periodic scan for "scheduled" publications reaching their send date.
   microvacPublicationDueWake: "microvac-publication-due-wake",
+  // MON-2098 (ADR 0042 "Waking the author"): catch-up scan for an author task
+  // a server stop may have missed between a verdict and its creation.
+  microvacPublicationAuthorTask: "microvac-publication-author-task",
   customImageExpiry: "custom-image-expiry",
   historicalCleanup: "historical-cleanup",
   adapterLoginCleanup: "adapter-login-cleanup",

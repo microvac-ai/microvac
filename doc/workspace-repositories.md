@@ -275,6 +275,7 @@ qualifies when all of these hold:
 
 Compaction removes only directories that have a regenerable name
 (`node_modules`, `dist`, `build`, `coverage`, `storybook-static`, `target`,
+`provider-assets`,
 `.cache`, `.next`, `.nuxt`, `.parcel-cache`, `.svelte-kit`, `.turbo`, `.vite`),
 that the repository's own `.gitignore` files ignore (a negated pattern, a global
 excludes file, or `.git/info/exclude` does not count), and that hold no tracked

@@ -71,7 +71,7 @@ export const recordPublicationOutcomeSchema = z
   .object({
     expectedVersion: expectedVersionSchema,
     outcome: z.enum(["published", "to_verify", "failed"]),
-    link: z.string().trim().min(1).max(2000).optional(),
+    link: z.string().trim().min(1).max(2000).url("Publication link must be a valid URL").optional(),
   })
   .strict();
 
@@ -83,7 +83,11 @@ export const planPublicationSendSchema = z
   })
   .strict();
 
-/** Body of the `/schedule` reschedule route: moving an already-planned date, open to any actor. */
+export const proposePublicationDateSchema = z.object({
+  expectedVersion: expectedVersionSchema,
+  proposedAt: z.string().datetime({ offset: true }),
+}).strict();
+
 export const setScheduledDateSchema = z
   .object({
     expectedVersion: expectedVersionSchema,
