@@ -15,8 +15,6 @@ import { enqueueFastResponse } from "../../services/fast-responses.js";
 import { retainBacklogHumanAssignment } from "../../services/human-directed-work.js";
 import { issueThreadInteractionService, logActivity, publishActivity } from "../../services/index.js";
 import type { ActivityPublication } from "../../services/index.js";
-import { shouldWakeAssigneeForIssueComment } from "../../services/issue-comment-wakeup.js";
-import { ISSUE_BLOCKERS_RESOLVED_WAKE_REASON, buildIssueBlockersResolvedWakeStateKey, findExistingIssueBlockersResolvedWakeForReadyState, shouldWakeOnRestoredBlockedDependency } from "../../services/issue-dependency-wakeups.js";
 import { applyIssueExecutionPolicyTransition, normalizeIssueExecutionPolicy, normalizeStoredIssueExecutionPolicy, parseIssueExecutionState } from "../../services/issue-execution-policy.js";
 import { planParentChange } from "../../services/issue-hierarchy.js";
 import type { IssueParentDepthPolicy } from "../../services/issue-hierarchy.js";
@@ -28,7 +26,6 @@ import { recordNativeHumanSelfHandoff } from "../../services/native-runtime/nati
 import { parsePullRequestReference, prCiWatchService, pullRequestUrl as pullRequestUrlFor } from "../../services/pr-ci-watch.js";
 import { ensurePersonalPrivateProject } from "../../services/projects.js";
 import { hasQueuedInteractionResponse } from "../../services/queued-interaction-response.js";
-import { REVIEW_PATH_RECOVERY_INSTRUCTION } from "../../services/recovery/review-path-recovery.js";
 import { deliverAgentUnblockNotification } from "../../services/routable-blocked.js";
 import { resolveTelemetryPerson, withTelemetryActor } from "../../telemetry-company-scope.js";
 import { getTelemetryClient } from "../../telemetry.js";
@@ -50,6 +47,7 @@ import { randomUUID } from "node:crypto";
 import { diffExecutionParticipants, type NormalizedExecutionPolicy } from "./execution-participants.js";
 import { assertActorMayWriteIssueScope } from "./issue-scope.js";
 import type { UpdateIssueRouteDeps } from "./issue-update-deps.js";
+import { wakeAgentsAfterIssueUpdate } from "./issue-update-wakeups.js";
 import {
   buildIssueWorkspaceChangeActivityDetails,
   emptyWorkspaceNameMaps,
@@ -2195,439 +2193,30 @@ export function registerUpdateIssueRoute(router: Router, deps: UpdateIssueRouteD
         requestedByActorId: actor.actorId,
       });
 
-      // Merge all wakeups from this update into one enqueue per agent to avoid duplicate runs.
-      void (async () => {
-        type WakeupRequest = NonNullable<
-          Parameters<typeof heartbeat.wakeup>[1]
-        >;
-        type DependencyReadinessProvider = {
-          getDependencyReadiness?: typeof svc.getDependencyReadiness;
-        };
-        const dependencyReadinessSvc = svc as DependencyReadinessProvider;
-        const wakeups = new Map<
-          string,
-          { agentId: string; wakeup: WakeupRequest }
-        >();
-        const addWakeup = (agentId: string, wakeup: WakeupRequest) => {
-          const wakeIssueId =
-            wakeup.payload &&
-            typeof wakeup.payload === "object" &&
-            typeof wakeup.payload.issueId === "string"
-              ? wakeup.payload.issueId
-              : issue.id;
-          // Provider turns use the task identifier as their session key. Board
-          // messages must resume that same session instead of creating a UUID-keyed fork.
-          if (wakeIssueId === issue.id && issue.externalConversationState && issue.identifier) {
-            wakeup.contextSnapshot = { ...wakeup.contextSnapshot, taskKey: issue.identifier };
-          }
-          wakeups.set(`${agentId}:${wakeIssueId}`, { agentId, wakeup });
-        };
-        const addDependencyResolvedWakeup = async (input: {
-          agentId: string;
-          dependentIssueId: string;
-          resolvedBlockerIssueId: string;
-          blockerIssueIds: string[];
-          blockedTransitionAt?: Date | string | null;
-          source: string;
-          mutation: string;
-        }) => {
-          const idempotencyKey = buildIssueBlockersResolvedWakeStateKey({
-            dependentIssueId: input.dependentIssueId,
-            blockerIssueIds: input.blockerIssueIds,
-            blockedTransitionAt: input.blockedTransitionAt,
-          });
-          try {
-            const existingWake =
-              await findExistingIssueBlockersResolvedWakeForReadyState(db, {
-                companyId: issue.companyId,
-                dependentIssueId: input.dependentIssueId,
-                blockerIssueIds: input.blockerIssueIds,
-                blockedTransitionAt: input.blockedTransitionAt,
-              });
-            if (existingWake) return;
-          } catch (err) {
-            logger.warn(
-              { err, issueId: input.dependentIssueId, idempotencyKey },
-              "failed to check existing dependency wake before issue update wake",
-            );
-          }
-          addWakeup(input.agentId, {
-            source: "automation",
-            triggerDetail: "system",
-            reason: ISSUE_BLOCKERS_RESOLVED_WAKE_REASON,
-            payload: {
-              issueId: input.dependentIssueId,
-              resolvedBlockerIssueId: input.resolvedBlockerIssueId,
-              blockerIssueIds: input.blockerIssueIds,
-              mutation: input.mutation,
-            },
-            idempotencyKey,
-            requestedByActorType: actor.actorType,
-            requestedByActorId: actor.actorId,
-            contextSnapshot: {
-              issueId: input.dependentIssueId,
-              taskId: input.dependentIssueId,
-              wakeReason: ISSUE_BLOCKERS_RESOLVED_WAKE_REASON,
-              source: input.source,
-              resolvedBlockerIssueId: input.resolvedBlockerIssueId,
-              blockerIssueIds: input.blockerIssueIds,
-            },
-          });
-        };
-
-        if (executionStageWakeup && deferWakeForGoal !== true) {
-          addWakeup(executionStageWakeup.agentId, executionStageWakeup.wakeup);
-        } else if (
-          assigneeChanged &&
-          issue.assigneeAgentId &&
-          issue.status !== "backlog" &&
-          // Restoring an assignee on completed work is not a reopen request.
-          // Explicit reopen/resume transitions are already reflected in issue.status.
-          !isClosedIssueStatus(issue.status) &&
-          deferWakeForGoal !== true
-        ) {
-          addWakeup(issue.assigneeAgentId, {
-            source: "assignment",
-            triggerDetail: "system",
-            reason: "issue_assigned",
-            payload: {
-              issueId: issue.id,
-              ...(comment ? { commentId: comment.id } : {}),
-              mutation: "update",
-              ...(resumeRequested === true
-                ? { resumeIntent: true, followUpRequested: true }
-                : {}),
-              ...(interruptedRunId ? { interruptedRunId } : {}),
-            },
-            requestedByActorType: actor.actorType,
-            requestedByActorId: actor.actorId,
-            contextSnapshot: {
-              issueId: issue.id,
-              ...(comment
-                ? {
-                    taskId: issue.id,
-                    commentId: comment.id,
-                    wakeCommentId: comment.id,
-                  }
-                : {}),
-              source: "issue.update",
-              ...(resumeRequested === true
-                ? { resumeIntent: true, followUpRequested: true }
-                : {}),
-              ...(interruptedRunId ? { interruptedRunId } : {}),
-            },
-          });
-        }
-
-        if (
-          !assigneeChanged &&
-          (statusChangedFromBacklog ||
-            statusChangedFromBlockedToTodo ||
-            statusChangedFromClosedToTodo ||
-            userResumedFromReviewToTodo) &&
-          issue.assigneeAgentId
-        ) {
-          addWakeup(issue.assigneeAgentId, {
-            source: "automation",
-            triggerDetail: "system",
-            reason: "issue_status_changed",
-            payload: {
-              issueId: issue.id,
-              mutation: "update",
-              ...(resumeRequested === true
-                ? { resumeIntent: true, followUpRequested: true }
-                : {}),
-              ...(interruptedRunId ? { interruptedRunId } : {}),
-            },
-            requestedByActorType: actor.actorType,
-            requestedByActorId: actor.actorId,
-            contextSnapshot: {
-              issueId: issue.id,
-              source: "issue.status_change",
-              ...(resumeRequested === true
-                ? { resumeIntent: true, followUpRequested: true }
-                : {}),
-              ...(interruptedRunId ? { interruptedRunId } : {}),
-            },
-          });
-        }
-
-        if (commentBody && comment) {
-          const assigneeId = issue.assigneeAgentId;
-          const actorIsAgent = actor.actorType === "agent";
-          const selfComment =
-            (actorIsAgent && actor.actorId === assigneeId) ||
-            commentIsFromAssigneeRun;
-          // Re-derive closed-ness from the post-update issue so a status change
-          // like in_progress -> done with a closure comment does not enqueue a
-          // stale issue_commented wake for an already-completed issue.
-          // A completed prior run may explicitly resume, but the run that still
-          // owns this issue is already executing the comment's work.
-          const shouldWakeAssigneeForComment =
-            shouldWakeAssigneeForIssueComment({
-              selfComment,
-              resumeRequested: resumeRequested === true,
-              commentCreatedByRunId: comment.createdByRunId,
-              issueAtCommentStart: existing,
-              reopened,
-              currentStatus: issue.status,
-            });
-
-          if (
-            assigneeId &&
-            !assigneeChanged &&
-            !goalCommentSteered &&
-            shouldWakeAssigneeForComment
-          ) {
-            addWakeup(assigneeId, {
-              source: "automation",
-              triggerDetail: "system",
-              reason: reopened
-                ? "issue_reopened_via_comment"
-                : "issue_commented",
-              payload: {
-                issueId: id,
-                commentId: comment.id,
-                mutation: "comment",
-                ...(reopened ? { reopenedFrom: reopenFromStatus } : {}),
-                ...(resumeRequested === true
-                  ? { resumeIntent: true, followUpRequested: true }
-                  : {}),
-                ...(interruptedRunId ? { interruptedRunId } : {}),
-                ...(lostReviewPathRef
-                  ? {
-                      reviewPathLost: true,
-                      reviewPathConsumedRef: lostReviewPathRef,
-                      reviewPathInstruction: REVIEW_PATH_RECOVERY_INSTRUCTION,
-                    }
-                  : {}),
-              },
-              requestedByActorType: actor.actorType,
-              requestedByActorId: actor.actorId,
-              contextSnapshot: {
-                issueId: id,
-                taskId: id,
-                commentId: comment.id,
-                wakeCommentId: comment.id,
-                source: reopened ? "issue.comment.reopen" : "issue.comment",
-                wakeReason: reopened
-                  ? "issue_reopened_via_comment"
-                  : "issue_commented",
-                ...(reopened ? { reopenedFrom: reopenFromStatus } : {}),
-                ...(resumeRequested === true
-                  ? { resumeIntent: true, followUpRequested: true }
-                  : {}),
-                ...(interruptedRunId ? { interruptedRunId } : {}),
-                ...(lostReviewPathRef
-                  ? {
-                      reviewPathLost: true,
-                      reviewPathConsumedRef: lostReviewPathRef,
-                      reviewPathInstruction: REVIEW_PATH_RECOVERY_INSTRUCTION,
-                    }
-                  : {}),
-              },
-            });
-          }
-        }
-
-        const becameDone =
-          existing.status !== "done" && issue.status === "done";
-        if (becameDone) {
-          const dependents = await svc.listWakeableBlockedDependents(issue.id);
-          await svc.unblockReadyDependentsWithoutAssignee(issue.id);
-          for (const dependent of dependents) {
-            await addDependencyResolvedWakeup({
-              agentId: dependent.assigneeAgentId,
-              dependentIssueId: dependent.id,
-              resolvedBlockerIssueId: issue.id,
-              blockerIssueIds: dependent.blockerIssueIds,
-              blockedTransitionAt: dependent.blockedTransitionAt,
-              source: "issue.blockers_resolved",
-              mutation: "blocker_done",
-            });
-          }
-        }
-
-        const restoredBlockedReadyDependency = shouldWakeOnRestoredBlockedDependency({
-          previousStatus: existing.status,
-          nextStatus: issue.status,
-          previousAssigneeAgentId: existing.assigneeAgentId ?? null,
-          nextAssigneeAgentId: issue.assigneeAgentId ?? null,
-          blockerSetEdited: Array.isArray(req.body.blockedByIssueIds),
-          actorType: actor.actorType,
-          actorAgentId: actor.agentId ?? null,
-        });
-        if (
-          restoredBlockedReadyDependency &&
-          typeof dependencyReadinessSvc.getDependencyReadiness === "function"
-        ) {
-          const readiness = await dependencyReadinessSvc.getDependencyReadiness(
-            issue.id,
-          );
-          const resolvedBlockerIssueId = readiness.blockerIssueIds[0] ?? null;
-          if (
-            resolvedBlockerIssueId &&
-            readiness.isDependencyReady &&
-            readiness.blockerIssueIds.length > 0
-          ) {
-            await addDependencyResolvedWakeup({
-              agentId: issue.assigneeAgentId!,
-              dependentIssueId: issue.id,
-              resolvedBlockerIssueId,
-              blockerIssueIds: readiness.blockerIssueIds,
-              blockedTransitionAt: issue.blockedTransitionAt,
-              source: "issue.blockers_restored",
-              mutation: "blocked_dependency_restored",
-            });
-          }
-        }
-
-        const stopRelay = stopRelayResult.value;
-        if (stopRelay) {
-          await logActivity(db, {
-            companyId: issue.companyId,
-            actorType: "system",
-            actorId: "issue_stop_relay",
-            agentId: null,
-            runId: actor.runId,
-            agentApiKeyId: actor.agentApiKeyId,
-            action: "issue.comment_added",
-            entityType: "issue",
-            entityId: stopRelay.parent.id,
-            details: {
-              commentId: stopRelay.comment.id,
-              source: "child_stop_relay",
-              childIssueId: issue.id,
-              childIdentifier: issue.identifier,
-              childStatus: issue.status,
-            },
-          });
-          if (
-            stopRelay.parent.assigneeAgentId &&
-            !isClosedIssueStatus(stopRelay.parent.status)
-          ) {
-            addWakeup(stopRelay.parent.assigneeAgentId, {
-              source: "automation",
-              triggerDetail: "system",
-              reason: "issue_commented",
-              payload: {
-                issueId: stopRelay.parent.id,
-                commentId: stopRelay.comment.id,
-                mutation: "comment",
-              },
-              requestedByActorType: "system",
-              requestedByActorId: "issue_stop_relay",
-              contextSnapshot: {
-                issueId: stopRelay.parent.id,
-                taskId: stopRelay.parent.id,
-                commentId: stopRelay.comment.id,
-                wakeCommentId: stopRelay.comment.id,
-                source: "issue.stop_relay",
-                wakeReason: "issue_commented",
-                childIssueId: issue.id,
-                childStatus: issue.status,
-              },
-            });
-          }
-        }
-
-        const becameTerminal =
-          !["done", "cancelled"].includes(existing.status) &&
-          ["done", "cancelled"].includes(issue.status);
-        if (becameTerminal) {
-          const expiredInteractions = await issueThreadInteractionService(
-            db,
-          ).expirePendingInteractionsForTerminalIssue(issue, {
-            agentId: actor.agentId,
-            userId: actor.actorType === "user" ? actor.actorId : null,
-          });
-          await logExpiredRequestConfirmations({
-            issue,
-            interactions: expiredInteractions,
-            actor,
-            source: "issue.status_transition.issue_closed",
-          });
-          await destroyReusableSandboxLeasesForTerminalIssue(issue);
-        }
-        if (becameTerminal && issue.parentId) {
-          const parent = await svc.getWakeableParentAfterChildCompletion(
-            issue.parentId,
-          );
-          if (parent) {
-            addWakeup(parent.assigneeAgentId, {
-              source: "automation",
-              triggerDetail: "system",
-              reason: "issue_children_completed",
-              payload: {
-                issueId: parent.id,
-                completedChildIssueId: issue.id,
-                childIssueIds: parent.childIssueIds,
-                childIssueSummaries: parent.childIssueSummaries,
-                onboardingCompletion: parent.onboardingCompletion,
-                childIssueSummaryTruncated: parent.childIssueSummaryTruncated,
-              },
-              requestedByActorType: actor.actorType,
-              requestedByActorId: actor.actorId,
-              contextSnapshot: {
-                issueId: parent.id,
-                taskId: parent.id,
-                wakeReason: "issue_children_completed",
-                source: "issue.children_completed",
-                completedChildIssueId: issue.id,
-                childIssueIds: parent.childIssueIds,
-                childIssueSummaries: parent.childIssueSummaries,
-                onboardingCompletion: parent.onboardingCompletion,
-                childIssueSummaryTruncated: parent.childIssueSummaryTruncated,
-              },
-            });
-          }
-        }
-
-        for (const { agentId, wakeup } of wakeups.values()) {
-          heartbeat
-            .wakeup(agentId, wakeup)
-            .then((wakeRun) => {
-              if (wakeup.reason !== ISSUE_BLOCKERS_RESOLVED_WAKE_REASON) return;
-              const payload =
-                wakeup.payload && typeof wakeup.payload === "object"
-                  ? wakeup.payload
-                  : {};
-              const dependentIssueId =
-                typeof payload.issueId === "string"
-                  ? payload.issueId
-                  : issue.id;
-              return logActivity(db, {
-                companyId: issue.companyId,
-                actorType: "system",
-                actorId: "issue_update",
-                agentId,
-                runId: actor.runId,
-                agentApiKeyId: actor.agentApiKeyId,
-                action: "issue.blockers_resolved_wake_emitted",
-                entityType: "issue",
-                entityId: dependentIssueId,
-                details: {
-                  source: wakeup.contextSnapshot?.source ?? "issue.update",
-                  wakeupRunId: wakeRun?.id ?? null,
-                  idempotencyKey: wakeup.idempotencyKey ?? null,
-                  resolvedBlockerIssueId:
-                    typeof payload.resolvedBlockerIssueId === "string"
-                      ? payload.resolvedBlockerIssueId
-                      : null,
-                  blockerIssueIds: Array.isArray(payload.blockerIssueIds)
-                    ? payload.blockerIssueIds
-                    : [],
-                },
-              });
-            })
-            .catch((err) =>
-              logger.warn(
-                { err, issueId: issue.id, agentId },
-                "failed to wake agent on issue update",
-              ),
-            );
-        }
-      })();
+      void wakeAgentsAfterIssueUpdate(deps, {
+        id,
+        existing,
+        issue,
+        actor,
+        comment,
+        commentIsFromAssigneeRun,
+        goalCommentSteered,
+        executionStageWakeup,
+        assigneeChanged,
+        statusRestartsWork:
+          statusChangedFromBacklog ||
+          statusChangedFromBlockedToTodo ||
+          statusChangedFromClosedToTodo ||
+          userResumedFromReviewToTodo,
+        blockerSetEdited: Array.isArray(req.body.blockedByIssueIds),
+        deferWakeForGoal: deferWakeForGoal === true,
+        resumeRequested: resumeRequested === true,
+        reopened: Boolean(reopened),
+        reopenFromStatus,
+        interruptedRunId,
+        lostReviewPathRef,
+        stopRelay: stopRelayResult.value,
+      });
 
       await queueTaskWatchdogEvaluation(issue, actor.runId);
       // MON-1168: the PR's CI is watched natively once the update committed;
