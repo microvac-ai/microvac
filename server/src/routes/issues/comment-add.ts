@@ -41,7 +41,7 @@ async function applyComment(plan: CommentPlan) {
   if (!state) return;
   const referencesBefore = await plan.deps.issueReferencesSvc.listIssueReferenceSummary(plan.issue.id);
   if (!(await moveCommentedIssueToTodo(plan, state))) return;
-  if (!(await interruptCommentedRun(plan, state))) return;
+  await interruptCommentedRun(plan, state);
   const comment = await saveComment(plan, state);
   if (comment) await finishComment(plan, state, comment, referencesBefore);
 }

@@ -86,21 +86,17 @@ export async function moveCommentedIssueToTodo(plan: CommentPlan, state: Comment
   return true;
 }
 
-/** Returns false when the request got a refusal. */
-export async function interruptCommentedRun(plan: CommentPlan, state: CommentState): Promise<boolean> {
-  const { deps, req, res, actor } = plan;
-  if (req.body.interrupt !== true) return true;
-  if (req.actor.type !== "board") {
-    res.status(403).json({ error: "Only board users can interrupt active runs from issue comments" });
-    return false;
-  }
+/** Stops the active run when the comment asks for it. `planComment` already refused the agents. */
+export async function interruptCommentedRun(plan: CommentPlan, state: CommentState): Promise<void> {
+  const { deps, req, actor } = plan;
+  if (req.body.interrupt !== true) return;
   const issueId = state.currentIssue.id;
   const run = await deps.resolveActiveIssueRun(state.currentIssue);
-  if (!run) return true;
+  if (!run) return;
   const cancelled = await deps.heartbeat.cancelRun(
     run.id, "Interrupted by board comment", deps.operatorInterruptCancelOptions({ issueId, actor }),
   );
-  if (!cancelled) return true;
+  if (!cancelled) return;
   state.interruptedRunId = cancelled.id;
   await logActivity(deps.db, {
     companyId: cancelled.companyId,
@@ -121,5 +117,4 @@ export async function interruptCommentedRun(plan: CommentPlan, state: CommentSta
       operatorInterrupted: true,
     },
   });
-  return true;
 }
