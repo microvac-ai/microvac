@@ -1,3 +1,10 @@
+# [0.2.0-rc.160](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.159...microvac-v0.2.0-rc.160) (2027-01-01)
+
+
+### Features
+
+* **planning:** advance-request banner + real menu badge (MON-2211-2) ([#530](https://github.com/microvac-ai/microvac/issues/530)) ([f3bf525](https://github.com/microvac-ai/microvac/commit/f3bf5256270f12891bcdecc76c0b7bb7de1e8e7d))
+
 # [0.2.0-rc.159](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.158...microvac-v0.2.0-rc.159) (2027-01-01)
 
 
