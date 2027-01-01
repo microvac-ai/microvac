@@ -1,7 +1,7 @@
 window.__ModuleLoader__.load({
   id: "@microvac/plugin-publications",
   factory: (require) => {
-    require("@microvac/ui").requireVersion("^1.11.0", "@microvac/plugin-publications");
+    require("@microvac/ui").requireVersion("^1.13.0", "@microvac/plugin-publications");
 const module = { exports: {} };
     const exports = module.exports;
 "use strict";
@@ -41,12 +41,14 @@ var NAMESPACE = "plugin-publications";
 var messages = {
   en: {
     nav: {
-      publications: "Publications"
+      publications: "Publications",
+      planning: "Planning"
     }
   },
   fr: {
     nav: {
-      publications: "Publications"
+      publications: "Publications",
+      planning: "Planification"
     }
   }
 };
@@ -62,6 +64,11 @@ function apply(ctx) {
     id: name,
     component: import_ui2.upstream.Publications,
     navigation: { label: () => t("nav.publications"), icon: import_ui2.icons.FileText, to: "/publications" }
+  });
+  ctx.pages.provide("planning", {
+    id: name,
+    component: import_ui2.upstream.Planning,
+    navigation: { label: () => t("nav.planning"), icon: import_ui2.icons.Calendar, to: "/planning" }
   });
 }
 

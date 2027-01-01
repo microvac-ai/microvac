@@ -16925,6 +16925,27 @@
       "projects": "Projects",
       "selectAnOrganizationTo": "Select an organization to view projects."
     },
+    "Planning": {
+      "confirmDate": "Confirm",
+      "confirmTheSelection": "Confirm the selection",
+      "loadPlanning": "Load planning",
+      "noContentAwaitingADate": "No content is awaiting a date.",
+      "noDateProposedYet": "No date proposed yet",
+      "nothingDueOrLate": "Nothing is due today or late.",
+      "nothingPublishedYet": "Nothing published yet.",
+      "nothingScheduled": "Nothing scheduled.",
+      "planning": "Planning",
+      "proposedDateValue": "Proposed: {{value}}",
+      "sectionAwaitingDate": "Awaiting a date",
+      "sectionDueOrLate": "Due today or late",
+      "sectionPublished": "Published",
+      "sectionScheduled": "Scheduled",
+      "selectThisProposal": "Select this proposal",
+      "valueSelected": "{{value}} selected",
+      "viewCalendar": "Calendar",
+      "viewSections": "Sections",
+      "viewTimeline": "Timeline"
+    },
     "Publications": {
       "allStatuses": "All statuses",
       "allTypes": "All types",
@@ -17017,10 +17038,8 @@
       "verdictReopen": "Reopened",
       "verdictRework": "Rework requested",
       "versionValue": "Version {{value}}",
-      "viewCalendar": "Calendar",
       "viewList": "List",
-      "viewReview": "Review",
-      "viewTimeline": "Timeline"
+      "viewReview": "Review"
     },
     "Responsibilities": {
       "addArea": "Add area",

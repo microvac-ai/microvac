@@ -26,11 +26,16 @@ function load(ui: Record<string, unknown>) {
 }
 
 const Publications = () => null;
+const Planning = () => null;
 const FileText = () => null;
+const Calendar = () => null;
 const ui = {
-  upstream: { Publications },
-  icons: { FileText },
-  i18n: { register: (_namespace: string, messages: { en: { nav: { publications: string } } }) => (key: string) => (key === "nav.publications" ? messages.en.nav.publications : key) },
+  upstream: { Publications, Planning },
+  icons: { FileText, Calendar },
+  i18n: {
+    register: (_namespace: string, messages: { en: { nav: { publications: string; planning: string } } }) => (key: string) =>
+      key === "nav.publications" ? messages.en.nav.publications : key === "nav.planning" ? messages.en.nav.planning : key,
+  },
   requireVersion: () => {},
 };
 
@@ -45,7 +50,7 @@ describe("publications client face", () => {
     const { face, ids, required } = load({ ...ui, requireVersion: (wanted: string) => void (range = wanted) });
     expect(ids).toEqual(["@microvac/plugin-publications"]);
     expect(new Set(required)).toEqual(new Set(["@microvac/ui"]));
-    expect(range).toBe("^1.11.0");
+    expect(range).toBe("^1.13.0");
     expect(face.name).toBe("@microvac/plugin-publications");
     expect([...face.inject]).toEqual(["pages"]);
   });
@@ -53,7 +58,7 @@ describe("publications client face", () => {
   it("provides the Publications page and a /publications sidebar entry, with no count of its own", () => {
     const provided: [string, Occupant][] = [];
     load(ui).face.apply({ pages: { provide: (slot, occupant) => (provided.push([slot, occupant]), () => {}) } });
-    expect(provided).toHaveLength(1);
+    expect(provided).toHaveLength(2);
     const [slot, occupant] = provided[0]!;
     expect(slot).toBe("publications");
     expect(occupant.id).toBe("@microvac/plugin-publications");
@@ -62,5 +67,17 @@ describe("publications client face", () => {
     expect(occupant.navigation?.icon).toBe(FileText);
     expect(occupant.navigation?.label()).toBe("Publications");
     expect("useCount" in occupant).toBe(false);
+  });
+
+  it("provides the Planning page and a /planning sidebar entry (MON-2118)", () => {
+    const provided: [string, Occupant][] = [];
+    load(ui).face.apply({ pages: { provide: (slot, occupant) => (provided.push([slot, occupant]), () => {}) } });
+    const [slot, occupant] = provided[1]!;
+    expect(slot).toBe("planning");
+    expect(occupant.id).toBe("@microvac/plugin-publications");
+    expect(occupant.component).toBe(Planning);
+    expect(occupant.navigation?.to).toBe("/planning");
+    expect(occupant.navigation?.icon).toBe(Calendar);
+    expect(occupant.navigation?.label()).toBe("Planning");
   });
 });

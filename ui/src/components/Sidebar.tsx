@@ -267,6 +267,12 @@ function ClassicSidebar({ children }: { children?: ReactNode }) {
           <PageNavEntry slot="publications" companyId={selectedCompanyId}>
             {(entry) => <SidebarNavItem to={entry.to} label={entry.label} iconNode={<entry.icon className="h-4 w-4" />} />}
           </PageNavEntry>
+          {/* Microvac: the Planification sidebar entry is the publications plugin's (MON-2118, tranche 3/3 of MON-2100). */}
+          <PageNavEntry slot="planning" companyId={selectedCompanyId}>
+            {(entry, count) => (
+              <SidebarNavItem to={entry.to} label={entry.label} iconNode={<entry.icon className="h-4 w-4" />} badge={count} badgeLabel={entry.label.toLowerCase()} />
+            )}
+          </PageNavEntry>
           {showCases ? (
             <SidebarNavItem to="/cases" label={T("components.Sidebar.cases")} icon={Layers} textBadge="beta" />
           ) : null}

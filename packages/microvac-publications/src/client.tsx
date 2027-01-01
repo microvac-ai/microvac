@@ -25,4 +25,14 @@ export function apply(ctx: PagesContext) {
     component: upstream.Publications,
     navigation: { label: () => t("nav.publications"), icon: icons.FileText, to: "/publications" },
   });
+  // MON-2118 (slice A of MON-2100, tranche 3/3): Planification is a separate
+  // page from Publications, same plugin (no new plugin: it is the same
+  // publications data, a different board view of it). The menu badge is a
+  // placeholder count here (items awaiting a date); slice B replaces it with
+  // the real advance-request count once /accept-advance's UI lands.
+  ctx.pages.provide("planning", {
+    id: name,
+    component: upstream.Planning,
+    navigation: { label: () => t("nav.planning"), icon: icons.Calendar, to: "/planning" },
+  });
 }
