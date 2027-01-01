@@ -698,6 +698,7 @@ vi.mock("../auth/better-auth.js", () => ({
 }));
 
 import { startServer } from "../index.ts";
+import * as hermesQuotaReadings from "../microvac/hermes-quota/readings.js";
 import { reconcileSafeNativeReplacements } from "../services/native-runtime/native-safe-replacement.js";
 import { EXECUTION_RECONCILIATION_INTERVAL_MS } from "../services/execution-control-deadline.js";
 
@@ -868,6 +869,17 @@ describe("startServer feedback export wiring", () => {
     } finally { vi.unstubAllEnvs(); }
   });
 
+
+  it("reconciles Hermes fleet profiles during server startup", async () => {
+    const reconcile = vi.spyOn(hermesQuotaReadings, "reconcileHermesFleetProfiles");
+    try {
+      await startServer();
+      expect(reconcile).toHaveBeenCalledOnce();
+      expect(reconcile).toHaveBeenCalledWith(createDbMock.mock.results[0]!.value);
+    } finally {
+      reconcile.mockRestore();
+    }
+  });
 
   it.each([false, true])("registers runner evidence independently from the backup scan (%s)", async enabled => {
     loadConfigMock.mockReturnValue(buildTestConfig({ nativeHarnessBackupExpirationEnabled: enabled }));

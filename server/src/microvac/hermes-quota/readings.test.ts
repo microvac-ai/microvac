@@ -19,9 +19,11 @@ vi.mock("./adapter.js", () => ({ hermesQuotaAdapter: null }));
 import type { HermesQuotaAdapter, HermesQuotaSnapshot } from "./adapter.js";
 import {
   hermesAgentQuotaReadings,
+  hermesQuotaReadFailure,
   hermesProviderForAgent,
   nextHermesQuotaPollAt,
   pollHermesQuotaReadings,
+  reconcileHermesFleetProfiles,
   quotaWindowKindForHermesWindow,
   recordHermesRunQuota,
   upsertHermesQuotaSnapshot,
@@ -115,7 +117,7 @@ describe("Hermes quota poll (ADR 0041)", () => {
     await makePolicy(companyB, "company", companyB, "quota_weekly", 60);
     expect(await nextHermesQuotaPollAt(db, 1_000)).toBe(1_000 + 5 * 60_000);
 
-    const fetchedAt = new Date();
+    const fetchedAt = new Date(Date.now() - 120_000);
     const { adapter, readSnapshot } = fakeAdapter((profile) => profile.hermesHome === home
       ? snapshot({
         fetchedAt,
@@ -151,44 +153,107 @@ describe("Hermes quota poll (ADR 0041)", () => {
     expect(rowsA.find((r) => r.windowKey === "5h")).toMatchObject({ usedPercent: 50, fetchedAt: later });
   });
 
-  it("reads a shared account once per pass and copies it to the other profiles, rotating the read profile", async () => {
+  it("reads each profile directly even when both previously used the same account", async () => {
     const companyId = await makeCompany();
-    const homes = [0, 1, 2].map(() => `/profiles/${randomUUID()}`);
-    for (const hermesHome of homes) await makeAgent(companyId, "hermes_local", { hermesHome, model: "claude-sonnet-5" });
-    await makePolicy(companyId, "company", companyId, "quota_5h", 70);
-    const accounts = (anthropic: number, error: string | null = null) => [
-      { provider: "anthropic", identity: "fp:shared", error, windows: error ? [] : [{ key: "5h", windowSec: 18_000, usedPercent: anthropic }] },
-      { provider: "openai-codex", identity: "codex:shared", windows: [{ key: "5h", windowSec: 18_000, usedPercent: 5 }] },
-    ];
-    const lastDirectReadAt = new Map<string, number>();
-    const read = (anthropic: number, error: string | null = null) =>
-      fakeAdapter((profile) => homes.includes(profile.hermesHome) ? snapshot({ fetchedAt: new Date(), accounts: accounts(anthropic, error) }) : null);
-    const readHomes = (calls: Array<[{ hermesHome: string }]>) => calls.map(([p]) => p.hermesHome).filter((h) => homes.includes(h));
+    const homes = [0, 1].map(() => `/profiles/${randomUUID()}`);
+    for (const hermesHome of homes) await makeAgent(companyId, "hermes_local", { hermesHome });
+    await makePolicy(companyId, "company", companyId, "quota_5h", 80);
+    const accounts = [{ provider: "anthropic", identity: "shared", windows: [{ key: "5h", windowSec: 18_000, usedPercent: 10 }] }];
+    for (const hermesHome of homes) {
+      await upsertHermesQuotaSnapshot(db, { companyId, hermesHome, source: "poll", snapshot: snapshot({ fetchedAt: new Date(Date.now() - 60_000), accounts }) });
+    }
+    const { adapter, readSnapshot } = fakeAdapter((profile) => homes.includes(profile.hermesHome) ? snapshot({ fetchedAt: new Date(), accounts }) : null);
+    await pollHermesQuotaReadings(db, adapter);
+    expect(readSnapshot.mock.calls.filter(([profile]) => homes.includes(profile.hermesHome))).toHaveLength(2);
+  });
 
-    // Unknown profiles are all read directly once: nothing tells yet which account they use.
-    const first = read(10);
-    await pollHermesQuotaReadings(db, first.adapter, new Date(), { lastDirectReadAt });
-    expect(readHomes(first.readSnapshot.mock.calls).sort()).toEqual([...homes].sort());
+  it("reconciles idle profiles without a quota policy and honors shared-profile opt-outs", async () => {
+    const companyId = await makeCompany();
+    const idle = `/profiles/${randomUUID()}`;
+    const shared = `/profiles/${randomUUID()}`;
+    await makeAgent(companyId, "hermes_local", { hermesHome: idle });
+    await makeAgent(companyId, "hermes_local", { hermesHome: shared });
+    await makeAgent(companyId, "hermes_local", { hermesHome: shared, fleetSkills: false });
+    const { adapter } = fakeAdapter();
+    const ensureProfile = vi.fn(async (_config: Record<string, unknown>, _profile: { hermesHome: string; hermesCommand: string }) => {});
+    adapter.ensureProfile = ensureProfile;
+    await reconcileHermesFleetProfiles(db, adapter);
+    const homes = ensureProfile.mock.calls.map((call) => (call[1] as { hermesHome: string }).hermesHome);
+    expect(homes).toContain(idle);
+    expect(homes).not.toContain(shared);
+  });
 
-    // Then one read per account per pass; the other profiles get a copy of it.
-    const second = read(20);
-    await pollHermesQuotaReadings(db, second.adapter, new Date(), { lastDirectReadAt });
-    const secondRead = readHomes(second.readSnapshot.mock.calls);
-    expect(secondRead).toHaveLength(1);
-    const rows = await db.select().from(hermesQuotaReadings).where(and(eq(hermesQuotaReadings.companyId, companyId), eq(hermesQuotaReadings.provider, "anthropic")));
-    expect(rows).toHaveLength(3);
-    expect(rows.map((r) => r.usedPercent)).toEqual([20, 20, 20]);
+  it("repairs a broken plugin link before reading a profile", async () => {
+    const fs = await import("node:fs/promises");
+    const path = await import("node:path");
+    const os = await import("node:os");
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "quota-link-"));
+    try {
+      const home = path.join(root, "profile");
+      const old = path.join(root, "old", "microvac-guard");
+      const link = path.join(home, "plugins", "microvac-guard");
+      await fs.mkdir(old, { recursive: true });
+      await fs.mkdir(path.dirname(link), { recursive: true });
+      await fs.symlink(old, link);
+      await fs.rm(path.join(root, "old"), { recursive: true });
+      const companyId = await makeCompany();
+      const agent = await makeAgent(companyId, "hermes_local", { hermesHome: home });
+      await makePolicy(companyId, "agent", agent.id, "quota_5h", 80);
+      const { adapter } = fakeAdapter();
+      adapter.readSnapshot = vi.fn(async (profile) => {
+        if (profile.hermesHome !== home) return null;
+        expect((await fs.stat(link)).isDirectory()).toBe(true);
+        return snapshot({ fetchedAt: new Date(), accounts: [] });
+      });
+      const { ensureFleetLinks } = await import("@paperclipai/hermes-paperclip-adapter/server");
+      Object.assign(adapter, { ensureProfile: (config: Record<string, unknown>, profile: { hermesHome: string }) => profile.hermesHome === home ? ensureFleetLinks(config, profile.hermesHome) : Promise.resolve([]) });
+      await pollHermesQuotaReadings(db, adapter);
+      expect((await fs.stat(link)).isDirectory()).toBe(true);
+    } finally {
+      await fs.rm(root, { recursive: true, force: true });
+    }
+  });
 
-    // A rate-limited account is not retried on the other profiles in the same pass.
-    const third = read(0, "Rate limited; retry after in 3m");
-    await pollHermesQuotaReadings(db, third.adapter, new Date(), { lastDirectReadAt });
-    const thirdRead = readHomes(third.readSnapshot.mock.calls);
-    expect(thirdRead).toHaveLength(1);
-    // The profile read is the one read least recently, so every profile is read in turn.
-    expect(thirdRead[0]).not.toBe(secondRead[0]);
-    const fourth = read(30);
-    await pollHermesQuotaReadings(db, fourth.adapter, new Date(), { lastDirectReadAt });
-    expect(new Set([secondRead[0], thirdRead[0], ...readHomes(fourth.readSnapshot.mock.calls)]).size).toBe(3);
+  it("uses each account's measurement time when a snapshot mixes cached and fresh readings", async () => {
+    const companyId = await makeCompany();
+    const hermesHome = `/profiles/${randomUUID()}`;
+    const now = new Date();
+    const earlier = new Date(now.getTime() - 60_000);
+    const stale = new Date(now.getTime() - 120_000);
+    const accounts = (usedPercent: number) => ["cached", "fresh"].map((identity) => ({
+      provider: "anthropic", identity, windows: [{ key: "5h", windowSec: 18_000, usedPercent }],
+    }));
+    await upsertHermesQuotaSnapshot(db, { companyId, hermesHome, source: "poll", snapshot: snapshot({ fetchedAt: earlier, accounts: accounts(30) }) });
+    const mixed = snapshot({ fetchedAt: now, accounts: accounts(90) });
+    mixed.accounts = mixed.accounts.map((account) => ({
+      ...account, fetchedAt: account.identity === "cached" ? stale.toISOString() : now.toISOString(),
+    }));
+    await upsertHermesQuotaSnapshot(db, { companyId, hermesHome, source: "run", snapshot: mixed });
+    const rows = await db.select().from(hermesQuotaReadings).where(eq(hermesQuotaReadings.companyId, companyId));
+    expect(rows.find((row) => row.identity === "cached")).toMatchObject({ usedPercent: 30, fetchedAt: earlier });
+    expect(rows.find((row) => row.identity === "fresh")).toMatchObject({ usedPercent: 90, fetchedAt: now });
+  });
+
+  it("does not invent a measurement time when a snapshot timestamp is invalid", async () => {
+    const companyId = await makeCompany();
+    const hermesHome = `/profiles/${randomUUID()}`;
+    const now = new Date();
+    const reading = snapshot({ fetchedAt: now, accounts: [{ provider: "anthropic", identity: "account", windows: [{ key: "5h", windowSec: 18_000, usedPercent: 10 }] }] });
+    reading.fetchedAt = "invalid";
+    await upsertHermesQuotaSnapshot(db, { companyId, hermesHome, source: "poll", snapshot: reading, now });
+    expect(await db.select().from(hermesQuotaReadings).where(eq(hermesQuotaReadings.companyId, companyId))).toHaveLength(0);
+  });
+
+  it("rejects future-dated account readings instead of extending their freshness", async () => {
+    const companyId = await makeCompany();
+    const hermesHome = `/profiles/${randomUUID()}`;
+    const now = new Date();
+    const future = new Date(now.getTime() + 3_600_000);
+    const reading = snapshot({ fetchedAt: now, accounts: [{ provider: "anthropic", identity: "account", windows: [{ key: "5h", windowSec: 18_000, usedPercent: 10 }] }] });
+    reading.accounts[0]!.fetchedAt = future.toISOString();
+    await upsertHermesQuotaSnapshot(db, { companyId, hermesHome, source: "poll", snapshot: reading, now });
+    const rows = await db.select().from(hermesQuotaReadings).where(eq(hermesQuotaReadings.companyId, companyId));
+    expect(rows).toHaveLength(0);
   });
 
   it("never lets an older snapshot overwrite a newer reading", async () => {
@@ -245,8 +310,8 @@ describe("quota budget admission for hermes_local agents (ADR 0041)", () => {
     const run = await seedRun(agent.companyId, agent.id);
     const deps = makeDeps(hermesQuota);
     const deferred = await createQuotaBudgetWait(db, deps as never).deferRunForQuotaBudget(run, agent, { resumingAdmittedRun: false, conversation: false });
-    const call = deps.setRunStatusIfRunning.mock.calls[0] as unknown as [string, string, { resultJson: { quotaBudgetWait: Record<string, unknown> } }] | undefined;
-    return { deferred, wait: call?.[2].resultJson.quotaBudgetWait ?? null };
+    const call = deps.setRunStatusIfRunning.mock.calls[0] as unknown as [string, string, { error: string; resultJson: { quotaBudgetWait: Record<string, unknown> } }] | undefined;
+    return { deferred, wait: call?.[2].resultJson.quotaBudgetWait ?? null, error: call?.[2].error ?? null };
   }
 
   async function hermesFixture(threshold: number) {
@@ -285,6 +350,37 @@ describe("quota budget admission for hermes_local agents (ADR 0041)", () => {
     // 14 minutes old is still fresh (the AI connection collector's 10 minutes does not apply).
     await upsertHermesQuotaSnapshot(db, { companyId, hermesHome, source: "poll", snapshot: reading("openai-codex", 10, new Date(Date.now() - 14 * 60_000), new Date(Date.now() + 3_600_000)) });
     expect((await admit(agentId, adapter)).deferred).toBe(false);
+  });
+
+  it("holds on an existing future-dated reading and recovers after a valid reading", async () => {
+    const { adapter } = fakeAdapter();
+    const { companyId, hermesHome, agentId } = await hermesFixture(70);
+    const resetsAt = new Date(Date.now() + 3_600_000);
+    await upsertHermesQuotaSnapshot(db, { companyId, hermesHome, source: "poll", snapshot: reading("openai-codex", 10, new Date(), resetsAt) });
+    await db.update(hermesQuotaReadings).set({ fetchedAt: new Date(Date.now() + 3_600_000) }).where(eq(hermesQuotaReadings.companyId, companyId));
+    expect((await admit(agentId, adapter)).deferred).toBe(true);
+    await upsertHermesQuotaSnapshot(db, { companyId, hermesHome, source: "poll", snapshot: reading("openai-codex", 10, new Date(), resetsAt) });
+    expect((await admit(agentId, adapter)).deferred).toBe(false);
+  });
+
+  it("reports an account read failure only for the affected provider at admission", async () => {
+    const companyId = await makeCompany();
+    const hermesHome = `/profiles/${randomUUID()}`;
+    const anthropic = await makeAgent(companyId, "hermes_local", { hermesHome, provider: "anthropic" });
+    const codex = await makeAgent(companyId, "hermes_local", { hermesHome, provider: "openai-codex" });
+    await makePolicy(companyId, "company", companyId, "quota_5h", 70);
+    const { adapter } = fakeAdapter((profile) => profile.hermesHome === hermesHome ? snapshot({ fetchedAt: new Date(), accounts: [
+      { provider: "anthropic", identity: "a", error: "private provider detail" },
+    ] }) : null);
+    await pollHermesQuotaReadings(db, adapter);
+    const failed = await admit(anthropic.id, adapter);
+    const missing = await admit(codex.id, adapter);
+    expect(failed.deferred).toBe(true);
+    expect(missing.deferred).toBe(true);
+    expect(failed.error).toContain("an account quota request failed");
+    expect(failed.error).not.toContain("private provider detail");
+    expect(missing.error).toContain("no reading from Hermes");
+    expect(missing.error).not.toContain("an account quota request failed");
   });
 
   it("holds when the only reading is for another provider or another profile", async () => {
