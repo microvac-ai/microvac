@@ -191,6 +191,15 @@ describe("two commits", () => {
     assert.deepEqual((await collect(head, head)).behaviours[0].after.results, [1, 2, 3]);
   });
 
+  test("a private function can run, and a service file without its imports that have an effect", async () => {
+    const head = commit({
+      "src/logger.ts": 'throw new Error("no logger"); export const logger = { info: (_: string) => {} };',
+      "src/rule.ts": 'import { logger } from "./logger.js";\nfunction double(n: number) { return n * 2; }\nexport const service = () => logger.info("x");',
+    });
+    const { behaviours: [result] } = await collect(head, head);
+    assert.deepEqual([result.after.results, result.after.onlyUsedImports], [[2, 4, 6], true]);
+  });
+
   test("an exception is a result, and the clock is the same for both versions", async () => {
     const head = commit(rule('if (n === 2) throw new Error("no"); return Date.now();', ""));
     const { behaviours: [result] } = await collect(head, head);

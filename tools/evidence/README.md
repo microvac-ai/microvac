@@ -40,7 +40,7 @@ A case file holds the inputs and the drawing. It **never holds a result**: an un
 ```
 
 - `modules`: the path of the file. If the file moved, give both paths: each version uses the first path that it has.
-- `functions`: exported functions. Several functions receive the same arguments, and their results are shown together.
+- `functions`: functions of this file, exported or not. Several functions receive the same arguments, and their results are shown together.
 - `axes` and `args`: the tool runs every combination of the values. Put the values of an axis in their natural order. Instead, `cases` gives a list of `{ "label", "args" }`.
 - `draw.as`: `symbols` (one character for each case, along one axis), `curve` (a number along one axis) or `table`. `legend` is optional: it gives a character and a meaning to a result.
 - `now`: the date that the code sees. The default is 2026-01-15.
@@ -71,8 +71,9 @@ The JSON has `"format": "microvac-evidence"` and `"version": 1`. Increase the ve
 
 ## Limits
 
-- The function must be exported, and its arguments must be data. A callback, a database or a screen is not possible.
+- The arguments of the function must be data. A callback, a database or a screen is not possible.
 - The comparison sees **which** cases change, not if the new result is the announced one. A person judges that.
 - `import.meta.env` of Vite is empty.
+- If a file does not load alone, the tool tries again without the imports that the functions do not use. The JSON then says `"onlyUsedImports": true`.
 - Packages that are not in the workspace come from the current install, for both versions.
 - The process has no secret in its environment and cannot write files. Node 24 cannot block the network.
