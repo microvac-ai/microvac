@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { readFileSync, readdirSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { listRouteFiles, ROUTES_DIR } from "./helpers/route-sources.js";
 
 /**
  * Static guard against the cross-tenant existence oracle.
@@ -20,14 +20,12 @@ import { fileURLToPath } from "node:url";
  *     }
  *     assertCompanyAccess(req, issue.companyId); // write paths only
  *
- * This test scans every route file and fails when it finds an
+ * This test scans every route file, also in subfolders, and fails when it finds an
  * `assertCompanyAccess(req, <resource>.companyId)` call that is not preceded
  * by a `hasCompanyAccess(req, <resource>.companyId)` gate. Sites where the
  * companyId comes from request input (params/body) rather than a looked-up
  * resource carry no oracle and belong on the allowlist below.
  */
-
-const ROUTES_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "routes");
 
 // "<file>:<variable>" call sites where the companyId is request input, not a
 // discovered resource — no existence oracle to close. Add new entries only
@@ -41,7 +39,7 @@ const GATE_LOOKBACK_LINES = 12;
 
 function findUngatedSites() {
   const ungated: string[] = [];
-  for (const file of readdirSync(ROUTES_DIR).filter((name) => name.endsWith(".ts"))) {
+  for (const file of listRouteFiles()) {
     if (file === "authz.ts") continue;
     const lines = readFileSync(join(ROUTES_DIR, file), "utf8").split("\n");
     lines.forEach((line, index) => {
