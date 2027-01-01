@@ -1,3 +1,43 @@
+# [0.2.0-rc.157](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.156...microvac-v0.2.0-rc.157) (2027-01-01)
+
+
+### Bug Fixes
+
+* **hermes:** avoid concurrent fleet temporary file collisions ([79d912e](https://github.com/microvac-ai/microvac/commit/79d912ec76b75907ac188fc491085a9316c76273))
+* **hermes:** fail identity probe on capability lookup error ([0c5cd1c](https://github.com/microvac-ai/microvac/commit/0c5cd1c076928e49be6bcf44a051f9568f48a442))
+* **hermes:** match current quota identities during poll ([33bf57d](https://github.com/microvac-ai/microvac/commit/33bf57d34c698629a4633a74e4ff41867df3ffd2))
+* **hermes:** port the agent_wip_limit lesson into paperclip-run-diagnostics ([6eb2685](https://github.com/microvac-ai/microvac/commit/6eb268520809d66e2c7edb5d9d6b8a881f8b1224))
+* **hermes:** preserve cached quota measurement timestamps ([62edce3](https://github.com/microvac-ai/microvac/commit/62edce3000f50b33ff07a1b40843a0a5c14cc144))
+* **hermes:** preserve per-account quota reading times ([d8fbee3](https://github.com/microvac-ai/microvac/commit/d8fbee3ca5eb8542831a422526cc42e252ab97bc))
+* **hermes:** prevent quota cache timestamp regressions ([3c810b8](https://github.com/microvac-ai/microvac/commit/3c810b8c0a2bab7ed0f18f83877d747da3604379))
+* **hermes:** read quota directly when identity probe fails ([3ff56ea](https://github.com/microvac-ai/microvac/commit/3ff56ea34516e559eaac1ee202e8441654c9f008))
+* **hermes:** read quota profiles directly ([0faa4c5](https://github.com/microvac-ai/microvac/commit/0faa4c572c8815575e3964caf001cee92c841472))
+* **hermes:** reconcile fleet links before quota polling ([3ec4722](https://github.com/microvac-ai/microvac/commit/3ec4722a0dc00e4b11b41660cd2ad79bfb4ac589))
+* **hermes:** recover from future quota readings ([1fcd118](https://github.com/microvac-ai/microvac/commit/1fcd1185029e5b6762532f5c9dee08b254825740))
+* **hermes:** reject future quota readings ([d2c3349](https://github.com/microvac-ai/microvac/commit/d2c33496dacfd4b81897852403dd1cfc19b9d5c6))
+* **hermes:** reject identity probe when pool is unreadable ([29f1ba6](https://github.com/microvac-ai/microvac/commit/29f1ba6850deac5a956aa8c8b6c2b30635393a6b))
+* **hermes:** reject incomplete anthropic identity inventory ([f42559b](https://github.com/microvac-ai/microvac/commit/f42559b7c41033f1ced74a99e38f17e4a87308ac))
+* **hermes:** reject missing pooled identity tokens ([06f4a2d](https://github.com/microvac-ai/microvac/commit/06f4a2d58274f56805dd4e78e540517ed0760069))
+* **hermes:** reject quota snapshots without valid time ([9d22d20](https://github.com/microvac-ai/microvac/commit/9d22d206ab409f5fb1e4439a41e5a46f2b785fea))
+* **hermes:** reject unreadable ambient identity credentials ([e01a90b](https://github.com/microvac-ai/microvac/commit/e01a90bd376254a00da8a2d086cc00718d9b10f0))
+* **hermes:** reject unreadable pooled identity entries ([5dcaaac](https://github.com/microvac-ai/microvac/commit/5dcaaacb8dc851f53690fed50fe5346fb6581828))
+* **hermes:** reject unresolved identity provider ([029489d](https://github.com/microvac-ai/microvac/commit/029489da3859d6a558896633579915f2c6bece27))
+* **hermes:** report account quota failures at admission ([a311727](https://github.com/microvac-ai/microvac/commit/a3117278d922164bd9aeecc70b37fac5a5312b56))
+* **hermes:** report quota command failures at admission ([32e13fb](https://github.com/microvac-ai/microvac/commit/32e13fba8e13ef2796ce12a3d3458a334db99907))
+* **hermes:** require current identity proof before sharing quota ([617e3a4](https://github.com/microvac-ai/microvac/commit/617e3a4bfd7e880d2c858ac37e87aa307261edab))
+* **hermes:** retain successful duplicate quota reading ([f92d8e1](https://github.com/microvac-ai/microvac/commit/f92d8e13fd34985c3c496bc7a1aa0a0e29245504))
+* **hermes:** retry profiles after invalid quota readings ([2c26615](https://github.com/microvac-ai/microvac/commit/2c26615f2733b33edca13828bde37e4633c241a5))
+* **hermes:** reuse bounded quota cache on read exception ([840f7fe](https://github.com/microvac-ai/microvac/commit/840f7fea208cd1dc0daeebdb62bb858f4aee1371))
+* **hermes:** scope quota failure diagnostics to provider ([1a4fdfd](https://github.com/microvac-ai/microvac/commit/1a4fdfd9c32cd90798efaa6aa003ffbd9601ba9f))
+* **hermes:** share successful readings after poll errors ([74642ed](https://github.com/microvac-ai/microvac/commit/74642ed56d2dfae7c21d8d5dea1c95b9cb9c96bb))
+
+
+### Features
+
+* **hermes:** expose current quota credential identities ([603e812](https://github.com/microvac-ai/microvac/commit/603e8125437db5f7386acaf0bfc412b7615108eb))
+* **hermes:** expose identity probe to quota server ([e135dda](https://github.com/microvac-ai/microvac/commit/e135dda997d1d7eb3725ce8ce86a0b764745a9a4))
+* **hermes:** read current quota identities via adapter ([409c88d](https://github.com/microvac-ai/microvac/commit/409c88dbaa58943b22f5ec6451095eab506170a7))
+
 # [0.2.0-rc.156](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.155...microvac-v0.2.0-rc.156) (2027-01-01)
 
 
