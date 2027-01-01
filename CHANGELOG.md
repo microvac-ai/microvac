@@ -1,3 +1,15 @@
+# [0.2.0-rc.159](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.158...microvac-v0.2.0-rc.159) (2027-01-01)
+
+
+### Bug Fixes
+
+* **publications:** explicit Europe/Paris time, not browser zone (MON-2211-1) ([#528](https://github.com/microvac-ai/microvac/issues/528)) ([68f7d7f](https://github.com/microvac-ai/microvac/commit/68f7d7f3f14f4996b92db15fec4274610d2f0297))
+
+
+### Features
+
+* cancel and restore planned publications ([9dfc9f1](https://github.com/microvac-ai/microvac/commit/9dfc9f1f6d91d3ac721bbf816b1cf238a3c30a3d))
+
 # [0.2.0-rc.158](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.157...microvac-v0.2.0-rc.158) (2027-01-01)
 
 
