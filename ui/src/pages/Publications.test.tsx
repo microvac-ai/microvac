@@ -371,7 +371,9 @@ describe("Publications", () => {
     await act(async () => { planButtons[planButtons.length - 1]?.dispatchEvent(new MouseEvent("click", { bubbles: true })); });
     await flushReact();
 
-    expect(planMock).toHaveBeenCalledWith("company-1", "pub-1", 1, new Date("2027-03-01T10:00").toISOString());
+    // 2027-03-01 is winter (CET, UTC+1): DST only starts on the last Sunday of March.
+    // The value is interpreted as explicit Europe/Paris time (MON-2118), not the test runner's zone.
+    expect(planMock).toHaveBeenCalledWith("company-1", "pub-1", 1, "2027-03-01T09:00:00.000Z");
 
     await act(async () => root.unmount());
   });
