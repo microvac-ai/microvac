@@ -1,3 +1,18 @@
+# [0.2.0-rc.158](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.157...microvac-v0.2.0-rc.158) (2027-01-01)
+
+
+### Bug Fixes
+
+* **hermes:** restore quota repair after rc revert ([8ae9f81](https://github.com/microvac-ai/microvac/commit/8ae9f81ab6da22a9cd0cb736768e7dc7e2cb4fc5))
+* **hermes:** run fleet reconciliation in startup background ([4f979ee](https://github.com/microvac-ai/microvac/commit/4f979eed5585e89045dd101cfb0d1f0ce5d21513))
+
+
+### Features
+
+* **publications:** add cancel/restore to the content-stage model ([f0a8c14](https://github.com/microvac-ai/microvac/commit/f0a8c1433392c9cf7786b73e243af75eb469329c))
+* **publications:** cancel and restore planned content ([a930eb6](https://github.com/microvac-ai/microvac/commit/a930eb652710c5841d1d3fef81de1647c4c5dae9))
+* **ui:** add the Planification page skeleton ([#524](https://github.com/microvac-ai/microvac/issues/524)) ([404426c](https://github.com/microvac-ai/microvac/commit/404426ca679f70969361bde602d3bd8bee22b834))
+
 # [0.2.0-rc.157](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.156...microvac-v0.2.0-rc.157) (2027-01-01)
 
 
