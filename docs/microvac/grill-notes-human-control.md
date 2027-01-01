@@ -127,4 +127,8 @@ Answers:
 - The success criterion is about following the work, and the pilot is about trust: the pilot cannot move the criterion. In Hermes he asked "where are we" 4 times in a month; at work he says 3 or 4 times a day.
 - Written as proposed: ADR 0046 (evidence from CI) and ADR 0047 (macro view by subject).
 
-Open: the order of the work. Recommended: replay, and the local version for work, before the Microvac home page. The local version is small, goes where the problem is, and tests the grouping by subject.
+## Go (2027-01-02)
+
+- Order chosen by Antoine: replay and Microvac home page first, then the local version for work. The recommendation was the local version before the home page.
+- Microvac: everything advances alone, **except a surprise about money, security or data**, which waits for him.
+- ADR 0046 and ADR 0047 are accepted.

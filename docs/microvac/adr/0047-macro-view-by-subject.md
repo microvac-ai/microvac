@@ -1,6 +1,6 @@
 # 47. The macro view shows subjects
 
-- Status: proposed
+- Status: accepted
 - Date: 2027-01-02
 - Amends: ADR 0035 and ADR 0040 (content of the home page)
 - Notes: `docs/microvac/grill-notes-human-control.md`

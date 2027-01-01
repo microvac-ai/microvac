@@ -1,6 +1,6 @@
 # 46. Evidence from CI: show behaviour before and after
 
-- Status: proposed
+- Status: accepted
 - Date: 2027-01-02
 - Notes: `docs/microvac/grill-notes-human-control.md`
 
@@ -23,7 +23,7 @@ Agents write most of the code, and they also write the tests. In the 7 days befo
 | Mode | Merge into `rc` | What the person does |
 | --- | --- | --- |
 | `before` | Waits until the person accepts the evidence | Accepts or refuses |
-| `after` (default, as today) | Happens alone when CI is green, surprises included | Sees the evidence, surprises first, and can ask for a correction later |
+| `after` (default, as today) | Happens alone when CI is green. Exception: a surprise in a risk zone waits | Sees the evidence, surprises first, and can ask for a correction later. Accepts or refuses the surprises in a risk zone |
 
 Microvac uses `after`.
 
@@ -49,7 +49,7 @@ The commit title announced this change, so there is no surprise. Both versions w
 - In this first replay, the author of the replay knew the code. Decision 4 is not tested yet.
 - A case that nobody chose stays invisible. Evidence does not replace the proofs of ADR 0045.
 - The repository is public, and so are the files of its CI runs. The cases must hold no private data.
-- In the `after` mode, a surprise in a risk zone is already in `rc` when the person sees it.
+- In the `after` mode, an announced change in a risk zone merges alone, and so does a surprise outside the risk zones.
 
 ## Alternatives
 
