@@ -827,6 +827,39 @@ describeEmbeddedPostgres("publications routes", () => {
     expect(confirmed).toMatchObject({ scheduledAt: "2027-01-12T09:00:00.000Z", requestedScheduledAt: null });
   });
 
+  it("only lets humans cancel and restore a planned publication without retaining dates", async () => {
+    const { companyId, agentId } = await seedCompany();
+    const other = await seedCompany("Other Co");
+    const agent = app(agentActor(companyId, agentId));
+    const board = app(boardActor(companyId));
+    const base = `/api/companies/${companyId}/publications`;
+    const created = (await request(agent).post(base).send({ type: "linkedin_text", content: { text: "t" } }).expect(201)).body;
+    await request(board).post(`${base}/${created.id}/cancel`).send({ expectedVersion: created.version }).expect(422);
+    const proposed = (await request(agent).post(`${base}/${created.id}/propose-date`).send({ expectedVersion: created.version, proposedAt: "2099-01-10T09:00:00Z" }).expect(200)).body;
+    const started = (await request(agent).post(`${base}/${created.id}/start-validation`).send({ expectedVersion: proposed.version }).expect(200)).body;
+    const approved = (await request(board).post(`${base}/${created.id}/approve`).send({ expectedVersion: started.version }).expect(200)).body;
+    const planned = (await request(board).post(`${base}/${created.id}/plan`).send({ expectedVersion: approved.version, scheduledAt: "2099-02-01T09:00:00Z" }).expect(200)).body;
+    const advance = (await request(agent).patch(`${base}/${created.id}/schedule`).send({ expectedVersion: planned.version, scheduledAt: "2099-01-15T09:00:00Z" }).expect(200)).body;
+    const cancel = `${base}/${created.id}/cancel`;
+    await request(agent).post(cancel).send({ expectedVersion: advance.version }).expect(403);
+    await request(app(boardActor(other.companyId))).post(`/api/companies/${other.companyId}/publications/${created.id}/cancel`).send({ expectedVersion: advance.version }).expect(404);
+    await request(board).post(cancel).send({ expectedVersion: planned.version }).expect(409);
+    const cancelled = (await request(board).post(cancel).send({ expectedVersion: advance.version }).expect(200)).body;
+    expect(cancelled).toMatchObject({ status: "cancelled", scheduledAt: null, proposedAt: null, requestedScheduledAt: null, stageApprovals: approved.stageApprovals, version: advance.version + 1 });
+    const restore = `${base}/${created.id}/restore`;
+    await request(agent).post(restore).send({ expectedVersion: cancelled.version }).expect(403);
+    await request(app(boardActor(other.companyId))).post(`/api/companies/${other.companyId}/publications/${created.id}/restore`).send({ expectedVersion: cancelled.version }).expect(404);
+    await request(board).post(restore).send({ expectedVersion: advance.version }).expect(409);
+    const attempts = await Promise.all([
+      request(board).post(restore).send({ expectedVersion: cancelled.version }),
+      request(board).post(restore).send({ expectedVersion: cancelled.version }),
+    ]);
+    expect(attempts.map((response) => response.status).sort()).toEqual([200, 409]);
+    const restored = attempts.find((response) => response.status === 200)!.body;
+    expect(restored).toMatchObject({ status: "send_authorization", scheduledAt: null, proposedAt: null, requestedScheduledAt: null, stageApprovals: approved.stageApprovals });
+    await request(board).post(restore).send({ expectedVersion: restored.version }).expect(422);
+  });
+
   it("lets only a human accept an outstanding advance at the expected version", async () => {
     const { companyId, agentId } = await seedCompany();
     const agent = app(agentActor(companyId, agentId));

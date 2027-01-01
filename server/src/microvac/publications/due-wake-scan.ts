@@ -1,4 +1,5 @@
-import { issues, type Db } from "@paperclipai/db";
+import { issues, publications, type Db } from "@paperclipai/db";
+import { and, eq } from "drizzle-orm";
 import { logger } from "../../middleware/logger.js";
 import type { createDeliveryWorkCoordinator } from "../../services/delivery-work-coordinator.js";
 import { DELIVERY_QUEUES } from "../../services/delivery-work-notifications.js";
@@ -31,10 +32,10 @@ export function registerPublicationsDueWakeScan(
 ) {
   const service = publicationsService(db);
 
-  async function insertWakeIssue(publication: Awaited<ReturnType<typeof service.listDue>>[number]) {
+  async function insertWakeIssue(txDb: Db, publication: Awaited<ReturnType<typeof service.listDue>>[number]) {
     const wakeIssue = buildPublicationDueWakeIssue(publication);
     if (!wakeIssue) return false;
-    const [inserted] = await db.insert(issues).values(wakeIssue).onConflictDoNothing().returning({ id: issues.id });
+    const [inserted] = await txDb.insert(issues).values(wakeIssue).onConflictDoNothing().returning({ id: issues.id });
     if (inserted) logger.info({ companyId: publication.companyId, publicationId: publication.id, issueId: inserted.id },
       "publication due: real wake issue created");
     return Boolean(inserted);
@@ -55,8 +56,13 @@ export function registerPublicationsDueWakeScan(
     check: async (entry) => {
       // Re-read the publication fresh: it may have been sent, rescheduled, or
       // cancelled since `load()` ran this pass.
-      const [publication] = (await service.listDue(entry.companyId)).filter((row) => row.id === entry.id);
-      if (publication) await insertWakeIssue(publication);
+      await db.transaction(async (tx) => {
+        const txDb = tx as unknown as Db;
+        await txDb.select({ id: publications.id }).from(publications)
+          .where(and(eq(publications.id, entry.id), eq(publications.companyId, entry.companyId))).for("update");
+        const [publication] = (await publicationsService(txDb).listDue(entry.companyId)).filter((row) => row.id === entry.id);
+        if (publication) await insertWakeIssue(txDb, publication);
+      });
       // One-shot: the next reconstruction pass (scanIntervalMs) re-discovers
       // this publication through listDue/listAllDue if it is still due, and
       // the unique index keeps a repeat insert a no-op.

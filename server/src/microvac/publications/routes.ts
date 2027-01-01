@@ -163,6 +163,17 @@ export function publicationsRoutes(db: Db, deps: { authorTaskWake?: PublicationA
     }));
   });
 
+  for (const action of ["cancel", "restore"] as const) {
+    router.post(`/companies/:companyId/publications/:id/${action}`, validate(expectedVersionBodySchema), async (req, res) => {
+      const companyId = req.params.companyId as string;
+      assertCompanyAccess(req, companyId);
+      res.json(await svc.changeCancellation({
+        companyId, id: req.params.id as string, expectedVersion: req.body.expectedVersion,
+        actor: mutationActor(req), cancel: action === "cancel",
+      }));
+    });
+  }
+
   router.post("/companies/:companyId/publications/:id/propose-date", validate(proposePublicationDateSchema), async (req, res) => {
     const companyId = req.params.companyId as string;
     assertCompanyAccess(req, companyId);
