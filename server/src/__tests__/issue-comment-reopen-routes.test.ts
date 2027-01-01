@@ -3,6 +3,7 @@ import request from "supertest";
 import { getTableName, type SQL } from "drizzle-orm";
 import { PgDialect } from "drizzle-orm/pg-core";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { LOW_TRUST_REVIEW_PRESET } from "@paperclipai/shared";
 import { HttpError, unprocessable } from "../errors.js";
 import { normalizeIssueExecutionPolicy } from "../services/issue-execution-policy.js";
 import { issueRoutes } from "../routes/issues.js";
@@ -28,6 +29,8 @@ const mockIssueService = vi.hoisted(() => ({
   unblockReadyDependentsWithoutAssignee: vi.fn(async () => []),
   getWakeableParentAfterChildCompletion: vi.fn(),
   getRelationSummaries: vi.fn(),
+  addStopRelayCommentIfNeeded: vi.fn(async (): Promise<unknown> => null),
+  listReviewAttention: vi.fn(async (): Promise<Map<string, unknown>> => new Map()),
 }));
 
 const mockAccessService = vi.hoisted(() => ({
@@ -97,10 +100,12 @@ const mockDbSelect = vi.hoisted(() =>
 );
 const mockDb = vi.hoisted(() => ({
   select: mockDbSelect,
+  update: vi.fn(() => ({ set: () => ({ where: async () => undefined }) })),
   transaction: vi.fn(async (fn: (tx: typeof mockTx) => Promise<unknown>) =>
     fn(mockTx),
   ),
 }));
+const mockCompleteTestRun = vi.hoisted(() => vi.fn(async (): Promise<unknown> => null));
 const mockFeedbackService = vi.hoisted(() => ({
   listIssueVotesForUser: vi.fn(async () => []),
   saveIssueVote: vi.fn(async () => ({
@@ -220,7 +225,7 @@ vi.mock("../services/index.js", () => ({
   accessService: () => mockAccessService,
   agentService: () => mockAgentService,
   companySkillService: () => ({
-    completeTestRunForIssue: vi.fn(async () => null),
+    completeTestRunForIssue: mockCompleteTestRun,
   }),
   documentAnnotationService: () => ({
     remapOpenThreadsForDocument: async () => [],
@@ -4238,6 +4243,277 @@ describe("issue comment reopen routes", () => {
       expect(mockHeartbeatService.wakeup.mock.calls.map(([agentId, wakeup]) => [agentId, wakeup.reason])).toEqual([
         [dependentAgentId, "issue_blockers_resolved"],
         [parentAgentId, "issue_children_completed"],
+      ]);
+    });
+  });
+
+  describe("change a task: refusals and follow-up work", () => {
+    const issueId = "11111111-1111-4111-8111-111111111111";
+    const assigneeId = "22222222-2222-4222-8222-222222222222";
+    const otherAgentId = "33333333-3333-4333-8333-333333333333";
+    const activeRun = { id: "run-active", companyId: "company-1", agentId: assigneeId, status: "running", contextSnapshot: { issueId } };
+    const patch = async (body: Record<string, unknown>, actor?: Record<string, unknown>) =>
+      request(await installActor(createApp(), actor)).patch(`/api/issues/${issueId}`).send(body);
+    const logged = (action: string) =>
+      (mockLogActivity.mock.calls as unknown as Array<[unknown, { action: string; details: Record<string, unknown> }]>)
+        .map(([, entry]) => entry).filter((entry) => entry.action === action);
+
+    function givenIssue(status: Parameters<typeof makeIssue>[0], overrides: Record<string, unknown> = {}) {
+      const issue = { ...makeIssue(status), ...overrides };
+      mockIssueService.getById.mockImplementation(async (id?: string) => (id === undefined || id === issueId ? issue : null));
+      mockIssueService.update.mockImplementation(async (_id: string, fields: Record<string, unknown>) => ({ ...issue, ...fields }));
+      return issue;
+    }
+
+    /** Sets the rows that a table returns. An error makes the query fail. */
+    function givenRows(table: string, rows: unknown[] | Error) {
+      const original = mockDbSelectFrom.getMockImplementation()!;
+      mockDbSelectFrom.mockImplementation((from) => {
+        if (getTableName(from as Parameters<typeof getTableName>[0]) !== table) return original(from);
+        const query = {
+          orderBy: () => query,
+          for: () => query,
+          limit: () => query,
+          where: () => query,
+          then: (resolve: (value: unknown[]) => unknown, reject?: (reason: unknown) => unknown) =>
+            (rows instanceof Error ? Promise.reject(rows) : Promise.resolve(rows)).then(resolve, reject),
+        };
+        return { where: () => query, innerJoin: () => query };
+      });
+    }
+
+    function expectNothingWritten() {
+      expect(mockIssueService.addComment).not.toHaveBeenCalled();
+      expect(mockIssueService.update).not.toHaveBeenCalled();
+      expect(mockHeartbeatService.cancelRun).not.toHaveBeenCalled();
+      expect(mockHeartbeatService.wakeup).not.toHaveBeenCalled();
+    }
+
+    const unblockBy = (owner: unknown) => ({ status: "blocked", unblockDescriptor: { owner, action: "Give access" } });
+
+    it.each([
+      ["a resume without a comment", "done", { resume: true }, 400, "Follow-up intent requires a comment"],
+      ["an interruption without a comment", "in_progress", { interrupt: true }, 400, "Interrupt is only supported when posting a comment"],
+      ["a parent that does not exist", "todo", { parentId: otherAgentId }, 404, "Parent issue not found"],
+      ["a review request without a review stage", "todo", { reviewRequest: { instructions: "Look" } }, 422, "reviewRequest requires an active review or approval stage"],
+      ["an unblock owner on a task that is not blocked", "todo", { ...unblockBy("board"), status: "todo" }, 422, "unblockDescriptor requires blocked status"],
+    ] as const)("refuses %s", async (_name, status, body, code, error) => {
+      givenIssue(status);
+
+      const res = await patch(body);
+
+      expect([res.status, res.body.error]).toEqual([code, error]);
+      expectNothingWritten();
+    });
+
+    it("refuses a chat message", async () => {
+      givenIssue("todo", { conversationAgentId: assigneeId, conversationUserId: "local-board" });
+
+      const res = await patch({ comment: "hello" });
+
+      expect([res.status, res.body.error]).toEqual([422, "Send conversation messages through the comments endpoint with a clientRequestId"]);
+      expectNothingWritten();
+    });
+
+    it("refuses an interruption that an agent asks for", async () => {
+      givenIssue("in_progress");
+
+      const res = await patch({ comment: "stop", interrupt: true }, agentActor());
+
+      expect([res.status, res.body.error]).toEqual([403, "Only board users can interrupt active runs from issue comments"]);
+      expectNothingWritten();
+    });
+
+    it("refuses to resume a task that has unresolved blockers", async () => {
+      givenIssue("blocked");
+      mockIssueService.getDependencyReadiness.mockResolvedValue({ unresolvedBlockerCount: 1 });
+
+      const res = await patch({ comment: "go on", resume: true });
+
+      expect([res.status, res.body.error]).toEqual([409, "Issue follow-up blocked by unresolved blockers"]);
+      expectNothingWritten();
+    });
+
+    it.each([
+      ["an agent of another company", "agents", { agentId: otherAgentId }, undefined, 422, "Unblock owner agent must belong to the issue company"],
+      ["a user who is not a member", "company_memberships", { userId: "stranger" }, undefined, 422, "Unblock owner user must be an active company member"],
+    ] as const)("refuses %s as the unblock owner", async (_name, table, owner, actor, code, error) => {
+      givenIssue("in_progress");
+      givenRows(table, []);
+
+      const res = await patch(unblockBy(owner), actor);
+
+      expect([res.status, res.body.error]).toEqual([code, error]);
+      expectNothingWritten();
+    });
+
+    it("lets an agent name only itself as the unblock owner", async () => {
+      givenIssue("in_progress");
+      givenRows("agents", [assigneeId, otherAgentId].map((id) => ({ id, companyId: "company-1", permissions: null })));
+
+      const res = await patch(unblockBy({ agentId: otherAgentId }), agentActor());
+
+      expect([res.status, res.body.error]).toEqual([403, "Agents may only name themselves as an unblock owner"]);
+      expectNothingWritten();
+    });
+
+    it("tells the unblock owner one time and records it", async () => {
+      givenIssue("in_progress", { blockedTransitionAt: new Date("2026-12-01T00:00:00.000Z") });
+      givenRows("agents", [{ id: otherAgentId, companyId: "company-1", permissions: null }]);
+      givenRows("issue_thread_interactions", []);
+      givenRows("issue_approvals", []);
+
+      const res = await patch(unblockBy({ agentId: otherAgentId }));
+
+      expect(res.status, JSON.stringify(res.body)).toBe(200);
+      expect(res.body.blockedOwnerNotifiedAt).toEqual(expect.any(String));
+      expect(mockDb.update).toHaveBeenCalledTimes(1);
+      expect(mockHeartbeatService.wakeup).toHaveBeenCalledWith(otherAgentId, expect.objectContaining({
+        reason: "issue_unblock_requested", payload: { issueId, action: "Give access" },
+      }));
+    });
+
+    it.each([
+      ["hides", "2026-12-01T00:00:00.000Z", new Date("2026-12-01T00:00:00.000Z")],
+      ["shows", null, null],
+    ])("%s a task", async (_name, hiddenAt, stored) => {
+      givenIssue("todo");
+
+      expect((await patch({ hiddenAt })).status).toBe(200);
+      expect(mockIssueService.update.mock.calls[0]![1]).toMatchObject({ hiddenAt: stored });
+    });
+
+    it("puts the review request in the pending stage", async () => {
+      const issue = createReviewIssue(await createAgentReviewPolicy(otherAgentId), otherAgentId);
+      givenIssue("in_review", issue);
+
+      const res = await patch({ reviewRequest: { instructions: "Look at the tests" } });
+
+      expect(res.status, JSON.stringify(res.body)).toBe(200);
+      expect(mockIssueService.update.mock.calls[0]![1].executionState).toMatchObject({
+        status: "pending", reviewRequest: { instructions: "Look at the tests" },
+      });
+    });
+
+    it("keeps the cancelled status and logs the failure when the run does not stop", async () => {
+      givenIssue("in_progress", { executionRunId: activeRun.id });
+      mockHeartbeatService.getRun.mockResolvedValue(activeRun);
+      mockHeartbeatService.cancelRun.mockRejectedValue(new Error("no answer"));
+
+      const res = await patch({ status: "cancelled" });
+
+      expect([res.status, res.body.status]).toEqual([200, "cancelled"]);
+      expect(logged("heartbeat.cancel_failed")).toEqual([
+        expect.objectContaining({ entityId: activeRun.id, details: { source: "issue_status_cancelled", issueId } }),
+      ]);
+      expect(logged("heartbeat.cancelled")).toEqual([]);
+    });
+
+    it.each([
+      ["the assignment", "todo", { assigneeAgentId: otherAgentId }, otherAgentId, "issue_assigned"],
+      ["the comment", "done", { status: "todo" }, assigneeId, "issue_commented"],
+    ] as const)("marks the follow-up and the stopped run in the wake for %s", async (_name, status, change, agentId, reason) => {
+      givenIssue(status, { executionRunId: activeRun.id });
+      mockHeartbeatService.getRun.mockResolvedValue(activeRun);
+      mockHeartbeatService.cancelRun.mockResolvedValue({ ...activeRun, status: "cancelled" });
+
+      const res = await patch({ ...change, comment: "go on", resume: true, interrupt: true });
+
+      expect(res.status, JSON.stringify(res.body)).toBe(200);
+      const marks = { resumeIntent: true, followUpRequested: true, interruptedRunId: activeRun.id };
+      await waitForWakeup(() => expect(mockHeartbeatService.wakeup).toHaveBeenCalledTimes(1));
+      expect(mockHeartbeatService.wakeup).toHaveBeenCalledWith(agentId, expect.objectContaining({
+        reason, payload: expect.objectContaining(marks), contextSnapshot: expect.objectContaining(marks),
+      }));
+      expect(logged("issue.updated")[0]!.details).toMatchObject(marks);
+    });
+
+    it("names the review questions that the comment closes", async () => {
+      givenIssue("in_review");
+      mockIssueThreadInteractionService.expireRequestConfirmationsSupersededByComment.mockResolvedValueOnce(
+        ["question-b", "question-a"].map((id) => ({ id, kind: "request_confirmation", status: "expired" })) as never,
+      );
+      mockIssueService.listReviewAttention.mockResolvedValueOnce(new Map([[issueId, { state: "stalled" }]]));
+
+      const res = await patch({ comment: "one more note" });
+
+      expect(res.status, JSON.stringify(res.body)).toBe(200);
+      const lost = { reviewPathLost: true, reviewPathConsumedRef: "interactions:question-a,question-b" };
+      await waitForWakeup(() => expect(mockHeartbeatService.wakeup).toHaveBeenCalledWith(assigneeId, expect.objectContaining({
+        payload: expect.objectContaining(lost), contextSnapshot: expect.objectContaining(lost),
+      })));
+    });
+
+    it.each([
+      ["open", "in_progress", 1],
+      ["done", "done", 0],
+    ])("tells the %s parent that its subtask stopped", async (_name, parentStatus, wakes) => {
+      // Only a low-trust task relays its stop, because it cannot report to its parent itself.
+      givenIssue("in_progress", {
+        parentId: "parent-1", assigneeAgentId: null,
+        executionPolicy: { authorizationPolicy: { trustBoundary: { mode: LOW_TRUST_REVIEW_PRESET, rootIssueId: issueId } } },
+      });
+      mockIssueService.addStopRelayCommentIfNeeded.mockResolvedValueOnce({
+        parent: { id: "parent-1", status: parentStatus, assigneeAgentId: otherAgentId }, comment: { id: "relay-1" },
+      });
+
+      const res = await patch({ status: "cancelled" });
+
+      expect(res.status, JSON.stringify(res.body)).toBe(200);
+      await waitForWakeup(() => expect(mockIssueService.getWakeableParentAfterChildCompletion).toHaveBeenCalled());
+      await new Promise<void>((resolve) => setTimeout(resolve, 20));
+      expect(logged("issue.comment_added")).toEqual([
+        expect.objectContaining({
+          entityId: "parent-1", details: expect.objectContaining({ commentId: "relay-1", source: "child_stop_relay", childStatus: "cancelled" }),
+        }),
+      ]);
+      expect(mockHeartbeatService.wakeup).toHaveBeenCalledTimes(wakes);
+      if (wakes) expect(mockHeartbeatService.wakeup).toHaveBeenCalledWith(otherAgentId, expect.objectContaining({
+        reason: "issue_commented", contextSnapshot: expect.objectContaining({ source: "issue.stop_relay", issueId: "parent-1" }),
+      }));
+    });
+
+    describe("wake of a task that waited for this one", () => {
+      const dependent = { id: "dependent-1", assigneeAgentId: otherAgentId, blockerIssueIds: [issueId] };
+
+      it("is not sent again when it is already in the queue", async () => {
+        const { buildIssueBlockersResolvedWakeStateKey } = await import("../services/issue-dependency-wakeups.js");
+        givenIssue("in_progress");
+        mockIssueService.listWakeableBlockedDependents.mockResolvedValue([dependent]);
+        givenRows("agent_wakeup_requests", [{
+          id: "wake-1", status: "queued", requestedAt: new Date(),
+          idempotencyKey: buildIssueBlockersResolvedWakeStateKey({ dependentIssueId: dependent.id, blockerIssueIds: [issueId] }),
+        }]);
+
+        expect((await patch({ status: "done" })).status).toBe(200);
+        await waitForWakeup(() => expect(mockIssueService.unblockReadyDependentsWithoutAssignee).toHaveBeenCalled());
+        await new Promise<void>((resolve) => setTimeout(resolve, 20));
+        expect(mockHeartbeatService.wakeup).not.toHaveBeenCalled();
+      });
+
+      it("is sent when the check of the queue fails", async () => {
+        givenIssue("in_progress");
+        mockIssueService.listWakeableBlockedDependents.mockResolvedValue([dependent]);
+        givenRows("agent_wakeup_requests", new Error("no connection"));
+
+        expect((await patch({ status: "done" })).status).toBe(200);
+        await waitForWakeup(() => expect(mockHeartbeatService.wakeup).toHaveBeenCalledWith(
+          otherAgentId, expect.objectContaining({ reason: "issue_blockers_resolved" }),
+        ));
+      });
+    });
+
+    it.each([
+      ["done", "succeeded", null],
+      ["cancelled", "cancelled", "Harness issue was cancelled"],
+    ])("ends the skill test when its task is %s", async (status, outcome, error) => {
+      givenIssue("in_progress", { harnessKind: "skill_test" });
+      mockCompleteTestRun.mockResolvedValueOnce({ id: "test-run-1", status: outcome, outputDocumentKey: "result" });
+
+      expect((await patch({ status })).status).toBe(200);
+      expect(mockCompleteTestRun).toHaveBeenCalledWith({ companyId: "company-1", issueId, outcome, error });
+      expect(logged("company.skill_test_run_completed")).toEqual([
+        expect.objectContaining({ entityId: "test-run-1", details: { issueId, status: outcome, outputDocumentKey: "result" } }),
       ]);
     });
   });
