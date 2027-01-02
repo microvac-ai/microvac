@@ -22,6 +22,11 @@ export async function findRoot(db: Db, companyId: string, taskId: string): Promi
   return root ? { id: root.id, originKind: root.origin_kind } : null;
 }
 
+export interface TaskState {
+  status: string;
+  completedAt: Date | null;
+}
+
 const TASK_COLUMNS = {
   id: issues.id,
   parentId: issues.parentId,
@@ -46,12 +51,12 @@ export function taskReader(db: Db, companyId: string, actor: AuthorizationActor)
     return rows.map(({ id }) => id);
   }
 
-  /** Tasks on the board that the caller can read and that match `condition`. */
+  /** The tasks on the board that the caller can read and that match `condition`. */
+  const onBoardWhere = async (condition: SQL | undefined) =>
+    and(eq(issues.companyId, companyId), eq(issues.scope, "board"), isNull(issues.hiddenAt), condition, await issueReadSqlCondition(db, actor));
+
   async function onBoard(condition: SQL | undefined) {
-    return db
-      .select(TASK_COLUMNS)
-      .from(issues)
-      .where(and(eq(issues.companyId, companyId), eq(issues.scope, "board"), isNull(issues.hiddenAt), condition, await issueReadSqlCondition(db, actor)));
+    return db.select(TASK_COLUMNS).from(issues).where(await onBoardWhere(condition));
   }
 
   /** The ids of the given root tasks and of every task below them, as a subquery. */
@@ -92,13 +97,20 @@ export function taskReader(db: Db, companyId: string, actor: AuthorizationActor)
       if (rootIds.length === 0) return [];
       return onBoard(sql`${issues.id} in ${treeOf(rootIds)}`);
     },
-    /** How many tasks are open in the tree of each given root, the root included; a root without one is absent. */
-    async openCounts(rootIds: string[]): Promise<Record<string, number>> {
+    /** The state of every task in the tree of each given root, the root included; a root the caller cannot read is absent. */
+    async treeStates(rootIds: string[]): Promise<Record<string, TaskState[]>> {
       if (rootIds.length === 0) return {};
-      const open = await onBoard(and(isOpen, sql`${issues.id} in ${treeOf(rootIds)}`));
-      const counts: Record<string, number> = {};
-      for (const rootId of Object.values(await rootsOf(open.map(({ id }) => id)))) counts[rootId] = (counts[rootId] ?? 0) + 1;
-      return counts;
+      const rows = await db
+        .select({ id: issues.id, status: issues.status, completedAt: issues.completedAt })
+        .from(issues)
+        .where(await onBoardWhere(sql`${issues.id} in ${treeOf(rootIds)}`));
+      const roots = await rootsOf(rows.map(({ id }) => id));
+      const states: Record<string, TaskState[]> = {};
+      for (const { id, status, completedAt } of rows) {
+        const rootId = roots[id];
+        if (rootId) (states[rootId] ??= []).push({ status, completedAt });
+      }
+      return states;
     },
     /** The root of a task: the task itself when it has no parent. Null when the caller cannot read the task. */
     async rootOf(taskId: string): Promise<string | null> {

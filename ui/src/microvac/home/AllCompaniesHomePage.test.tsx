@@ -77,8 +77,6 @@ vi.mock("./api", () => ({
 }));
 
 vi.mock("./preferences", () => ({
-  loadHomeGroupBy: () => "project",
-  saveHomeGroupBy: () => {},
   loadHomeSince: () => "last_visit",
   saveHomeSince: () => {},
   loadHomeDisplayPrefs: () => ({ sortBy: "activity", hideInactive: false, favoritesFirst: true }),

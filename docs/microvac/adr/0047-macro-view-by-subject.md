@@ -19,6 +19,8 @@ Antoine follows too many conversations, and asks several times a day where thing
 6. **Routines and automatic recoveries** are visible in a separate area at the bottom.
 7. **Hermes conversations attach to subjects too.** At work, a separate local version reads Claude Code. No data of the employer goes to the personal server.
 
+8. **Each line shows a state and a progress bar** (added on 2027-01-02, after the first use). Text alone did not show what moves. The state has an icon, a color and a word; the bar counts the tasks of the subject. The page always opens on the subjects.
+
 ## Consequences
 
 - A task needs an explicit link to its subject. `parentId` and `goalId` are not enough.

@@ -57,7 +57,7 @@ describe("home dashboard service (MON-1635)", () => {
     await db.insert(issues).values([
       { id: open, companyId, title: "Open", updatedAt: old },
       { id: oldDone, companyId, title: "Old", status: "done", updatedAt: old },
-      { id: newDone, companyId, title: "New", status: "done", updatedAt: recent },
+      { id: newDone, companyId, title: "New", status: "done", completedAt: recent, updatedAt: recent },
       { id: secret, companyId, title: "Secret", visibility: "private", createdByUserId: "owner", updatedAt: recent },
       { id: randomUUID(), companyId, title: "Hidden", hiddenAt: recent, updatedAt: recent },
     ]);
@@ -74,9 +74,12 @@ describe("home dashboard service (MON-1635)", () => {
     expect(idsOf(await tasks.roots({ since, ids: [oldDone, secret] }))).toEqual([open, oldDone, newDone].sort());
     expect(idsOf(await tasks.trees([open, secret]))).toEqual([open, child].sort());
     expect(await tasks.trees([])).toEqual([]);
-    // The root and its child are open; a task the caller cannot read never counts.
-    expect(await tasks.openCounts([open, newDone, secret])).toEqual({ [open]: 2 });
-    expect(await tasks.openCounts([])).toEqual({});
+    // The root and its child; a task the caller cannot read never counts.
+    expect(await tasks.treeStates([open, newDone, secret])).toEqual({
+      [open]: [{ status: "backlog", completedAt: null }, { status: "backlog", completedAt: null }],
+      [newDone]: [{ status: "done", completedAt: recent }],
+    });
+    expect(await tasks.treeStates([])).toEqual({});
     expect(await tasks.rootsOf([child, open, secret])).toEqual({ [child]: open, [open]: open });
     expect(await taskReader(db, await seedCompany(), member).trees([open])).toEqual([]);
   });

@@ -145,6 +145,18 @@ When an agent wakes for a task whose root has no choice yet, its prompt asks it 
 
 ### The view by subject
 
-"Subject" is the default grouping of the home page (ADR 0047). The host page (`ui/src/microvac/home/`) keeps the groupings, the period and the blocked counter. The plugin gives it the view, as the `SubjectsView` property. Without the plugin, the page shows the table by project.
+The home page always opens on "Subject" (ADR 0047); it does not keep the last grouping. The host page (`ui/src/microvac/home/`) keeps the groupings and the period, and gives the count of blocked tasks. The plugin gives it the view, as the `SubjectsView` property. Without the plugin, the page shows the table by project.
 
-The results are the sentences that agents write with `microvac subject result`; the prompt of a request asks for them. The view says when there is no result, and does not show a count of closed tasks instead. It counts every decision that waits for the person. The `pendingDecisions` counter of the other groupings has approvals only.
+Each subject has a state, with one icon, one color and one word. The colors are those of the task statuses. The first rule that applies gives the state:
+
+| State | Rule |
+| --- | --- |
+| Needs you (amber) | A decision waits for the person. "Moving" is added when work goes on at the same time |
+| Moving (blue) | An agent works on the subject now, or a task is in progress or in review |
+| Blocked (red) | A task is blocked, and nothing moves |
+| Done (green) | Every task is done |
+| Idle (neutral) | All other subjects |
+
+In a goal, the order is: needs you, blocked, moving, idle, done. The bar of a subject shows the part of its tasks in each status. It counts the full tree of each linked root, without the cancelled tasks and without the tasks that the reader cannot read.
+
+The results are the sentences that agents write with `microvac subject result`; the prompt of a request asks for them. A count of tasks does not replace a result: the bar says how far the work is, the sentence says what it gave. The view counts every decision that waits for the person. The `pendingDecisions` counter of the other groupings has approvals only.

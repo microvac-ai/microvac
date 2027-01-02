@@ -54,7 +54,7 @@ export function applyHomeDisplayPrefs<Row extends HomeDashboardRow>(
 export const HOME_GROUP_BY_VALUES = ["subject", ...HOME_DASHBOARD_GROUP_BY_VALUES] as const;
 export type HomeGroupBy = (typeof HOME_GROUP_BY_VALUES)[number];
 
-export type HomeSubjectsView = ComponentType<{ companyId: string; companyPrefix: string; since?: string; period: HomeDashboardSince }>;
+export type HomeSubjectsView = ComponentType<{ companyId: string; companyPrefix: string; since?: string; period: HomeDashboardSince; blockedTasks?: number }>;
 
 /** The groupings a page offers, the one it shows, and the one it asks the home aggregation for. */
 export function resolveHomeGrouping(chosen: HomeGroupBy, SubjectsView: HomeSubjectsView | undefined) {
