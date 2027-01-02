@@ -18,3 +18,4 @@ ui/src/i18n/locale-usage.test.ts
 ui/src/lib/analytics/product-analytics-events.test.ts
 ui/src/lib/analytics/replay-masking.test.tsx
 ui/src/lib/clipboard-usage.test.ts
+ui/src/microvac/ui-module/plugin-styles.test.ts

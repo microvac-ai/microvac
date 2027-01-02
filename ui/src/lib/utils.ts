@@ -78,7 +78,7 @@ export function relativeTime(date: Date | string): string {
   const now = Date.now();
   const then = new Date(date).getTime();
   const diffSec = Math.round((now - then) / 1000);
-  if (diffSec < 60) return "just now";
+  if (diffSec < 60) return T("lib.utils.justNow");
   const diffMin = Math.round(diffSec / 60);
   if (diffMin < 60) return T("lib.utils.diffminMAgo", { diffMin });
   const diffHr = Math.round(diffMin / 60);

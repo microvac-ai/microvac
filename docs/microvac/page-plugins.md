@@ -81,7 +81,7 @@ plugin's on/off state. See
 
 ## Styling a client plugin
 
-The page's Tailwind build scans `packages/microvac-*/src` (`ui/src/index.css`,
+The page's Tailwind build scans the files of `packages/microvac-*/src` (`ui/src/index.css`,
 `@source`), so the bundled plugins use the host's utility classes. A plugin
 installed from elsewhere is not scanned: it uses the Microvac UI components, or
 classes the host already uses, or its own CSS.
@@ -129,7 +129,7 @@ For pages that act on tasks without importing upstream files:
   if not, why in words.
 - `blockReasons.label(id)` / `blockReasons.description(reason)`: as the task rows.
 - `AssigneePicker`: the upstream selector (agents, Me, No assignee).
-- `icons`: the few icons the Blocked page uses.
+- `icons`: the few icons that the plugin pages use (`Bot`, `ChevronRight`, `Hand` and `Target` since 1.15.0).
 
 ## Microvac UI decisions (since 1.1.0)
 

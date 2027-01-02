@@ -1,18 +1,17 @@
 import type { HomeDashboardSince } from "@paperclipai/shared";
 import { HOME_DASHBOARD_SINCE_VALUES } from "@paperclipai/shared";
-import type { HomeDisplayPrefs, HomeGroupBy } from "./displayPrefs";
-import { DEFAULT_HOME_DISPLAY_PREFS, HOME_DISPLAY_SORT_VALUES, HOME_GROUP_BY_VALUES } from "./displayPrefs";
+import type { HomeDisplayPrefs } from "./displayPrefs";
+import { DEFAULT_HOME_DISPLAY_PREFS, HOME_DISPLAY_SORT_VALUES } from "./displayPrefs";
 
 /**
- * MON-1636: the home page's Grouping and Period selectors, persisted per
+ * MON-1636: the home page's Period selector, persisted per
  * person in this browser (same pattern as the All-companies Decisions
  * grouping, `ui/src/microvac/all-companies/pages.tsx`). No server round-trip:
  * a stale preference after a browser profile change just resets to default.
+ * The grouping is not kept: the page always opens on the subjects (ADR 0047).
  */
-const GROUP_BY_STORAGE_KEY = "microvac.home.groupBy";
 const SINCE_STORAGE_KEY = "microvac.home.since";
 
-const DEFAULT_GROUP_BY: HomeGroupBy = "subject";
 const DEFAULT_SINCE: HomeDashboardSince = "last_visit";
 
 function readStorage(key: string): string | null {
@@ -29,17 +28,6 @@ function writeStorage(key: string, value: string): void {
   } catch {
     // Private mode or a full quota: the preference just is not remembered.
   }
-}
-
-export function loadHomeGroupBy(): HomeGroupBy {
-  const stored = readStorage(GROUP_BY_STORAGE_KEY);
-  return (HOME_GROUP_BY_VALUES as readonly string[]).includes(stored ?? "")
-    ? (stored as HomeGroupBy)
-    : DEFAULT_GROUP_BY;
-}
-
-export function saveHomeGroupBy(value: HomeGroupBy): void {
-  writeStorage(GROUP_BY_STORAGE_KEY, value);
 }
 
 export function loadHomeSince(): HomeDashboardSince {

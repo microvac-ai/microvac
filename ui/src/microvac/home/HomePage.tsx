@@ -1,16 +1,16 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, CircleDot } from "lucide-react";
+import { CircleDot } from "lucide-react";
 import type { HomeDashboardResult, HomeDashboardSince } from "@paperclipai/shared";
 import { HOME_DASHBOARD_SINCE_VALUES } from "@paperclipai/shared";
 import { Button } from "@/components/ui/button";
-import { MetricCard } from "@/components/MetricCard";
 import { EmptyState } from "@/components/EmptyState";
 import { useCompany } from "@/context/CompanyContext";
 import { useTranslation } from "@/i18n";
 import { useResourceMemberships, starredResourceIds } from "@/hooks/useResourceMemberships";
 import { homeDashboardApi, homeDashboardQueryKeys } from "./api";
-import { loadHomeDisplayPrefs, loadHomeGroupBy, loadHomeSince, saveHomeDisplayPrefs, saveHomeGroupBy, saveHomeSince } from "./preferences";
+import { loadHomeDisplayPrefs, loadHomeSince, saveHomeDisplayPrefs, saveHomeSince } from "./preferences";
+import { HomeCounters } from "./HomeCounters";
 import { HomeDashboardTable } from "./HomeDashboardTable";
 import { HomeQuotaAlert } from "./HomeQuotaAlert";
 import { HomeDisplayFilterButton } from "./HomeDisplayFilterButton";
@@ -26,7 +26,7 @@ export function HomePage({ SubjectsView }: { SubjectsView?: HomeSubjectsView }) 
   const { t } = useTranslation();
   const { selectedCompanyId, selectedCompany } = useCompany();
   const queryClient = useQueryClient();
-  const [chosenGroupBy, setGroupBy] = useState<HomeGroupBy>(() => loadHomeGroupBy());
+  const [chosenGroupBy, setGroupBy] = useState<HomeGroupBy>("subject");
   const { values: groupByValues, shown: shownGroupBy, table: groupBy } = resolveHomeGrouping(chosenGroupBy, SubjectsView);
   const [since, setSince] = useState<HomeDashboardSince>(() => loadHomeSince());
   const [displayPrefs, setDisplayPrefs] = useState<HomeDisplayPrefs>(() => loadHomeDisplayPrefs());
@@ -74,10 +74,6 @@ export function HomePage({ SubjectsView }: { SubjectsView?: HomeSubjectsView }) 
 
   const periodLabel = useMemo(() => sinceLabels[since], [since, sinceLabels]);
 
-  const setGroupByAndSave = (value: HomeGroupBy) => {
-    setGroupBy(value);
-    saveHomeGroupBy(value);
-  };
   const setSinceAndSave = (value: HomeDashboardSince) => {
     setSince(value);
     saveHomeSince(value);
@@ -115,23 +111,7 @@ export function HomePage({ SubjectsView }: { SubjectsView?: HomeSubjectsView }) 
 
       <HomeQuotaAlert alert={data?.quotaAlert} />
 
-      <div className="grid grid-cols-2 gap-3 sm:max-w-md">
-        {/* This count has approvals only; the view by subject counts every decision itself. */}
-        {bySubject ? null : (
-          <MetricCard
-            icon={CircleDot}
-            value={data ? data.counts.pendingDecisions : "—"}
-            label={t("microvac.home.counters.decisions")}
-            to="/decisions"
-          />
-        )}
-        <MetricCard
-          icon={AlertTriangle}
-          value={data ? data.counts.blockedTasks : "—"}
-          label={t("microvac.home.counters.blocked")}
-          to="/blocked"
-        />
-      </div>
+      {bySubject ? null : <HomeCounters counts={data?.counts} />}
 
       <section className="flex flex-col gap-2" aria-labelledby="home-progress-heading">
         <div className="flex items-center gap-2">
@@ -146,7 +126,7 @@ export function HomePage({ SubjectsView }: { SubjectsView?: HomeSubjectsView }) 
                 size="sm"
                 variant={shownGroupBy === value ? "secondary" : "ghost"}
                 aria-pressed={shownGroupBy === value}
-                onClick={() => setGroupByAndSave(value)}
+                onClick={() => setGroupBy(value)}
                 data-home-group-by={value}
               >
                 {groupByLabels[value]}
@@ -159,7 +139,7 @@ export function HomePage({ SubjectsView }: { SubjectsView?: HomeSubjectsView }) 
           <>
             <div className="flex">{periodButtons}</div>
             {query.isError ? <p role="alert" className="text-sm text-destructive">{query.error.message}</p> : null}
-            <SubjectsView companyId={selectedCompanyId} companyPrefix={selectedCompany?.issuePrefix ?? ""} since={data?.sinceFrom} period={since} />
+            <SubjectsView companyId={selectedCompanyId} companyPrefix={selectedCompany?.issuePrefix ?? ""} since={data?.sinceFrom} period={since} blockedTasks={data?.counts.blockedTasks} />
           </>
         ) : (
           <HomeDashboardTable

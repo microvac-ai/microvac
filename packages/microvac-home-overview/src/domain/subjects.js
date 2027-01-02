@@ -11,6 +11,8 @@
  * @typedef {{ emergency: Emergency, at: string }} Alert
  * @typedef {{ subjects: Record<string, Subject>, links: Record<string, Link>, results: Record<string, Result>, alerts: Record<string, Alert> }} Subjects Links, results and alerts are keyed by root task.
  * @typedef {{ id: string, identifier: string | null, title: string, status: string, originKind: string }} Task
+ * @typedef {{ status: string, completedAt: Date | null }} TaskState
+ * @typedef {{ total: number, done: number, inProgress: number, inReview: number, blocked: number, doneSince: number }} Progress Counts of tasks, without the cancelled ones.
  * @typedef {Result & { taskId: string, subjectId: string | null }} Delivery
  * @typedef {"attach" | "unchanged" | "person_chose" | "subject_closed"} Attachment
  */
@@ -66,13 +68,32 @@ export function isRequest(originKind) {
 }
 
 /**
+ * How far a piece of work is. A cancelled task is not work to do, so it does not count.
+ * @param {TaskState[]} tasks
+ * @param {string} since ISO date of the last visit
+ * @returns {Progress}
+ */
+export function progressOf(tasks, since) {
+  const counted = tasks.filter(({ status }) => status !== "cancelled");
+  const count = (/** @type {string} */ wanted) => counted.filter(({ status }) => status === wanted).length;
+  return {
+    total: counted.length,
+    done: count("done"),
+    inProgress: count("in_progress"),
+    inReview: count("in_review"),
+    blocked: count("blocked"),
+    doneSince: counted.filter(({ status, completedAt }) => status === "done" && completedAt !== null && completedAt.getTime() >= Date.parse(since)).length,
+  };
+}
+
+/**
  * What the home page shows, from the root tasks that the reader can read.
  * @param {Subjects} state
  * @param {Task[]} roots
- * @param {Record<string, number>} openCounts the open tasks in the tree of each root, the root included
+ * @param {Record<string, TaskState[]>} trees the tasks in the tree of each root, the root included
  * @param {string} since ISO date of the last visit
  */
-export function overview(state, roots, openCounts, since) {
+export function overview(state, roots, trees, since) {
   const byId = new Map(roots.map((task) => [task.id, task]));
   /** @type {Delivery[]} */
   const deliveries = Object.entries(state.results)
@@ -87,7 +108,7 @@ export function overview(state, roots, openCounts, since) {
       .filter(({ state: subjectState }) => subjectState !== "closed")
       .map((subject) => ({
         ...subject,
-        openTasks: roots.reduce((sum, { id }) => sum + (state.links[id]?.subjectId === subject.id ? (openCounts[id] ?? 0) : 0), 0),
+        progress: progressOf(roots.flatMap(({ id }) => (state.links[id]?.subjectId === subject.id ? (trees[id] ?? []) : [])), since),
         latest: deliveries.find(({ subjectId }) => subjectId === subject.id) ?? null,
       })),
     unsorted: open.filter(({ id, originKind }) => isRequest(originKind) && !state.links[id]?.subjectId),

@@ -53,12 +53,12 @@ describe("home-overview client face", () => {
     expect(built).toBe(code);
   });
 
-  it("registers once, needing only Microvac UI 1.14+ from the page", () => {
+  it("registers once, needing only Microvac UI 1.15+ from the page", () => {
     let range: unknown;
     const { face, ids, required } = load({ ...ui, requireVersion: (wanted: string) => void (range = wanted) });
     expect(ids).toEqual(["@microvac/plugin-home-overview"]);
     expect(new Set(required)).toEqual(new Set(["@microvac/ui", "react/jsx-runtime"]));
-    expect(range).toBe("^1.14.0");
+    expect(range).toBe("^1.15.0");
     expect(face.name).toBe("@microvac/plugin-home-overview");
     expect([...face.inject]).toEqual(["pages", "slots"]);
   });

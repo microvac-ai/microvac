@@ -29,7 +29,7 @@ import { queryKeys } from "@/lib/queryKeys";
 import { cn, relativeTime } from "@/lib/utils";
 import { cards } from "./cards";
 import { decisions } from "./decisions";
-import { Calendar, FileText, LayoutDashboard, LockOpen, MessageSquareWarning, OctagonAlert, RotateCcw, UserRoundPen } from "lucide-react";
+import { Bot, Calendar, ChevronRight, FileText, Hand, LayoutDashboard, LockOpen, MessageSquareWarning, OctagonAlert, RotateCcw, Target, UserRoundPen } from "lucide-react";
 import { blockReasonDescription, blockReasonLabel } from "../block-reasons/BlockReasonBadge";
 import { AssigneePicker } from "./AssigneePicker";
 import { StatusIcon } from "@/components/StatusIcon";
@@ -223,8 +223,8 @@ export const microvacUi = Object.freeze({
   StatusIcon,
   /** A company's icon + task prefix on an All companies row or card (1.8). */
   CompanyChip,
-  /** Icons of the host's icon set (1.2). */
-  icons: Object.freeze({ LayoutDashboard, LockOpen, MessageSquareWarning, OctagonAlert, RotateCcw, UserRoundPen, FileText, Calendar }),
+  /** Icons of the host's icon set (1.2; `Bot`, `ChevronRight`, `Hand` and `Target` since 1.15). */
+  icons: Object.freeze({ LayoutDashboard, LockOpen, MessageSquareWarning, OctagonAlert, RotateCcw, UserRoundPen, FileText, Calendar, Bot, ChevronRight, Hand, Target }),
 
   /**
    * Translation (1.5, ADR 0020): `register(namespace, { en, fr })` returns the
@@ -255,7 +255,7 @@ export const microvacUi = Object.freeze({
     AttentionInteractionResolver,
     /** The classic Dashboard page (1.10), given to the `dashboard` plugin (MON-1634). */
     Dashboard,
-    /** The macro overview home page, and its All companies block (1.11), given to the `home` plugin (MON-1843, ADR 0040). Since 1.14 both take a `SubjectsView` (ADR 0047). */
+    /** The macro overview home page, and its All companies block (1.11), given to the `home` plugin (MON-1843, ADR 0040). Since 1.14 both take a `SubjectsView` (ADR 0047), which gets `blockedTasks` since 1.15. */
     HomePage,
     AllCompaniesHomePage,
     /** The Publications page (1.11), given to the `publications` plugin (MON-1835). */

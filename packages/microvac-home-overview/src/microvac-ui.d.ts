@@ -31,6 +31,8 @@ export declare const CollapsibleTrigger: AnyComponent;
 export declare const CollapsibleContent: AnyComponent;
 export declare const Link: AnyComponent;
 export declare const StatusIcon: AnyComponent;
+export declare const icons: Readonly<Record<"Bot" | "ChevronRight" | "Hand" | "Target", AnyComponent>>;
+export declare function cn(...classes: (string | false | null | undefined)[]): string;
 export declare function relativeTime(date: string): string;
 /** The part of an attention card that the home page reads. */
 export interface AttentionCard {

@@ -1,13 +1,15 @@
 /**
- * The home page by subject (ADR 0047): the results since the last visit, one
- * line per subject below its goal, the subjects set aside, then the routines.
- * The host page gives the period and draws the counters above.
+ * The home page by subject (ADR 0047): the counters, the results since the last
+ * visit, one line per subject below its goal, the subjects set aside, then the
+ * routines. The host page gives the period and the count of blocked tasks.
  */
+import type { ReactNode } from "react";
 import {
   api, Button, Collapsible, CollapsibleContent, CollapsibleTrigger, decisions, DropdownMenu, DropdownMenuContent, DropdownMenuItem,
-  DropdownMenuTrigger, i18n, Link, relativeTime, StatusIcon, useMutation, useQuery, useQueryClient, type AttentionCard,
+  DropdownMenuTrigger, i18n, icons, Link, relativeTime, StatusIcon, useMutation, useQuery, useQueryClient, type AttentionCard,
 } from "@microvac/ui";
-import { groupByGoal, treeLines, type Overview, type SubjectLine, type Task, type Waiting } from "./home-model.js";
+import { groupByGoal, sumProgress, treeLines, withStates, type LiveRun, type Overview, type SubjectStatus, type Task, type Waiting } from "./home-model.js";
+import { ProgressBar, StateBadge, StateIcon, StateMark, SubjectProgress, Tile } from "./SubjectStatus.js";
 import { isNotFound } from "./SubjectPicker.js";
 import { NAMESPACE } from "./messages.js";
 
@@ -18,6 +20,8 @@ export interface SubjectHomeProps {
   since?: string;
   /** The period that `since` starts. */
   period: "last_visit" | "24h" | "7d";
+  /** Absent while the host page loads it. */
+  blockedTasks?: number;
 }
 
 const REFRESH_MS = 60_000;
@@ -30,30 +34,45 @@ const baseOf = (companyId: string) => `/companies/${encodeURIComponent(companyId
 const keyOf = (companyId: string) => ["microvac", "subjects", companyId];
 const taskOf = ({ subject, relatedIssue }: AttentionCard) => (subject.metadata?.issueId as string | undefined) ?? relatedIssue?.id;
 
-async function loadWaiting(companyId: string): Promise<Waiting[]> {
-  const feeds = await Promise.all((["mine", "unassigned", "company"] as const).map((view) => decisions.listAttention(companyId, { view, all: true })));
-  const byId = new Map(feeds.flatMap(({ items }) => items).map((item) => [item.id, item]));
-  const cards = decisions.foldObligations([...byId.values()]).cards.filter(({ sourceKind }) => DECISION_KINDS.includes(sourceKind));
-  const taskIds = [...new Set(cards.map(taskOf).filter((id) => id !== undefined))];
+/** The subject of each task; the route takes one page of tasks at a time. */
+async function subjectsOf(companyId: string, tasks: (string | null | undefined)[]): Promise<(taskId: string | null | undefined) => string | null> {
+  const taskIds = [...new Set(tasks.filter((id) => typeof id === "string"))];
   const subjects: Record<string, { id: string }> = {};
   for (let at = 0; at < taskIds.length; at += PAGE) {
     const page = await api.get<{ subjects: typeof subjects }>(`${baseOf(companyId)}/task-subjects?taskIds=${taskIds.slice(at, at + PAGE).join(",")}`);
     Object.assign(subjects, page.subjects);
   }
+  return (taskId) => subjects[taskId ?? ""]?.id ?? null;
+}
+
+async function loadRuns(companyId: string): Promise<LiveRun[]> {
+  const live = await api.get<{ id: string; status: string; agentName: string; startedAt: string | null; issueId: string | null }[]>(`/companies/${encodeURIComponent(companyId)}/live-runs`);
+  const running = live.filter(({ status }) => status === "running");
+  const subjectOf = await subjectsOf(companyId, running.map(({ issueId }) => issueId));
+  return running.map(({ id, agentName, startedAt, issueId }) => ({ id, agentName, startedAt, subjectId: subjectOf(issueId) }));
+}
+
+async function loadWaiting(companyId: string): Promise<Waiting[]> {
+  const feeds = await Promise.all((["mine", "unassigned", "company"] as const).map((view) => decisions.listAttention(companyId, { view, all: true })));
+  const byId = new Map(feeds.flatMap(({ items }) => items).map((item) => [item.id, item]));
+  const cards = decisions.foldObligations([...byId.values()]).cards.filter(({ sourceKind }) => DECISION_KINDS.includes(sourceKind));
+  const subjectOf = await subjectsOf(companyId, cards.map(taskOf));
   return cards.map((item) => ({
     card: `${item.sourceKind}:${item.subject.id}`,
     title: item.subject.title ?? item.relatedIssue?.title ?? item.whyNow,
-    subjectId: subjects[taskOf(item) ?? ""]?.id ?? null,
+    subjectId: subjectOf(taskOf(item)),
   }));
 }
 
-export function SubjectHome({ companyId, companyPrefix, since, period }: SubjectHomeProps) {
+export function SubjectHome({ companyId, companyPrefix, since, period, blockedTasks }: SubjectHomeProps) {
   const { t } = i18n.useTranslation(NAMESPACE);
   const key = keyOf(companyId);
   const live = { enabled: since !== undefined, retry: false, refetchInterval: REFRESH_MS };
   const view = useQuery<Overview>({ ...live, queryKey: [...key, "overview", since], queryFn: () => api.get(`${baseOf(companyId)}/overview?since=${encodeURIComponent(since ?? "")}`) });
   const goals = useQuery<{ id: string; title: string }[]>({ ...live, queryKey: [...key, "goals"], queryFn: () => api.get(`/companies/${encodeURIComponent(companyId)}/goals`) });
   const waiting = useQuery<Waiting[]>({ ...live, queryKey: [...key, "waiting"], queryFn: () => loadWaiting(companyId) });
+  // A person who cannot read the runs still gets the page: the task statuses say what moves.
+  const runs = useQuery<LiveRun[]>({ ...live, queryKey: [...key, "runs"], queryFn: () => loadRuns(companyId) });
 
   if (isNotFound(view.error)) return <p className="text-sm text-muted-foreground">{t("home.off")}</p>;
   if (view.error || goals.error) return <p role="alert" className="text-sm text-destructive">{t("home.loadError")}</p>;
@@ -61,25 +80,31 @@ export function SubjectHome({ companyId, companyPrefix, since, period }: Subject
 
   const { delivered, subjects, unsorted, automatic } = view.data;
   const titles = new Map(subjects.map(({ id, title }) => [id, title]));
-  const cards = waiting.data ?? [];
-  const aside = subjects.filter(({ state }) => state === "set_aside");
-  const groups = groupByGoal(subjects, goals.data, cards);
-  const lineOf = (subject: SubjectLine) => (
-    <SubjectRow key={subject.id} companyId={companyId} companyPrefix={companyPrefix} subject={subject} waiting={cards.filter(({ subjectId }) => subjectId === subject.id)} />
-  );
+  const lines = withStates(subjects, waiting.data ?? [], runs.data ?? []);
+  const aside = lines.filter(({ state }) => state === "set_aside");
+  const groups = groupByGoal(lines, goals.data);
+  const agents = new Set((runs.data ?? []).map(({ agentName }) => agentName)).size;
+  const lineOf = (subject: SubjectStatus) => <SubjectRow key={subject.id} companyId={companyId} companyPrefix={companyPrefix} subject={subject} />;
   return (
     <div className="flex flex-col gap-6" data-subject-home={companyId}>
-      {waiting.data ? (
-        <Link to={`/${companyPrefix}/decisions`} className="text-sm font-medium text-foreground hover:underline">{t("home.decisions", { count: cards.length })}</Link>
-      ) : null}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Tile state="waiting" value={waiting.data?.length} label={t("home.tile.waiting")} to={`/${companyPrefix}/decisions`} />
+        <Tile state="blocked" value={blockedTasks} label={t("home.tile.blocked")} to={`/${companyPrefix}/blocked`} />
+        <Tile state="running" value={lines.filter(({ states }) => states.includes("running")).length} label={t("home.tile.running")} hint={agents > 0 ? t("home.agents", { count: agents }) : null} />
+        <Tile state="done" value={sumProgress(lines).doneSince} label={t("home.tile.done")} hint={t(`home.since.${period}`)} />
+      </div>
+
       <section className="flex flex-col gap-2">
         <h2 className={HEADING}>{t(`home.since.${period}`)}</h2>
         {delivered.length === 0 ? <p className="text-sm text-muted-foreground">{t("home.nothing")}</p> : null}
         <ul className="flex flex-col gap-2">
           {delivered.map(({ taskId, subjectId, text, at }) => (
-            <li key={taskId} className="text-sm">
-              <Link to={`/${companyPrefix}/issues/${taskId}`} className="text-foreground hover:underline">{text}</Link>
-              <span className="ml-2 text-xs text-muted-foreground">{[titles.get(subjectId ?? ""), relativeTime(at)].filter(Boolean).join(" · ")}</span>
+            <li key={taskId} className="flex items-start gap-2 text-sm">
+              <span className="pt-0.5"><StateIcon state="done" /></span>
+              <span className="min-w-0">
+                <Link to={`/${companyPrefix}/issues/${taskId}`} className="text-foreground hover:underline">{text}</Link>
+                <span className="ml-2 text-xs text-muted-foreground">{[titles.get(subjectId ?? ""), relativeTime(at)].filter(Boolean).join(" · ")}</span>
+              </span>
             </li>
           ))}
         </ul>
@@ -87,11 +112,8 @@ export function SubjectHome({ companyId, companyPrefix, since, period }: Subject
 
       {waiting.error ? <p role="alert" className="text-sm text-destructive">{t("home.waitingError")}</p> : null}
       {subjects.length === 0 ? <p className="text-sm text-muted-foreground">{t("home.noSubject")}</p> : null}
-      {groups.map(({ goalId, title, subjects: lines }) => (
-        <section key={goalId ?? "none"} className="flex flex-col gap-2">
-          <h2 className={HEADING}>{title ?? t("home.noGoal")}</h2>
-          <ul className="divide-y divide-border rounded-lg border border-border">{lines.map(lineOf)}</ul>
-        </section>
+      {groups.map(({ goalId, title, subjects: members }) => (
+        <GoalSection key={goalId ?? "none"} title={title ?? t("home.noGoal")} subjects={members}>{members.map(lineOf)}</GoalSection>
       ))}
       <TaskFold label={t("home.unsorted", { count: unsorted.length })} tasks={unsorted} companyPrefix={companyPrefix} />
 
@@ -107,31 +129,67 @@ export function SubjectHome({ companyId, companyPrefix, since, period }: Subject
   );
 }
 
-function SubjectRow({ companyId, companyPrefix, subject, waiting }: { companyId: string; companyPrefix: string; subject: SubjectLine; waiting: Waiting[] }) {
+function GoalSection({ title, subjects, children }: { title: string; subjects: SubjectStatus[]; children: ReactNode }) {
+  const { t } = i18n.useTranslation(NAMESPACE);
+  const progress = sumProgress(subjects);
+  return (
+    <section className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+        <h2 className="flex min-w-0 flex-1 items-center gap-2 text-sm font-semibold text-foreground">
+          <icons.Target aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+          {title}
+        </h2>
+        {progress.total > 0 ? (
+          <div className="flex w-full items-center gap-2 sm:w-64">
+            <ProgressBar progress={progress} label={title} />
+            <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{t("home.progress", { done: progress.done, total: progress.total })}</span>
+          </div>
+        ) : null}
+      </div>
+      <ul className="divide-y divide-border rounded-lg border border-border">{children}</ul>
+    </section>
+  );
+}
+
+function SubjectRow({ companyId, companyPrefix, subject }: { companyId: string; companyPrefix: string; subject: SubjectStatus }) {
   const { t } = i18n.useTranslation(NAMESPACE);
   const client = useQueryClient();
   const change = useMutation<unknown, "active" | "set_aside" | "closed">({
     mutationFn: (state) => api.patch(`${baseOf(companyId)}/subjects/${subject.id}`, { state }),
     onSuccess: () => client.invalidateQueries({ queryKey: keyOf(companyId) }),
   });
-  const [first, ...others] = waiting;
+  const [first, ...others] = subject.waiting;
+  const [run] = subject.runs;
   const other = subject.state === "active" ? "set_aside" : "active";
   return (
     <li className="p-3" data-subject={subject.id}>
       <Collapsible>
-        <div className="flex items-start gap-2">
-          <div className="flex min-w-0 flex-1 flex-col gap-1">
-            <CollapsibleTrigger className="flex flex-wrap items-baseline gap-x-2 text-left text-sm font-medium text-foreground hover:underline">
-              {subject.title}
-              <span className="text-xs font-normal text-muted-foreground">{t("home.open", { count: subject.openTasks })}</span>
-            </CollapsibleTrigger>
-            <p className="text-sm text-muted-foreground">{subject.latest ? `${subject.latest.text} · ${relativeTime(subject.latest.at)}` : t("home.noResult")}</p>
-            {first ? (
-              <Link to={`/${companyPrefix}/decisions?card=${encodeURIComponent(first.card)}`} className="text-sm font-medium text-foreground underline">
-                {t("home.waiting", { title: first.title })} {others.length > 0 ? t("home.more", { count: others.length }) : null}
-              </Link>
-            ) : null}
-            {change.error ? <p role="alert" className="text-xs text-destructive">{t("home.saveError")}</p> : null}
+        <div className="flex items-start gap-3">
+          <StateMark state={subject.states[0]} />
+          <div className="flex min-w-0 flex-1 flex-col gap-3 sm:flex-row sm:gap-6">
+            <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <CollapsibleTrigger className="group flex items-center gap-1 text-left text-sm font-semibold text-foreground hover:underline">
+                  {subject.title}
+                  <icons.ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground transition-transform group-data-[state=open]:rotate-90" />
+                </CollapsibleTrigger>
+                {subject.states.map((state) => <StateBadge key={state} state={state} />)}
+              </div>
+              {first ? (
+                <Link to={`/${companyPrefix}/decisions?card=${encodeURIComponent(first.card)}`} className="text-sm text-foreground hover:underline">
+                  {first.title} {others.length > 0 ? <span className="text-muted-foreground">{t("home.more", { count: others.length })}</span> : null}
+                </Link>
+              ) : null}
+              {subject.latest ? <p className="text-sm text-muted-foreground">{`${subject.latest.text} · ${relativeTime(subject.latest.at)}`}</p> : null}
+              {run ? (
+                <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                  <icons.Bot aria-hidden="true" className="size-3.5 shrink-0 text-(--status-task-icon-in_progress)" />
+                  {[t("home.working", { agents: [...new Set(subject.runs.map(({ agentName }) => agentName))].join(", ") }), run.startedAt ? relativeTime(run.startedAt) : null].filter(Boolean).join(" · ")}
+                </p>
+              ) : null}
+              {change.error ? <p role="alert" className="text-xs text-destructive">{t("home.saveError")}</p> : null}
+            </div>
+            <div className="shrink-0 sm:w-48"><SubjectProgress progress={subject.progress} title={subject.title} /></div>
           </div>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>

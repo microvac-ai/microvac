@@ -34,7 +34,7 @@ it("hides a subject when the reader can read none of its tasks", () => {
   expect(visibleSubjects(state, new Set(["r1"])).map(({ id }) => id)).toEqual(["a", "c"]);
 });
 
-it("shows the results since the last visit, the open work of each subject, and what is not sorted", () => {
+it("shows the results since the last visit, the progress of each subject, and what is not sorted", () => {
   const task = (id: string, status = "todo", originKind = "manual"): Task => ({ id, identifier: null, title: id, status, originKind });
   const result = (day: string) => ({ text: `done on ${day}`, by: "agent" as const, at: `2027-01-${day}T10:00:00.000Z` });
   const state = {
@@ -44,11 +44,21 @@ it("shows the results since the last visit, the open work of each subject, and w
     alerts: {},
   };
   const roots = [task("r1"), task("r2", "done"), task("r3"), task("none"), task("new"), task("old", "done"), task("routine", "done", "routine_execution")];
-  // r1 has two open tasks below it; r2 is done, but one task below it is still open.
-  const view = overview(state, roots, { r1: 3, r2: 1, r3: 1 }, "2027-01-02T00:00:00.000Z");
+  const step = (status: string, completedAt: string | null = null) => ({ status, completedAt: completedAt ? new Date(completedAt) : null });
+  const trees = {
+    r1: [step("in_progress"), step("blocked"), step("todo"), step("cancelled", "2027-01-03T00:00:00Z")],
+    r2: [step("done", "2027-01-03T00:00:00Z"), step("done", "2027-01-01T00:00:00Z"), step("in_review")],
+    r3: [step("blocked")],
+  };
+  const view = overview(state, roots, trees, "2027-01-02T00:00:00.000Z");
 
   expect(view.delivered.map(({ taskId, subjectId }) => [taskId, subjectId])).toEqual([["r2", "a"]]);
-  expect(view.subjects.map(({ id, openTasks, latest }) => [id, openTasks, latest?.taskId])).toEqual([["a", 4, "r2"], ["b", 0, undefined]]);
+  expect(view.subjects.map(({ id, latest }) => [id, latest?.taskId])).toEqual([["a", "r2"], ["b", undefined]]);
+  // The cancelled task is not work to do, and only one task was finished since the last visit.
+  expect(view.subjects.map(({ progress }) => progress)).toEqual([
+    { total: 6, done: 2, inProgress: 1, inReview: 1, blocked: 1, doneSince: 1 },
+    { total: 0, done: 0, inProgress: 0, inReview: 0, blocked: 0, doneSince: 0 },
+  ]);
   expect(view.unsorted.map(({ id }) => id)).toEqual(["none", "new"]);
   expect(view.automatic.map(({ id }) => id)).toEqual(["routine"]);
 });
@@ -92,7 +102,7 @@ function setup() {
         roots: async ({ ids: wanted }) => wanted.map(rootTask),
         trees: async (rootIds) => rootIds.map((id) => ({ ...rootTask(id), parentId: null })),
         rootsOf: async (taskIds) => Object.fromEntries(taskIds.map((id) => [id, ROOT])),
-        openCounts: async (rootIds) => Object.fromEntries(rootIds.map((id) => [id, 2])),
+        treeStates: async (rootIds) => Object.fromEntries(rootIds.map((id) => [id, [{ status: "done", completedAt: new Date(at) }, { status: "todo", completedAt: null }]])),
       },
       log: async (action) => void logged.push(action),
     }) as Promise<any>;
@@ -160,7 +170,7 @@ describe("subject routes", () => {
     expect(logged.at(-1)).toBe("result_reported");
     const view = await call("get /overview", person, {}, {}, { since: "2027-01-01T00:00:00Z" });
     expect(view.delivered).toMatchObject([{ taskId: ROOT, subjectId: created.id, text: "You can sort the list." }]);
-    expect(view.subjects).toMatchObject([{ id: created.id, openTasks: 2 }]);
+    expect(view.subjects).toMatchObject([{ id: created.id, progress: { total: 2, done: 1, doneSince: 1 } }]);
     expect((await call("get /subjects/:subjectId/tasks", person, {}, { subjectId: created.id })).tasks).toMatchObject([{ id: ROOT }]);
     expect(await call("get /task-subjects", person, {}, {}, { taskIds: CHILD })).toEqual({ subjects: { [CHILD]: { id: created.id, title: "First" } } });
   });

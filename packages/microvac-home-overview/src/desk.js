@@ -108,13 +108,13 @@ export class SubjectDesk {
   /**
    * What the home page shows since the last visit.
    * @param {string} companyId @param {string} since
-   * @param {{ roots(ids: string[]): Promise<import("./domain/subjects.js").Task[]>, openCounts(ids: string[]): Promise<Record<string, number>> }} tasks reads the tasks the caller can read
+   * @param {{ roots(ids: string[]): Promise<import("./domain/subjects.js").Task[]>, treeStates(ids: string[]): Promise<Record<string, import("./domain/subjects.js").TaskState[]>> }} tasks reads the tasks the caller can read
    */
   async overview(companyId, since, tasks) {
     const state = subjectsOf(await this.port.read(companyId));
     const linked = Object.keys(state.links).filter((taskId) => state.links[taskId].subjectId !== null);
-    const [roots, openCounts] = await Promise.all([tasks.roots([...new Set([...Object.keys(state.links), ...Object.keys(state.results)])]), tasks.openCounts(linked)]);
-    return overview(state, roots, openCounts, since);
+    const [roots, trees] = await Promise.all([tasks.roots([...new Set([...Object.keys(state.links), ...Object.keys(state.results)])]), tasks.treeStates(linked)]);
+    return overview(state, roots, trees, since);
   }
 
   /** The root tasks of a subject. @param {string} companyId @param {string} subjectId */

@@ -29,7 +29,7 @@ const taskIdsSchema = z.object({ taskIds: z.string().transform((ids) => ids.spli
  *   companyId: string, params: Record<string, string>, query: unknown, body: unknown,
  *   actor: { type: "agent", agentId: string } | { type: "board", userId: string },
  *   tasks: { rootOf(taskId: string): Promise<string | null>,  readable(taskIds: string[]): Promise<string[]>,
- *     roots(wanted: { since: Date, ids: string[] }): Promise<Task[]>, trees(rootIds: string[]): Promise<(Task & { parentId: string | null })[]>, rootsOf(taskIds: string[]): Promise<Record<string, string>>, openCounts(rootIds: string[]): Promise<Record<string, number>> },
+ *     roots(wanted: { since: Date, ids: string[] }): Promise<Task[]>, trees(rootIds: string[]): Promise<(Task & { parentId: string | null })[]>, rootsOf(taskIds: string[]): Promise<Record<string, string>>, treeStates(rootIds: string[]): Promise<Record<string, import("./domain/subjects.js").TaskState[]>> },
  *   log(action: string, entry: { entityType?: string, entityId?: string, details?: Record<string, unknown> }): Promise<void>,
  * }} RouteRequest
  * @typedef {{ method: "get" | "post" | "put" | "patch", path: string, access: "company" | "boardOrAgent" | "board", run(request: RouteRequest): Promise<unknown> }} Route
@@ -78,7 +78,7 @@ export function subjectRoutes(desk) {
       access: "company",
       run({ companyId, query, tasks }) {
         const since = new Date(overviewSchema.parse(query).since);
-        return desk.overview(companyId, since.toISOString(), { roots: (ids) => tasks.roots({ since, ids }), openCounts: (ids) => tasks.openCounts(ids) });
+        return desk.overview(companyId, since.toISOString(), { roots: (ids) => tasks.roots({ since, ids }), treeStates: (ids) => tasks.treeStates(ids) });
       },
     },
     {

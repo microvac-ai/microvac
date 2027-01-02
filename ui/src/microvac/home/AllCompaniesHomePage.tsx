@@ -1,16 +1,16 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useQueries, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, CircleDot } from "lucide-react";
+import { CircleDot } from "lucide-react";
 import type { HomeDashboardGroupBy, HomeDashboardResult, HomeDashboardSince } from "@paperclipai/shared";
 import { HOME_DASHBOARD_SINCE_VALUES } from "@paperclipai/shared";
 import { Button } from "@/components/ui/button";
-import { MetricCard } from "@/components/MetricCard";
 import { EmptyState } from "@/components/EmptyState";
 import { useCompany } from "@/context/CompanyContext";
 import { useTranslation } from "@/i18n";
 import { useResourceMemberships, starredResourceIds } from "@/hooks/useResourceMemberships";
 import { homeDashboardApi, homeDashboardQueryKeys } from "./api";
-import { loadHomeDisplayPrefs, loadHomeGroupBy, loadHomeSince, saveHomeDisplayPrefs, saveHomeGroupBy, saveHomeSince } from "./preferences";
+import { loadHomeDisplayPrefs, loadHomeSince, saveHomeDisplayPrefs, saveHomeSince } from "./preferences";
+import { HomeCounters } from "./HomeCounters";
 import { HomeDashboardTable } from "./HomeDashboardTable";
 import { HomeQuotaAlert } from "./HomeQuotaAlert";
 import { HomeDisplayFilterButton } from "./HomeDisplayFilterButton";
@@ -30,7 +30,7 @@ export function AllCompaniesHomePage({ SubjectsView }: { SubjectsView?: HomeSubj
   const { companies } = useCompany();
   const queryClient = useQueryClient();
   const activeCompanies = companies.filter((company) => company.status !== "archived");
-  const [chosenGroupBy, setGroupBy] = useState<HomeGroupBy>(() => loadHomeGroupBy());
+  const [chosenGroupBy, setGroupBy] = useState<HomeGroupBy>("subject");
   const { values: groupByValues, shown: shownGroupBy, table: groupBy } = resolveHomeGrouping(chosenGroupBy, SubjectsView);
   const [since, setSince] = useState<HomeDashboardSince>(() => loadHomeSince());
   const [displayPrefs, setDisplayPrefs] = useState<HomeDisplayPrefs>(() => loadHomeDisplayPrefs());
@@ -56,10 +56,6 @@ export function AllCompaniesHomePage({ SubjectsView }: { SubjectsView?: HomeSubj
   const columnHeader = groupByLabels[groupBy];
   const bySubject = SubjectsView !== undefined && shownGroupBy === "subject";
 
-  const setGroupByAndSave = (value: HomeGroupBy) => {
-    setGroupBy(value);
-    saveHomeGroupBy(value);
-  };
   const setSinceAndSave = (value: HomeDashboardSince) => {
     setSince(value);
     saveHomeSince(value);
@@ -94,7 +90,7 @@ export function AllCompaniesHomePage({ SubjectsView }: { SubjectsView?: HomeSubj
               size="sm"
               variant={shownGroupBy === value ? "secondary" : "ghost"}
               aria-pressed={shownGroupBy === value}
-              onClick={() => setGroupByAndSave(value)}
+              onClick={() => setGroupBy(value)}
               data-home-group-by={value}
             >
               {groupByLabels[value]}
@@ -129,7 +125,7 @@ export function AllCompaniesHomePage({ SubjectsView }: { SubjectsView?: HomeSubj
             companyId={company.id}
             companyName={company.name}
             companyChip={<CompanyChip company={company} />}
-            subjects={SubjectsView && bySubject ? <SubjectsView companyId={company.id} companyPrefix={company.issuePrefix} since={data?.sinceFrom} period={since} /> : null}
+            subjects={SubjectsView && bySubject ? <SubjectsView companyId={company.id} companyPrefix={company.issuePrefix} since={data?.sinceFrom} period={since} blockedTasks={data?.counts.blockedTasks} /> : null}
             data={data}
             isPending={query?.isPending ?? true}
             isError={query?.isError ?? false}
@@ -192,23 +188,7 @@ function CompanyHomeBlock({
 
       <HomeQuotaAlert alert={data?.quotaAlert} />
 
-      <div className="grid grid-cols-2 gap-3 sm:max-w-md">
-        {/* This count has approvals only; the view by subject counts every decision itself. */}
-        {subjects ? null : (
-          <MetricCard
-            icon={CircleDot}
-            value={data ? data.counts.pendingDecisions : "—"}
-            label={t("microvac.home.counters.decisions")}
-            to="/decisions"
-          />
-        )}
-        <MetricCard
-          icon={AlertTriangle}
-          value={data ? data.counts.blockedTasks : "—"}
-          label={t("microvac.home.counters.blocked")}
-          to="/blocked"
-        />
-      </div>
+      {subjects && !isError ? null : <HomeCounters counts={data?.counts} />}
 
       {subjects && !isError ? subjects : (
         <HomeDashboardTable
