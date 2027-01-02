@@ -1,3 +1,10 @@
+# [0.2.0-rc.166](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.165...microvac-v0.2.0-rc.166) (2027-01-02)
+
+
+### Features
+
+* **publications:** compare a lot in columns and send all verdicts at once ([9945a5d](https://github.com/microvac-ai/microvac/commit/9945a5dd4f2df76c3df58b58184cddd824a1edfa))
+
 # [0.2.0-rc.165](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.164...microvac-v0.2.0-rc.165) (2027-01-02)
 
 
