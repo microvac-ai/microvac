@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { publicationStoryboard, publicationText, type Publication } from "@/api/publications";
 import { formatPublicationDate, fromDatetimeLocalValue, toDatetimeLocalValue } from "./PublicationsSchedule";
 import { PublicationMediaPreview, statusBadgeVariant, statusLabel, typeLabel } from "./Publications";
+import { ManualPublication } from "./Planning.manualPublication";
 
 /**
  * Presentational rows and sections for the Planification page (split out of
@@ -256,6 +257,8 @@ function ScheduledPublicationRow({
   cancelBusy,
   onSchedule,
   onCancel,
+  companyId,
+  invalidateList,
 }: {
   publication: Publication;
   tone?: "due";
@@ -264,8 +267,20 @@ function ScheduledPublicationRow({
   cancelBusy: boolean;
   onSchedule: (scheduledAtIso: string) => void;
   onCancel: () => void;
+  companyId?: string;
+  invalidateList?: () => void;
 }) {
   const [editing, setEditing] = useState<"postpone" | "advance" | null>(null);
+  // Connector-less channel (MON-2211, slice B.4): LinkedIn has no publishing
+  // connector, so a due-or-late LinkedIn send waits on a human to copy the
+  // text, publish it by hand, and paste the resulting link back.
+  const showManualPublication =
+    tone === "due" &&
+    (publication.type === "linkedin_text" || publication.type === "linkedin_text_media") &&
+    publication.scheduledAt !== null &&
+    new Date(publication.scheduledAt).getTime() <= Date.now() &&
+    companyId !== undefined &&
+    invalidateList !== undefined;
   return (
     <li
       className={`flex flex-wrap items-center gap-2 rounded-md border p-3 ${tone === "due" ? "border-amber-500" : "border-border"}`}
@@ -297,6 +312,9 @@ function ScheduledPublicationRow({
           <Button size="sm" variant="outline" disabled={cancelBusy} onClick={onCancel}>{T("pages.Planning.cancelPublication")}</Button>
         </>
       )}
+      {showManualPublication ? (
+        <ManualPublication publication={publication} companyId={companyId!} invalidateList={invalidateList!} />
+      ) : null}
     </li>
   );
 }
@@ -344,12 +362,16 @@ export function DueOrLateSection({
   scheduleBusy,
   onSchedule,
   onCancel,
+  companyId,
+  invalidateList,
 }: {
   items: readonly Publication[];
   busy: boolean;
   scheduleBusy: boolean;
   onSchedule: (publication: Publication, scheduledAtIso: string) => void;
   onCancel: (item: Publication) => void;
+  companyId: string;
+  invalidateList: () => void;
 }) {
   return (
     <section data-testid="planning-section-due-or-late" className="space-y-2">
@@ -368,6 +390,8 @@ export function DueOrLateSection({
               cancelBusy={busy}
               onSchedule={(scheduledAtIso) => onSchedule(publication, scheduledAtIso)}
               onCancel={() => onCancel(publication)}
+              companyId={companyId}
+              invalidateList={invalidateList}
             />
           ))}
         </ul>
@@ -436,6 +460,8 @@ export function PlanningSectionsView({
   onSchedule,
   cancelBusy,
   onRestore,
+  companyId,
+  invalidateList,
 }: {
   awaitingDate: readonly Publication[];
   scheduled: readonly Publication[];
@@ -454,6 +480,8 @@ export function PlanningSectionsView({
   onSchedule: (publication: Publication, scheduledAtIso: string) => void;
   cancelBusy: boolean;
   onRestore: (publication: Publication) => void;
+  companyId: string;
+  invalidateList: () => void;
 }) {
   return (
     <>
@@ -469,7 +497,15 @@ export function PlanningSectionsView({
         onConfirmSelection={onConfirmSelection}
       />
       <ScheduledSection items={scheduled} busy={cancelBusy} scheduleBusy={scheduleBusy} onSchedule={onSchedule} onCancel={onCancel} />
-      <DueOrLateSection items={dueOrLate} busy={cancelBusy} scheduleBusy={scheduleBusy} onSchedule={onSchedule} onCancel={onCancel} />
+      <DueOrLateSection
+        items={dueOrLate}
+        busy={cancelBusy}
+        scheduleBusy={scheduleBusy}
+        onSchedule={onSchedule}
+        onCancel={onCancel}
+        companyId={companyId}
+        invalidateList={invalidateList}
+      />
       <PublishedSection items={published} />
       <CancelledSection items={cancelled} busy={cancelBusy} onRestore={onRestore} />
     </>

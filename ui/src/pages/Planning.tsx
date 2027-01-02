@@ -23,13 +23,12 @@ import { AdvanceRequestsBanner, PlanningSectionsView } from "./Planning.sections
  * longer shown as tabs there) because both are about *when* something
  * sends, not about reviewing its content.
  *
- * Deferred to a later slice (MON-2211): postpone/advance actions on an
- * already-scheduled item, the connector-less channel's "to publish / copy
- * text / paste link" flow, and explicit Europe/Paris time display.
  * Slice B.2: the advance-request banner (accept-advance, decline-advance)
  * and the real menu badge count (packages/microvac-publications/src/usePlanningCount.ts).
- * Slice B.3 (this file): repousser/avancer a scheduled item's date via
- * PATCH /schedule (row actions + sections, in Planning.sections.tsx).
+ * Slice B.3: repousser/avancer a scheduled item's date via PATCH /schedule
+ * (row actions + sections, in Planning.sections.tsx).
+ * Slice B.4 (this file + Planning.sections.tsx): the connector-less
+ * channel's "to publish / copy text / paste link" flow for LinkedIn.
  */
 
 const DATE_AWAITING_STATUS = "send_authorization" as const;
@@ -196,6 +195,7 @@ function usePlanningPage() {
     bulkConfirmMutation,
     cancellationMutation,
     advanceDecisionMutation,
+    invalidateList,
   };
 }
 
@@ -217,6 +217,7 @@ export function Planning() {
     bulkConfirmMutation,
     cancellationMutation,
     advanceDecisionMutation,
+    invalidateList,
   } = usePlanningPage();
   const { awaitingDate, advanceRequests, scheduled, dueOrLate, published, cancelled } = sections;
 
@@ -278,6 +279,8 @@ export function Planning() {
             onSchedule={(publication, scheduledAtIso) => scheduleMutation.mutate({ publication, scheduledAt: scheduledAtIso })}
             cancelBusy={cancellationMutation.isPending}
             onRestore={(publication) => cancellationMutation.mutate({ publication, restore: true })}
+            companyId={selectedCompanyId}
+            invalidateList={invalidateList}
           />
         </TabsContent>
 
