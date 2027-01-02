@@ -63,6 +63,7 @@ function fakePort(store: PluginStateStore): CorePort {
     },
     card: async (_companyId, id) => cards.get(id) ?? null,
     issueExists: async (companyId, issueId) => companyId === "c1" && issueId === ISSUE,
+    goalExists: async () => false,
     comment: async () => undefined,
     notify: async () => undefined,
     runsSince: async () => 0,

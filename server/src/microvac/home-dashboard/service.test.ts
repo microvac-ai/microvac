@@ -2,6 +2,8 @@ import { randomUUID } from "node:crypto";
 import { companies, createDb, applyPendingMigrations, goals, issues, projects, type Db } from "@paperclipai/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { startEmbeddedPostgresTestDatabase } from "../../__tests__/helpers/embedded-postgres.js";
+import type { AuthorizationActor } from "../../services/authorization.js";
+import { taskReader } from "../kernel/task-reader.js";
 import { homeDashboardService } from "./service.js";
 
 describe("home dashboard service (MON-1635)", () => {
@@ -27,6 +29,25 @@ describe("home dashboard service (MON-1635)", () => {
     await db.insert(companies).values({ id: companyId, name: "Home dashboard co", issuePrefix: `H${companyId.slice(0, 6)}` });
     return companyId;
   }
+
+  it("finds the root of a task for a plugin, inside one company and with the rights of the caller (ADR 0048)", async () => {
+    const companyId = await seedCompany();
+    const [root, child, grandchild, secret] = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];
+    await db.insert(issues).values({ id: root, companyId, title: "Root" });
+    await db.insert(issues).values({ id: child, companyId, title: "Child", parentId: root });
+    await db.insert(issues).values({ id: grandchild, companyId, title: "Grandchild", parentId: child });
+    await db.insert(issues).values({ id: secret, companyId, title: "Secret", visibility: "private", createdByUserId: "owner" });
+    const local = { type: "board", userId: "u1", source: "local_implicit" } as const;
+    const member: AuthorizationActor = { type: "board", userId: "u2", source: "session", companyIds: [companyId] };
+
+    const tasks = taskReader(db, companyId, local);
+    expect(await tasks.rootOf(grandchild)).toBe(root);
+    expect(await tasks.rootOf(root)).toBe(root);
+    expect(await taskReader(db, await seedCompany(), local).rootOf(grandchild)).toBeNull();
+    const memberTasks = taskReader(db, companyId, member);
+    expect(await memberTasks.readable([root, secret])).toEqual([root]);
+    expect(await memberTasks.rootOf(secret)).toBeNull();
+  });
 
   it("lists goals without a project as empty rows instead of dropping them", async () => {
     const companyId = await seedCompany();

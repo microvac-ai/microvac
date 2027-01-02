@@ -10,6 +10,7 @@ import type { StorageService } from "../../storage/types.js";
 import { activeCompanyPlugins } from "./company-plugins.js";
 import { attachCoreDatabase } from "./core-port.js";
 import type { PluginStateStore } from "./plugin-state.js";
+import { taskReader, type TaskReader } from "./task-reader.js";
 
 /**
  * HTTP side of the core port (ADR 0044). A plugin lists its routes; the core
@@ -26,6 +27,8 @@ export interface PluginRequest {
   query: Record<string, unknown>;
   body: unknown;
   actor: PluginActor;
+  /** The tasks of the company, with the rights of the caller. */
+  tasks: TaskReader;
   /** Writes `<plugin id>.<action>` in the activity log, in the name of the caller. */
   log(action: string, entry: { entityType?: string; entityId?: string; details?: Record<string, unknown> }): Promise<void>;
 }
@@ -65,16 +68,18 @@ function checkAccess(req: Request, companyId: string, access: PluginRoute["acces
 }
 
 function pluginRequest(pluginId: string, companyId: string, req: Request): PluginRequest {
+  if (!database) throw new Error("The core port has no database yet");
+  const db = database;
   const actor = getActorInfo(req);
   return {
     companyId,
+    tasks: taskReader(db, companyId, req.actor),
     params: req.params as Record<string, string>,
     query: req.query,
     body: req.body,
     actor: actor.actorType === "agent" && actor.agentId ? { type: "agent", agentId: actor.agentId } : { type: "board", userId: actor.actorId },
     async log(action, entry) {
-      if (!database) throw new Error("The core port has no database yet");
-      await logActivity(database, {
+      await logActivity(db, {
         companyId,
         actorType: actor.actorType,
         actorId: actor.actorId,
