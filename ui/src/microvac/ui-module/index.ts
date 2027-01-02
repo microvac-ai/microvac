@@ -255,7 +255,7 @@ export const microvacUi = Object.freeze({
     AttentionInteractionResolver,
     /** The classic Dashboard page (1.10), given to the `dashboard` plugin (MON-1634). */
     Dashboard,
-    /** The macro overview home page, and its All companies block (1.11), given to the `home` plugin (MON-1843, ADR 0040). */
+    /** The macro overview home page, and its All companies block (1.11), given to the `home` plugin (MON-1843, ADR 0040). Since 1.14 both take a `SubjectsView` (ADR 0047). */
     HomePage,
     AllCompaniesHomePage,
     /** The Publications page (1.11), given to the `publications` plugin (MON-1835). */

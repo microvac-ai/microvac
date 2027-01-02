@@ -20,7 +20,7 @@ describe("Microvac UI version", () => {
   });
 
   it("is 1.13: the Planning page was added, so plugins on 1.0 through 1.12 still start", () => {
-    expect(MICROVAC_UI_VERSION).toBe("1.13.0");
+    expect(MICROVAC_UI_VERSION).toBe("1.14.0");
     expect(satisfies(MICROVAC_UI_VERSION, "^1.11.0")).toBe(true);
     expect(satisfies(MICROVAC_UI_VERSION, "^1.0.0")).toBe(true);
     expect(satisfies(MICROVAC_UI_VERSION, "^1.10.0")).toBe(true);

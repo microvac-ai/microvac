@@ -133,7 +133,17 @@ The plugin `home-overview` owns the subjects of a company (ADR 0048). Its routes
 | `PATCH /subjects/:subjectId` | Person | Changes `title`, `goalId` or `state` (`active`, `set_aside`, `closed`) |
 | `GET /tasks/:taskId/subject` | Member or agent | The subject of the root of the task, and who chose it |
 | `PUT /tasks/:taskId/subject` | Person or agent | Links the root of the task: `{ subjectId }`, or `null` for no subject |
+| `PUT /tasks/:taskId/result` | Person or agent | Keeps the latest result of the root of the task: `{ text }`, one or two sentences |
+| `GET /overview?since=` | Member or agent | What the home page shows: results since the date, subjects, tasks without a subject, routines and recoveries |
+| `GET /subjects/:subjectId/tasks` | Member or agent | The task tree of a subject |
+| `GET /task-subjects?taskIds=` | Member or agent | The subject of each task, for 100 tasks at most |
 
 An agent that tries to change the choice of a person gets a 409 with the code `person_chose`.
 
 When an agent wakes for a task whose root has no choice yet, its prompt asks it to attach the task (`microvac subject list`, `create`, `attach`). Roots that a routine or an automatic recovery made are not concerned. Microvac then says the choice on the root task. A person can correct it in the Subject menu of the task page, and agents keep that correction.
+
+### The view by subject
+
+"Subject" is the default grouping of the home page (ADR 0047). The host page (`ui/src/microvac/home/`) keeps the groupings, the period and the blocked counter. The plugin gives it the view, as the `SubjectsView` property. Without the plugin, the page shows the table by project.
+
+The results are the sentences that agents write with `microvac subject result`; the prompt of a request asks for them. The view says when there is no result, and does not show a count of closed tasks instead. It counts every decision that waits for the person. The `pendingDecisions` counter of the other groupings has approvals only.

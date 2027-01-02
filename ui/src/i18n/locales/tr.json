@@ -27,6 +27,7 @@
       },
       "groupBy": {
         "label": "Group by",
+        "subject": "Subject",
         "project": "Project",
         "agent": "Agent",
         "goal": "Goal"

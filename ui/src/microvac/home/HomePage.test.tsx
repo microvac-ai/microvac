@@ -44,6 +44,7 @@ function baseResult(overrides: Partial<HomeDashboardResult> = {}): HomeDashboard
 }
 
 const homeApiState = vi.hoisted(() => ({
+  groupBy: "project",
   result: null as HomeDashboardResult | null,
   calls: [] as Array<{ companyId: string; groupBy?: string; since?: string }>,
   visits: [] as string[],
@@ -66,7 +67,7 @@ vi.mock("./api", () => ({
 }));
 
 vi.mock("./preferences", () => ({
-  loadHomeGroupBy: () => "project",
+  loadHomeGroupBy: () => homeApiState.groupBy,
   saveHomeGroupBy: () => {},
   loadHomeSince: () => "last_visit",
   saveHomeSince: () => {},
@@ -177,5 +178,19 @@ describe("the home page (MON-1636)", () => {
     await render();
     await act(async () => root.unmount());
     await vi.waitFor(() => expect(homeApiState.visits).toContain("c1"));
+  });
+
+  it("gives the page to the view by subject, with the period but without a count of tasks (ADR 0047)", async () => {
+    homeApiState.groupBy = "subject";
+    try {
+      await render(<HomePage SubjectsView={({ companyId, since }) => <p data-subjects-view="">{`${companyId} ${since}`}</p>} />);
+      await vi.waitFor(() => expect(container.querySelector("[data-subjects-view]")?.textContent).toBe("c1 2026-12-10T00:00:00.000Z"));
+      expect(container.querySelector('[data-home-group-by="subject"]')?.getAttribute("aria-pressed")).toBe("true");
+      expect(container.querySelector('[data-home-period="24h"]')).not.toBeNull();
+      expect(container.querySelector("#home-since-heading")).toBeNull();
+      expect(homeApiState.calls[0]?.groupBy).toBe("project");
+    } finally {
+      homeApiState.groupBy = "project";
+    }
   });
 });

@@ -22,7 +22,7 @@ export interface TaskSlotProps {
 }
 
 /** The plugin is off for this company, or the task is not readable: nothing to show. */
-const isNotFound = (error: unknown) => typeof error === "object" && error !== null && "status" in error && error.status === 404;
+export const isNotFound = (error: unknown) => typeof error === "object" && error !== null && "status" in error && error.status === 404;
 
 export function SubjectPicker({ context }: TaskSlotProps) {
   if (context?.entityType !== "issue" || !context.entityId || !context.companyId) return null;

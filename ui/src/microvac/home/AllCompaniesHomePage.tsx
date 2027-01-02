@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useQueries, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, CircleDot } from "lucide-react";
 import type { HomeDashboardGroupBy, HomeDashboardResult, HomeDashboardSince } from "@paperclipai/shared";
-import { HOME_DASHBOARD_GROUP_BY_VALUES, HOME_DASHBOARD_SINCE_VALUES } from "@paperclipai/shared";
+import { HOME_DASHBOARD_SINCE_VALUES } from "@paperclipai/shared";
 import { Button } from "@/components/ui/button";
 import { MetricCard } from "@/components/MetricCard";
 import { EmptyState } from "@/components/EmptyState";
@@ -12,8 +12,9 @@ import { useResourceMemberships, starredResourceIds } from "@/hooks/useResourceM
 import { homeDashboardApi, homeDashboardQueryKeys } from "./api";
 import { loadHomeDisplayPrefs, loadHomeGroupBy, loadHomeSince, saveHomeDisplayPrefs, saveHomeGroupBy, saveHomeSince } from "./preferences";
 import { HomeDashboardTable } from "./HomeDashboardTable";
+import { HomeQuotaAlert } from "./HomeQuotaAlert";
 import { HomeDisplayFilterButton } from "./HomeDisplayFilterButton";
-import type { HomeDisplayPrefs } from "./displayPrefs";
+import { resolveHomeGrouping, type HomeDisplayPrefs, type HomeGroupBy, type HomeSubjectsView } from "./displayPrefs";
 import { CompanyChip } from "@/microvac/all-companies/CompanyChip";
 
 /**
@@ -24,12 +25,13 @@ import { CompanyChip } from "@/microvac/all-companies/CompanyChip";
  * block. The visit is recorded per company on leaving, same as the
  * single-company page.
  */
-export function AllCompaniesHomePage() {
+export function AllCompaniesHomePage({ SubjectsView }: { SubjectsView?: HomeSubjectsView }) {
   const { t } = useTranslation();
   const { companies } = useCompany();
   const queryClient = useQueryClient();
   const activeCompanies = companies.filter((company) => company.status !== "archived");
-  const [groupBy, setGroupBy] = useState<HomeDashboardGroupBy>(() => loadHomeGroupBy());
+  const [chosenGroupBy, setGroupBy] = useState<HomeGroupBy>(() => loadHomeGroupBy());
+  const { values: groupByValues, shown: shownGroupBy, table: groupBy } = resolveHomeGrouping(chosenGroupBy, SubjectsView);
   const [since, setSince] = useState<HomeDashboardSince>(() => loadHomeSince());
   const [displayPrefs, setDisplayPrefs] = useState<HomeDisplayPrefs>(() => loadHomeDisplayPrefs());
 
@@ -40,7 +42,8 @@ export function AllCompaniesHomePage() {
     })),
   });
 
-  const groupByLabels: Record<HomeDashboardGroupBy, string> = {
+  const groupByLabels: Record<HomeGroupBy, string> = {
+    subject: t("microvac.home.groupBy.subject"),
     project: t("microvac.home.groupBy.project"),
     agent: t("microvac.home.groupBy.agent"),
     goal: t("microvac.home.groupBy.goal"),
@@ -51,8 +54,9 @@ export function AllCompaniesHomePage() {
     "7d": t("microvac.home.period.d7"),
   };
   const columnHeader = groupByLabels[groupBy];
+  const bySubject = SubjectsView !== undefined && shownGroupBy === "subject";
 
-  const setGroupByAndSave = (value: HomeDashboardGroupBy) => {
+  const setGroupByAndSave = (value: HomeGroupBy) => {
     setGroupBy(value);
     saveHomeGroupBy(value);
   };
@@ -83,13 +87,13 @@ export function AllCompaniesHomePage() {
       <div className="flex flex-wrap items-center gap-4">
         <div className="flex items-center gap-1" role="group" aria-label={t("microvac.home.groupBy.label")}>
           <span className="mr-1 text-xs text-muted-foreground">{t("microvac.home.groupBy.label")}</span>
-          {HOME_DASHBOARD_GROUP_BY_VALUES.map((value) => (
+          {groupByValues.map((value) => (
             <Button
               key={value}
               type="button"
               size="sm"
-              variant={groupBy === value ? "secondary" : "ghost"}
-              aria-pressed={groupBy === value}
+              variant={shownGroupBy === value ? "secondary" : "ghost"}
+              aria-pressed={shownGroupBy === value}
               onClick={() => setGroupByAndSave(value)}
               data-home-group-by={value}
             >
@@ -113,19 +117,19 @@ export function AllCompaniesHomePage() {
             </Button>
           ))}
         </div>
-        <HomeDisplayFilterButton prefs={displayPrefs} onChange={setDisplayPrefsAndSave} />
+        {bySubject ? null : <HomeDisplayFilterButton prefs={displayPrefs} onChange={setDisplayPrefsAndSave} />}
       </div>
 
       {activeCompanies.map((company, index) => {
         const query = results[index];
         const data = query?.data;
-        const quotaAlert = data?.quotaAlert;
         return (
           <CompanyHomeBlock
             key={company.id}
             companyId={company.id}
             companyName={company.name}
             companyChip={<CompanyChip company={company} />}
+            subjects={SubjectsView && bySubject ? <SubjectsView companyId={company.id} companyPrefix={company.issuePrefix} since={data?.sinceFrom} period={since} /> : null}
             data={data}
             isPending={query?.isPending ?? true}
             isError={query?.isError ?? false}
@@ -133,9 +137,6 @@ export function AllCompaniesHomePage() {
             onRetry={() => void query?.refetch()}
             groupBy={groupBy}
             columnHeader={columnHeader}
-            quotaTriggered={quotaAlert?.triggered === true}
-            quotaProvider={quotaAlert?.provider}
-            quotaPercent={quotaAlert?.usedPercent}
             queryClient={queryClient}
             displayPrefs={displayPrefs}
           />
@@ -149,6 +150,7 @@ function CompanyHomeBlock({
   companyId,
   companyName,
   companyChip,
+  subjects,
   data,
   isPending,
   isError,
@@ -156,15 +158,14 @@ function CompanyHomeBlock({
   onRetry,
   groupBy,
   columnHeader,
-  quotaTriggered,
-  quotaProvider,
-  quotaPercent,
   queryClient,
   displayPrefs,
 }: {
   companyId: string;
   companyName: string;
   companyChip: ReactNode;
+  /** The view by subject; it takes the place of the table. */
+  subjects: ReactNode;
   data: HomeDashboardResult | undefined;
   isPending: boolean;
   isError: boolean;
@@ -172,15 +173,10 @@ function CompanyHomeBlock({
   onRetry: () => void;
   groupBy: HomeDashboardGroupBy;
   columnHeader: string;
-  quotaTriggered: boolean;
-  quotaProvider: string | null | undefined;
-  quotaPercent: number | null | undefined;
   queryClient: ReturnType<typeof useQueryClient>;
   displayPrefs: HomeDisplayPrefs;
 }) {
   const { t } = useTranslation();
-  const [quotaDismissed, setQuotaDismissed] = useState(false);
-  const showQuotaAlert = quotaTriggered && !quotaDismissed;
   const membershipsQuery = useResourceMemberships(companyId);
   const starredIds = (() => {
     const resourceType = groupBy === "agent" ? "agent" : groupBy === "project" ? "project" : null;
@@ -194,25 +190,18 @@ function CompanyHomeBlock({
         {companyName}
       </h2>
 
-      {showQuotaAlert ? (
-        <div role="status" data-home-quota-alert="" className="flex items-center gap-3 rounded-lg border border-amber-500/50 bg-amber-500/10 px-3 py-2 text-sm text-amber-700 dark:text-amber-400">
-          <AlertTriangle className="size-4 shrink-0" />
-          <span className="flex-1">
-            {t("microvac.home.quotaAlert.text", { provider: quotaProvider ?? "", percent: quotaPercent ?? 0 })}
-          </span>
-          <Button size="sm" variant="ghost" onClick={() => setQuotaDismissed(true)} aria-label={t("microvac.home.quotaAlert.dismiss")}>
-            ✕
-          </Button>
-        </div>
-      ) : null}
+      <HomeQuotaAlert alert={data?.quotaAlert} />
 
       <div className="grid grid-cols-2 gap-3 sm:max-w-md">
-        <MetricCard
-          icon={CircleDot}
-          value={data ? data.counts.pendingDecisions : "—"}
-          label={t("microvac.home.counters.decisions")}
-          to="/decisions"
-        />
+        {/* This count has approvals only; the view by subject counts every decision itself. */}
+        {subjects ? null : (
+          <MetricCard
+            icon={CircleDot}
+            value={data ? data.counts.pendingDecisions : "—"}
+            label={t("microvac.home.counters.decisions")}
+            to="/decisions"
+          />
+        )}
         <MetricCard
           icon={AlertTriangle}
           value={data ? data.counts.blockedTasks : "—"}
@@ -221,17 +210,19 @@ function CompanyHomeBlock({
         />
       </div>
 
-      <HomeDashboardTable
-        data={data}
-        groupBy={groupBy}
-        isPending={isPending}
-        isError={isError}
-        error={error}
-        onRetry={onRetry}
-        columnHeader={columnHeader}
-        displayPrefs={displayPrefs}
-        starredIds={starredIds}
-      />
+      {subjects && !isError ? subjects : (
+        <HomeDashboardTable
+          data={data}
+          groupBy={groupBy}
+          isPending={isPending}
+          isError={isError}
+          error={error}
+          onRetry={onRetry}
+          columnHeader={columnHeader}
+          displayPrefs={displayPrefs}
+          starredIds={starredIds}
+        />
+      )}
 
       <VisitRecorder companyId={companyId} queryClient={queryClient} />
     </section>
