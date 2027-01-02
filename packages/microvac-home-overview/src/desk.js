@@ -10,11 +10,12 @@
  *   read(companyId: string): Promise<Record<string, unknown> | null>,
  *   update(companyId: string, change: (state: Record<string, unknown> | null) => Record<string, unknown>): Promise<Record<string, unknown>>,
  *   goalExists(companyId: string, goalId: string): Promise<boolean>,
+ *   comment(companyId: string, taskId: string, body: string, reason: string): Promise<void>,
  *   newId(): string,
  *   now(): Date,
  * }} SubjectPort
  */
-import { decideAttachment, visibleSubjects } from "./domain/subjects.js";
+import { decideAttachment, needsSubject, visibleSubjects } from "./domain/subjects.js";
 
 export class SubjectError extends Error {
   /** @param {number} status @param {string} code @param {string} message */
@@ -30,6 +31,15 @@ const REFUSALS = {
   person_chose: "A person already chose the subject of this task",
   subject_closed: "This subject is closed",
 };
+
+const ATTACH_INSTRUCTION = `## Subject of this task
+
+This task has no subject yet. A subject is a piece of work that a person can accept in one go, with all the tasks that serve it. The home page shows one line for each subject.
+
+1. Read the subjects: \`microvac subject list\`.
+2. Attach this task to the subject that it continues: \`microvac subject attach <task> <subject-id>\`. If none fits, create one with a short title in the language of the task: \`microvac subject create --title "..."\`, then attach the task.
+
+Microvac says your choice on the task. If the answer is \`person_chose\`, a person already chose: keep that choice.`;
 
 /** @param {Record<string, unknown> | null} state @returns {Subjects} */
 function subjectsOf(state) {
@@ -62,6 +72,25 @@ export class SubjectDesk {
         .filter(([taskId]) => roots.has(taskId))
         .map(([taskId, link]) => ({ taskId, ...link })),
     };
+  }
+
+  /** The subject of a root task, and who chose it. @param {string} companyId @param {string} rootId */
+  async subjectOf(companyId, rootId) {
+    const state = subjectsOf(await this.port.read(companyId));
+    const link = state.links[rootId];
+    return { taskId: rootId, subject: link?.subjectId ? needSubject(state, link.subjectId) : null, by: link?.by ?? null };
+  }
+
+  /** @param {{ companyId: string, root: { id: string, originKind: string } }} wake */
+  async wakeSection({ companyId, root }) {
+    const state = subjectsOf(await this.port.read(companyId));
+    return needsSubject(state.links[root.id], root.originKind) ? ATTACH_INSTRUCTION : null;
+  }
+
+  /** Says on the task which subject an agent chose, so that a person can correct it. @param {string} companyId @param {string} rootId @param {Subject | null} subject */
+  async announce(companyId, rootId, subject) {
+    const choice = subject ? `Subject: **${subject.title}**.` : "This task has no subject.";
+    await this.port.comment(companyId, rootId, `${choice} An agent chose it. You can change it in the Subject menu of this task.`, "task_attached");
   }
 
   /** @param {string} companyId @param {{ title: string, goalId?: string | null }} input @returns {Promise<Subject>} */

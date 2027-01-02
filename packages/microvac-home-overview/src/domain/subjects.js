@@ -44,3 +44,13 @@ export function visibleSubjects(state, readableRoots) {
   }
   return Object.values(state.subjects).filter(({ id }) => !linked.has(id) || readable.has(id));
 }
+
+/**
+ * True when an agent must choose the subject of a root task: nobody chose yet,
+ * and the task is a real request, not a routine or an automatic recovery.
+ * @param {Link | undefined} link
+ * @param {string} originKind
+ */
+export function needsSubject(link, originKind) {
+  return link === undefined && originKind === "manual";
+}

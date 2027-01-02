@@ -37,14 +37,17 @@ it("hides a subject when the reader can read none of its tasks", () => {
 function setup() {
   let state: Record<string, unknown> | null = null;
   let ids = 10;
+  const comments: string[] = [];
   const port: SubjectPort = {
     read: async () => state,
     update: async (_companyId, change) => (state = change(state)),
+    comment: async (_companyId, taskId, body) => void comments.push(`${taskId} ${body}`),
     goalExists: async (_companyId, goalId) => goalId === GOAL,
     newId: () => `5f0c1d6e-0000-4000-8000-0000000000${ids++}`,
     now: () => new Date(at),
   };
-  const routes = subjectRoutes(new SubjectDesk(port));
+  const desk = new SubjectDesk(port);
+  const routes = subjectRoutes(desk);
   const logged: string[] = [];
   const call = (key: string, actor: typeof agent | typeof person, body: unknown = {}, params: Record<string, string> = {}) =>
     routes.find((route) => `${route.method} ${route.path}` === key)!.run({
@@ -55,7 +58,7 @@ function setup() {
       tasks: { rootOf: async (id) => (id === ROOT || id === CHILD ? ROOT : null), readable: async (taskIds) => taskIds },
       log: async (action) => void logged.push(action),
     }) as Promise<any>;
-  return { call, logged, routes };
+  return { call, comments, desk, logged, routes };
 }
 
 describe("subject routes", () => {
@@ -64,20 +67,34 @@ describe("subject routes", () => {
       "get /subjects company",
       "post /subjects boardOrAgent",
       "patch /subjects/:subjectId board",
+      "get /tasks/:taskId/subject company",
       "put /tasks/:taskId/subject boardOrAgent",
     ]);
   });
 
   it("attaches the root of a child, and keeps the correction of a person", async () => {
-    const { call, logged } = setup();
+    const { call, comments, logged } = setup();
     const first = await call("post /subjects", agent, { title: "First" });
     const second = await call("post /subjects", person, { title: "Second", goalId: GOAL });
     const put = "put /tasks/:taskId/subject";
-    expect(await call(put, agent, { subjectId: first.id }, { taskId: CHILD })).toEqual({ taskId: ROOT, subject: first });
+    expect(await call(put, agent, { subjectId: first.id }, { taskId: CHILD })).toEqual({ taskId: ROOT, subject: first, by: "agent" });
+    await call(put, agent, { subjectId: first.id }, { taskId: CHILD });
     await call(put, person, { subjectId: second.id }, { taskId: ROOT });
     await expect(call(put, agent, { subjectId: first.id }, { taskId: CHILD })).rejects.toMatchObject({ status: 409, code: "person_chose" });
     expect((await call("get /subjects", person)).links).toEqual([{ taskId: ROOT, subjectId: second.id, by: "person", at }]);
     expect(logged).toEqual(["subject_created", "subject_created", "task_attached", "task_attached"]);
+    // Only a new choice of an agent is said on the task.
+    expect(comments).toEqual([expect.stringMatching(new RegExp(`^${ROOT} .*First`))]);
+  });
+
+  it("asks an agent for a subject until someone chose", async () => {
+    const { call, desk } = setup();
+    const wake = { companyId: "c1", root: { id: ROOT, originKind: "manual" } };
+    expect(await desk.wakeSection(wake)).toContain("microvac subject attach");
+    expect(await desk.wakeSection({ ...wake, root: { id: ROOT, originKind: "routine_execution" } })).toBeNull();
+    await call("put /tasks/:taskId/subject", person, { subjectId: null }, { taskId: ROOT });
+    expect(await desk.wakeSection(wake)).toBeNull();
+    expect(await call("get /tasks/:taskId/subject", agent, {}, { taskId: CHILD })).toEqual({ taskId: ROOT, subject: null, by: "person" });
   });
 
   it("refuses an unknown goal, subject or task, and an empty change", async () => {

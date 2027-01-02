@@ -17,7 +17,9 @@ vi.mock("../../services/secrets.js", () => ({ secretService: () => secrets }));
 
 import { errorHandler } from "../../middleware/index.js";
 import { CompanyPlugins, COMPANY_PLUGINS_FILENAME, mountCompanyPlugins } from "./company-plugins.js";
-import { corePort, pluginIdOf, type CorePort, type CorePortHandle } from "./core-port.js";
+import { corePort, pluginIdOf, type CorePort, type CorePortHandle, type TaskWake } from "./core-port.js";
+import { HookRegistry } from "./hooks.js";
+import { wakePromptSections } from "../wake-prompt.js";
 import { pluginRoutes, type PluginRoute } from "./plugin-routes.js";
 import { microvacPortsPlugin } from "./ports.js";
 
@@ -69,6 +71,31 @@ async function boot(name: string, routes: PluginRoute[] = [], actor: () => objec
 const route = (path: string, access: PluginRoute["access"], run: PluginRoute["run"]): PluginRoute => ({ method: "get", path, access, run });
 
 describe("corePort", () => {
+  it("adds a section to a task wake, except when the company switched the plugin off or the plugin fails", async () => {
+    const root = new Context();
+    fibers.push(root.fiber);
+    const choices = new CompanyPlugins(directory);
+    root.effect(() => mountCompanyPlugins(choices), "test/company-plugins");
+    await root.plugin(HookRegistry);
+    await root.plugin(microvacPortsPlugin({ corePort: corePort(directory) }));
+    pluginRoutes({ execute: async () => [{ id: "root", origin_kind: "manual" }] } as never);
+    const section = vi.fn(async ({ root: task }: TaskWake): Promise<string | null> => `${task.id} ${task.originKind}`);
+    await root.plugin({
+      name: "@microvac/plugin-demo",
+      inject: ["hooks", "microvacPorts"],
+      apply(ctx: Context) {
+        const core = ctx.microvacPorts.open<CorePortHandle>("corePort");
+        ctx.hooks.register("issue.wakePrompt.sections", core.taskWakeHandler(section));
+      },
+    });
+    const wake = () => wakePromptSections({ companyId: "c1", issueId: "child", agentId: "a1" });
+    expect(await wake()).toEqual(["root manual"]);
+    section.mockRejectedValueOnce(new Error("broken"));
+    expect(await wake()).toEqual([]);
+    await choices.setEnabled("c1", "demo", false);
+    expect(await wake()).toEqual([]);
+  });
+
   it("takes the plugin's id from its name", () => {
     expect(pluginIdOf("@microvac/plugin-task-routing")).toBe("task-routing");
     expect(() => pluginIdOf("other")).toThrow(/refused "other"/);

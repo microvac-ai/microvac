@@ -131,6 +131,9 @@ The plugin `home-overview` owns the subjects of a company (ADR 0048). Its routes
 | `GET /subjects` | Member or agent | The subjects, and the links to the root tasks that the caller can read |
 | `POST /subjects` | Person or agent | Creates a subject: `{ title, goalId? }` |
 | `PATCH /subjects/:subjectId` | Person | Changes `title`, `goalId` or `state` (`active`, `set_aside`, `closed`) |
+| `GET /tasks/:taskId/subject` | Member or agent | The subject of the root of the task, and who chose it |
 | `PUT /tasks/:taskId/subject` | Person or agent | Links the root of the task: `{ subjectId }`, or `null` for no subject |
 
 An agent that tries to change the choice of a person gets a 409 with the code `person_chose`.
+
+When an agent wakes for a task whose root has no choice yet, its prompt asks it to attach the task (`microvac subject list`, `create`, `attach`). Roots that a routine or an automatic recovery made are not concerned. Microvac then says the choice on the root task. A person can correct it in the Subject menu of the task page, and agents keep that correction.

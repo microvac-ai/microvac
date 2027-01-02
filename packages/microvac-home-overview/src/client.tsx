@@ -4,20 +4,27 @@
  * companies block (`home` slot, ADR 0026). Enabled by default; its page
  * slot's fallback (`App.tsx`, `MicrovacCompanyOutlet.tsx`) is the classic
  * Dashboard, so `/home` and `/ALL-COMPANIES/home` stay reachable while the
- * plugin is off.
+ * plugin is off. It also shows the subject of a task on the task page (ADR 0048).
  */
 import { upstream } from "@microvac/ui";
+import { SubjectPicker, type TaskSlotProps } from "./SubjectPicker.js";
 
 export const name = "@microvac/plugin-home-overview";
-export const inject = ["pages"];
+export const inject = ["pages", "slots"];
+
+/** `paperclipSlotKey("taskDetailView")` in `ui/src/microvac/kernel/paperclip-slots.tsx`. */
+const TASK_DETAIL_VIEW_SLOT = "paperclip.taskDetailView";
 
 interface PagesContext {
   pages: {
     provide(slot: string, occupant: { id: string; component: unknown }): () => void;
   };
+  slots: { register(options: { name: string; id: string }, component: (props: TaskSlotProps) => unknown): () => void };
+  effect(start: () => () => void, label?: string): unknown;
 }
 
 export function apply(ctx: PagesContext) {
   ctx.pages.provide("home", { id: name, component: upstream.HomePage });
   ctx.pages.provide("home-all-companies", { id: name, component: upstream.AllCompaniesHomePage });
+  ctx.effect(() => ctx.slots.register({ name: TASK_DETAIL_VIEW_SLOT, id: name }, SubjectPicker), "home-overview: subject of a task");
 }

@@ -28,6 +28,13 @@ const taskIdSchema = z.string().uuid();
  * @typedef {{ method: "get" | "post" | "put" | "patch", path: string, access: "company" | "boardOrAgent" | "board", run(request: RouteRequest): Promise<unknown> }} Route
  */
 
+/** @param {RouteRequest["tasks"]} tasks @param {string} taskId */
+async function needRoot(tasks, taskId) {
+  const rootId = await tasks.rootOf(taskIdSchema.parse(taskId));
+  if (!rootId) throw new SubjectError(404, "task_not_found", "Task not found");
+  return rootId;
+}
+
 /** @param {import("./desk.js").SubjectDesk} desk @returns {Route[]} */
 export function subjectRoutes(desk) {
   return [
@@ -59,16 +66,23 @@ export function subjectRoutes(desk) {
       },
     },
     {
+      method: "get",
+      path: "/tasks/:taskId/subject",
+      access: "company",
+      run: async ({ companyId, params, tasks }) => desk.subjectOf(companyId, await needRoot(tasks, params.taskId)),
+    },
+    {
       method: "put",
       path: "/tasks/:taskId/subject",
       access: "boardOrAgent",
       async run({ companyId, params, body, actor, tasks, log }) {
         const { subjectId } = attachSchema.parse(body);
-        const rootId = await tasks.rootOf(taskIdSchema.parse(params.taskId));
-        if (!rootId) throw new SubjectError(404, "task_not_found", "Task not found");
-        const { changed, subject } = await desk.attach(companyId, rootId, subjectId, actor.type === "agent" ? "agent" : "person");
+        const rootId = await needRoot(tasks, params.taskId);
+        const by = actor.type === "agent" ? "agent" : "person";
+        const { changed, subject } = await desk.attach(companyId, rootId, subjectId, by);
         if (changed) await log("task_attached", { entityType: "issue", entityId: rootId, details: { subjectId } });
-        return { taskId: rootId, subject };
+        if (changed && by === "agent") await desk.announce(companyId, rootId, subject);
+        return desk.subjectOf(companyId, rootId);
       },
     },
   ];

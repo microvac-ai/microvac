@@ -5,6 +5,7 @@ import { Command } from "commander";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { registerGoalCommands } from "../commands/client/goal.js";
 import { registerProjectCommands } from "../commands/client/project.js";
+import { registerSubjectCommands } from "../commands/client/subject.js";
 
 const COMPANY_ID = "22222222-2222-4222-8222-222222222222";
 const PROJECT_ID = "33333333-3333-4333-8333-333333333333";
@@ -19,6 +20,7 @@ function createProgram(): Command {
   });
   registerProjectCommands(program);
   registerGoalCommands(program);
+  registerSubjectCommands(program);
   return program;
 }
 
@@ -34,6 +36,21 @@ describe("project and goal commands", () => {
   afterEach(() => {
     vi.restoreAllMocks();
     delete process.env.PAPERCLIP_CONTEXT;
+  });
+
+  it("attaches a task to a subject by its identifier", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ id: PROJECT_ID, companyId: COMPANY_ID }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ taskId: PROJECT_ID }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    await createProgram().parseAsync(["subject", "attach", "ABC-1", GOAL_ID, "--api-base", "http://localhost:3100", "--json"], { from: "user" });
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+      "http://localhost:3100/api/issues/ABC-1",
+      `http://localhost:3100/api/companies/${COMPANY_ID}/home-overview/tasks/${PROJECT_ID}/subject`,
+    ]);
+    expect(fetchMock.mock.calls[1][1]).toMatchObject({ method: "PUT", body: JSON.stringify({ subjectId: GOAL_ID }) });
   });
 
   it("creates and updates projects with shared schemas", async () => {
