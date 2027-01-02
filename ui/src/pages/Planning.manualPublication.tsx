@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { classifyError, describeError } from "@/api/errors";
 import { publicationsApi, publicationText, type Publication } from "@/api/publications";
+import { copyTextToClipboard } from "@/lib/clipboard";
 
 /**
  * The connector-less LinkedIn channel (MON-2211, slice B.4): "to publish"
@@ -42,7 +43,7 @@ export function ManualPublication({
       <Badge variant="secondary">{T("pages.Planning.toPublish")}</Badge>
       <p className="whitespace-pre-wrap break-words text-sm">{text}</p>
       <Button size="sm" variant="outline" onClick={async () => {
-        try { await navigator.clipboard.writeText(text); setCopied(true); setError(null); }
+        try { await copyTextToClipboard(text); setCopied(true); setError(null); }
         catch { setError(T("pages.Planning.copyFailed")); }
       }}>{copied ? T("pages.Planning.copied") : T("pages.Planning.copyText")}</Button>
       <div className="flex flex-wrap gap-2">
