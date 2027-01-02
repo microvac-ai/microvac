@@ -827,7 +827,13 @@ importers:
       '@deepseek-ai/schemastery':
         specifier: 3.20.0-alpha.2
         version: 3.20.0-alpha.2
+      '@paperclipai/shared':
+        specifier: workspace:*
+        version: link:../shared
     devDependencies:
+      '@tanstack/react-query':
+        specifier: ^5.90.21
+        version: 5.102.8(react@19.2.8)
       '@types/node':
         specifier: ^24.0.0
         version: 24.13.3
