@@ -1,3 +1,16 @@
+# [0.2.0-rc.165](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.164...microvac-v0.2.0-rc.165) (2027-01-02)
+
+
+### Bug Fixes
+
+* **issue-execution-policy:** reset monitor attemptCount on kind change ([#562](https://github.com/microvac-ai/microvac/issues/562)) ([d16d831](https://github.com/microvac-ai/microvac/commit/d16d8319d97d9d2fbdab86161c08ebc5a33cd71a))
+
+
+### Features
+
+* **microvac-publications:** port Publications/Schedule/LotReview(Card) to the plugin (MON-2244) ([#563](https://github.com/microvac-ai/microvac/issues/563)) ([64ee52d](https://github.com/microvac-ai/microvac/commit/64ee52d83dff6cf76648948c4007bdcbf8f1eca4)), closes [#561](https://github.com/microvac-ai/microvac/issues/561)
+* **ui-module:** extend @microvac/ui to 1.16 for the Publications page move (MON-1840) ([#561](https://github.com/microvac-ai/microvac/issues/561)) ([64cde39](https://github.com/microvac-ai/microvac/commit/64cde395bcc2bc3c3ab5ee10458d7c65acb352b5))
+
 # [0.2.0-rc.164](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.163...microvac-v0.2.0-rc.164) (2027-01-02)
 
 
