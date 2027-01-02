@@ -13,9 +13,11 @@ l'isolation inter-bail, qui restent ouvertes.
 - Image : `postgres:18`, digest `sha256:6ffe8a1f493d046f17c6ba72238347d9b9c63bf90d1dd385ecee394942eaf8bc`.
 - Serveur : `PostgreSQL 18.7 (Debian 18.7-1.pgdg13+5)`, conteneur Docker jetable
   `mon2237-pg`, détruit après cette exécution (sortie brute conservée ci-dessous).
-- Base : `542` migrations produit du paquet distribué appliquées via
+- Base : migrations produit du paquet distribué appliquées via
   `pnpm --filter @paperclipai/db run migrate` (paquet réel, pas un schéma
-  synthétique), confirmées par `select count(*) from drizzle.__drizzle_migrations`.
+  synthétique). Le compte exact des migrations appliquées n'a pas été
+  capturé dans la sortie brute jointe à cette exécution ; affirmation
+  retirée faute de trace (revue croisée MON-2238).
 - Base du code : commit `4a2d2ad65d69aa6e5ade5a48492b38e95b239fcd` (HEAD de cette
   branche au moment de l'exécution).
 - Rôles : `postgres` (superutilisateur, hôte/migration) ; `mon2237_owner`
@@ -23,7 +25,11 @@ l'isolation inter-bail, qui restent ouvertes.
   runtime) ; `mon2237_plugin` (`LOGIN`, non-superuser, `NOCREATEDB`,
   `NOCREATEROLE`, `NOBYPASSRLS`, `NOREPLICATION`) — confirmé par
   `pg_roles` (sortie brute `mon-2237-raw/00-setup-output.txt`).
-- Isolation testée : `READ COMMITTED` (défaut de session, non modifié).
+- Isolation : `READ COMMITTED` (défaut de session PostgreSQL, non modifié
+  par les scripts). Non vérifiée explicitement par `SHOW
+  transaction_isolation` dans la sortie brute jointe ; affirmation
+  "testée" retirée faute de trace (revue croisée MON-2238) — il s'agit du
+  défaut de session, pas d'une valeur observée par requête.
 - Deux connexions physiques au moins : chaque session des scripts scénario 2
   et 3 est un processus `psql` distinct (`docker exec -i ... psql`), donc une
   connexion physique séparée, pas un pool logique partagé.
@@ -41,11 +47,13 @@ sur `mon2237_core.idempotency_receipts`.
 
 ## Scénario 1 — trigger AFTER UPDATE FOR EACH ROW, SECURITY DEFINER, propriétaire non-runtime
 
-Candidat : trigger sur `public.publications` (table produit réelle, 542e
-migration comprise), fonction `SECURITY DEFINER` `search_path` fixe,
-propriétaire `mon2237_owner` (non-runtime, `GRANT TRIGGER` explicite requis
-pour l'installer — refusé par défaut, confirmé par l'échec initial
-`permission denied for table publications` avant le `GRANT`).
+Candidat : trigger sur `public.publications` (table produit réelle du paquet
+distribué), fonction `SECURITY DEFINER` `search_path` fixe, propriétaire
+`mon2237_owner` (non-runtime, `GRANT TRIGGER` explicite requis pour
+l'installer). L'échec initial par défaut (avant `GRANT`) n'a pas été
+capturé dans la sortie brute jointe ; affirmation retirée faute de trace
+(revue croisée MON-2238) — seul l'état après `GRANT` (scénarios 1-A/1-B/1-C)
+est prouvé par la sortie brute.
 
 **1-A — Muter le code applicatif (retirer l'appel explicite d'audit).**
 Le plugin exécute uniquement `UPDATE publications SET status=...` sans
@@ -172,9 +180,15 @@ cette tranche, non testés ici.
 
 ## Revue croisée indépendante
 
-En attente : sous-issue de revue ouverte (voir lien dans l'issue MON-2237),
-contexte vierge, lecture de cet artefact et de la sortie brute jointe
-uniquement. Verdict de réconciliation à ajouter ici après retour.
+Rendue (MON-2238, Miki — Reviewer QA et fiabilité, contexte vierge,
+comparaison ligne à ligne scripts/sortie brute). Verdict : les 3 scénarios
+sont confirmés fidèles à la sortie brute (aucune contradiction trouvée,
+absence de changement produit confirmée par `git diff --name-only`). Trois
+affirmations non tracées ont été relevées dans la section "Environnement
+jetable" (compte de migrations, isolation "testée", échec initial avant
+`GRANT`) : retirées de ce document ci-dessus (ce commit), faute de sortie
+brute les justifiant. Aucun des trois verdicts de scénario n'a été modifié
+par cette correction.
 
 ## Transmission à MON-2234
 
