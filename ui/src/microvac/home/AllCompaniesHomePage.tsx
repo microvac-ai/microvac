@@ -12,6 +12,7 @@ import { useResourceMemberships, starredResourceIds } from "@/hooks/useResourceM
 import { homeDashboardApi, homeDashboardQueryKeys } from "./api";
 import { loadHomeDisplayPrefs, loadHomeGroupBy, loadHomeSince, saveHomeDisplayPrefs, saveHomeGroupBy, saveHomeSince } from "./preferences";
 import { HomeDashboardTable } from "./HomeDashboardTable";
+import { HomeQuotaAlert } from "./HomeQuotaAlert";
 import { HomeDisplayFilterButton } from "./HomeDisplayFilterButton";
 import { resolveHomeGrouping, type HomeDisplayPrefs, type HomeGroupBy, type HomeSubjectsView } from "./displayPrefs";
 import { CompanyChip } from "@/microvac/all-companies/CompanyChip";
@@ -122,7 +123,6 @@ export function AllCompaniesHomePage({ SubjectsView }: { SubjectsView?: HomeSubj
       {activeCompanies.map((company, index) => {
         const query = results[index];
         const data = query?.data;
-        const quotaAlert = data?.quotaAlert;
         return (
           <CompanyHomeBlock
             key={company.id}
@@ -137,9 +137,6 @@ export function AllCompaniesHomePage({ SubjectsView }: { SubjectsView?: HomeSubj
             onRetry={() => void query?.refetch()}
             groupBy={groupBy}
             columnHeader={columnHeader}
-            quotaTriggered={quotaAlert?.triggered === true}
-            quotaProvider={quotaAlert?.provider}
-            quotaPercent={quotaAlert?.usedPercent}
             queryClient={queryClient}
             displayPrefs={displayPrefs}
           />
@@ -161,9 +158,6 @@ function CompanyHomeBlock({
   onRetry,
   groupBy,
   columnHeader,
-  quotaTriggered,
-  quotaProvider,
-  quotaPercent,
   queryClient,
   displayPrefs,
 }: {
@@ -179,15 +173,10 @@ function CompanyHomeBlock({
   onRetry: () => void;
   groupBy: HomeDashboardGroupBy;
   columnHeader: string;
-  quotaTriggered: boolean;
-  quotaProvider: string | null | undefined;
-  quotaPercent: number | null | undefined;
   queryClient: ReturnType<typeof useQueryClient>;
   displayPrefs: HomeDisplayPrefs;
 }) {
   const { t } = useTranslation();
-  const [quotaDismissed, setQuotaDismissed] = useState(false);
-  const showQuotaAlert = quotaTriggered && !quotaDismissed;
   const membershipsQuery = useResourceMemberships(companyId);
   const starredIds = (() => {
     const resourceType = groupBy === "agent" ? "agent" : groupBy === "project" ? "project" : null;
@@ -201,17 +190,7 @@ function CompanyHomeBlock({
         {companyName}
       </h2>
 
-      {showQuotaAlert ? (
-        <div role="status" data-home-quota-alert="" className="flex items-center gap-3 rounded-lg border border-amber-500/50 bg-amber-500/10 px-3 py-2 text-sm text-amber-700 dark:text-amber-400">
-          <AlertTriangle className="size-4 shrink-0" />
-          <span className="flex-1">
-            {t("microvac.home.quotaAlert.text", { provider: quotaProvider ?? "", percent: quotaPercent ?? 0 })}
-          </span>
-          <Button size="sm" variant="ghost" onClick={() => setQuotaDismissed(true)} aria-label={t("microvac.home.quotaAlert.dismiss")}>
-            ✕
-          </Button>
-        </div>
-      ) : null}
+      <HomeQuotaAlert alert={data?.quotaAlert} />
 
       <div className="grid grid-cols-2 gap-3 sm:max-w-md">
         {/* This count has approvals only; the view by subject counts every decision itself. */}
