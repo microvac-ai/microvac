@@ -74,6 +74,9 @@ describe("home dashboard service (MON-1635)", () => {
     expect(idsOf(await tasks.roots({ since, ids: [oldDone, secret] }))).toEqual([open, oldDone, newDone].sort());
     expect(idsOf(await tasks.trees([open, secret]))).toEqual([open, child].sort());
     expect(await tasks.trees([])).toEqual([]);
+    // The root and its child are open; a task the caller cannot read never counts.
+    expect(await tasks.openCounts([open, newDone, secret])).toEqual({ [open]: 2 });
+    expect(await tasks.openCounts([])).toEqual({});
     expect(await tasks.rootsOf([child, open, secret])).toEqual({ [child]: open, [open]: open });
     expect(await taskReader(db, await seedCompany(), member).trees([open])).toEqual([]);
   });

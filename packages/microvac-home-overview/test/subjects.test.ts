@@ -43,10 +43,11 @@ it("shows the results since the last visit, the open work of each subject, and w
     results: { r1: result("01"), r2: result("03"), hidden: result("04") },
   };
   const roots = [task("r1"), task("r2", "done"), task("r3"), task("none"), task("new"), task("old", "done"), task("routine", "done", "routine_execution")];
-  const view = overview(state, roots, "2027-01-02T00:00:00.000Z");
+  // r1 has two open tasks below it; r2 is done, but one task below it is still open.
+  const view = overview(state, roots, { r1: 3, r2: 1, r3: 1 }, "2027-01-02T00:00:00.000Z");
 
   expect(view.delivered.map(({ taskId, subjectId }) => [taskId, subjectId])).toEqual([["r2", "a"]]);
-  expect(view.subjects.map(({ id, openTasks, latest }) => [id, openTasks, latest?.taskId])).toEqual([["a", 1, "r2"], ["b", 0, undefined]]);
+  expect(view.subjects.map(({ id, openTasks, latest }) => [id, openTasks, latest?.taskId])).toEqual([["a", 4, "r2"], ["b", 0, undefined]]);
   expect(view.unsorted.map(({ id }) => id)).toEqual(["none", "new"]);
   expect(view.automatic.map(({ id }) => id)).toEqual(["routine"]);
 });
@@ -80,6 +81,7 @@ function setup() {
         roots: async ({ ids: wanted }) => wanted.map(rootTask),
         trees: async (rootIds) => rootIds.map((id) => ({ ...rootTask(id), parentId: null })),
         rootsOf: async (taskIds) => Object.fromEntries(taskIds.map((id) => [id, ROOT])),
+        openCounts: async (rootIds) => Object.fromEntries(rootIds.map((id) => [id, 2])),
       },
       log: async (action) => void logged.push(action),
     }) as Promise<any>;
@@ -136,6 +138,7 @@ describe("subject routes", () => {
     expect(logged.at(-1)).toBe("result_reported");
     const view = await call("get /overview", person, {}, {}, { since: "2027-01-01T00:00:00Z" });
     expect(view.delivered).toMatchObject([{ taskId: ROOT, subjectId: created.id, text: "You can sort the list." }]);
+    expect(view.subjects).toMatchObject([{ id: created.id, openTasks: 2 }]);
     expect((await call("get /subjects/:subjectId/tasks", person, {}, { subjectId: created.id })).tasks).toMatchObject([{ id: ROOT }]);
     expect(await call("get /task-subjects", person, {}, {}, { taskIds: CHILD })).toEqual({ subjects: { [CHILD]: { id: created.id, title: "First" } } });
   });
