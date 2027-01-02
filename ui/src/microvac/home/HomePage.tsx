@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, CircleDot } from "lucide-react";
-import type { HomeDashboardSince } from "@paperclipai/shared";
+import type { HomeDashboardResult, HomeDashboardSince } from "@paperclipai/shared";
 import { HOME_DASHBOARD_SINCE_VALUES } from "@paperclipai/shared";
 import { Button } from "@/components/ui/button";
 import { MetricCard } from "@/components/MetricCard";
@@ -12,6 +12,7 @@ import { useResourceMemberships, starredResourceIds } from "@/hooks/useResourceM
 import { homeDashboardApi, homeDashboardQueryKeys } from "./api";
 import { loadHomeDisplayPrefs, loadHomeGroupBy, loadHomeSince, saveHomeDisplayPrefs, saveHomeGroupBy, saveHomeSince } from "./preferences";
 import { HomeDashboardTable } from "./HomeDashboardTable";
+import { HomeQuotaAlert } from "./HomeQuotaAlert";
 import { HomeDisplayFilterButton } from "./HomeDisplayFilterButton";
 import { resolveHomeGrouping, type HomeDisplayPrefs, type HomeGroupBy, type HomeSubjectsView } from "./displayPrefs";
 
@@ -28,7 +29,6 @@ export function HomePage({ SubjectsView }: { SubjectsView?: HomeSubjectsView }) 
   const [chosenGroupBy, setGroupBy] = useState<HomeGroupBy>(() => loadHomeGroupBy());
   const { values: groupByValues, shown: shownGroupBy, table: groupBy } = resolveHomeGrouping(chosenGroupBy, SubjectsView);
   const [since, setSince] = useState<HomeDashboardSince>(() => loadHomeSince());
-  const [quotaDismissed, setQuotaDismissed] = useState(false);
   const [displayPrefs, setDisplayPrefs] = useState<HomeDisplayPrefs>(() => loadHomeDisplayPrefs());
 
   const membershipsQuery = useResourceMemberships(selectedCompanyId);
@@ -56,8 +56,6 @@ export function HomePage({ SubjectsView }: { SubjectsView?: HomeSubjectsView }) 
   }, [selectedCompanyId, queryClient]);
 
   const data = query.data;
-  const quotaAlert = data?.quotaAlert;
-  const showQuotaAlert = !quotaDismissed && quotaAlert?.triggered === true;
 
   const groupByLabels: Record<HomeGroupBy, string> = {
     subject: t("microvac.home.groupBy.subject"),
@@ -115,17 +113,7 @@ export function HomePage({ SubjectsView }: { SubjectsView?: HomeSubjectsView }) 
         <h1 className="text-lg font-semibold text-foreground">{t("microvac.home.title")}</h1>
       </div>
 
-      {showQuotaAlert ? (
-        <div role="status" data-home-quota-alert="" className="flex items-center gap-3 rounded-lg border border-amber-500/50 bg-amber-500/10 px-3 py-2 text-sm text-amber-700 dark:text-amber-400">
-          <AlertTriangle className="size-4 shrink-0" />
-          <span className="flex-1">
-            {t("microvac.home.quotaAlert.text", { provider: quotaAlert?.provider ?? "", percent: quotaAlert?.usedPercent ?? 0 })}
-          </span>
-          <Button size="sm" variant="ghost" onClick={() => setQuotaDismissed(true)} aria-label={t("microvac.home.quotaAlert.dismiss")}>
-            ✕
-          </Button>
-        </div>
-      ) : null}
+      <HomeQuotaAlert alert={data?.quotaAlert} />
 
       <div className="grid grid-cols-2 gap-3 sm:max-w-md">
         {/* This count has approvals only; the view by subject counts every decision itself. */}
@@ -188,20 +176,26 @@ export function HomePage({ SubjectsView }: { SubjectsView?: HomeSubjectsView }) 
         )}
       </section>
 
-      {bySubject ? null : (
-        <section className="flex flex-col gap-2" aria-labelledby="home-since-heading">
-          <div className="flex items-center gap-2">
-            <h2 id="home-since-heading" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              {t("microvac.home.since.heading")}
-              {data ? <span className="ml-2 normal-case text-foreground">{t("microvac.home.since.count", { count: data.closedTasksSince })}</span> : null}
-            </h2>
-            {periodButtons}
-          </div>
-          {!query.isPending && !query.isError && data && data.closedTasksSince === 0 ? (
-            <EmptyState icon={CircleDot} message={t("microvac.home.since.empty", { period: periodLabel.toLowerCase() })} />
-          ) : null}
-        </section>
-      )}
+      {bySubject ? null : <SinceSection data={query.isError ? undefined : data} periodLabel={periodLabel} periodButtons={periodButtons} />}
     </div>
+  );
+}
+
+/** The count of tasks closed in the period, for the groupings that have a table. */
+function SinceSection({ data, periodLabel, periodButtons }: { data: HomeDashboardResult | undefined; periodLabel: string; periodButtons: ReactNode }) {
+  const { t } = useTranslation();
+  return (
+    <section className="flex flex-col gap-2" aria-labelledby="home-since-heading">
+      <div className="flex items-center gap-2">
+        <h2 id="home-since-heading" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          {t("microvac.home.since.heading")}
+          {data ? <span className="ml-2 normal-case text-foreground">{t("microvac.home.since.count", { count: data.closedTasksSince })}</span> : null}
+        </h2>
+        {periodButtons}
+      </div>
+      {data?.closedTasksSince === 0 ? (
+        <EmptyState icon={CircleDot} message={t("microvac.home.since.empty", { period: periodLabel.toLowerCase() })} />
+      ) : null}
+    </section>
   );
 }
