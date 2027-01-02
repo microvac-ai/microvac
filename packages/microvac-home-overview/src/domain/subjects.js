@@ -69,9 +69,10 @@ export function isRequest(originKind) {
  * What the home page shows, from the root tasks that the reader can read.
  * @param {Subjects} state
  * @param {Task[]} roots
+ * @param {Record<string, number>} openCounts the open tasks in the tree of each root, the root included
  * @param {string} since ISO date of the last visit
  */
-export function overview(state, roots, since) {
+export function overview(state, roots, openCounts, since) {
   const byId = new Map(roots.map((task) => [task.id, task]));
   /** @type {Delivery[]} */
   const deliveries = Object.entries(state.results)
@@ -86,7 +87,7 @@ export function overview(state, roots, since) {
       .filter(({ state: subjectState }) => subjectState !== "closed")
       .map((subject) => ({
         ...subject,
-        openTasks: open.filter(({ id }) => state.links[id]?.subjectId === subject.id).length,
+        openTasks: roots.reduce((sum, { id }) => sum + (state.links[id]?.subjectId === subject.id ? (openCounts[id] ?? 0) : 0), 0),
         latest: deliveries.find(({ subjectId }) => subjectId === subject.id) ?? null,
       })),
     unsorted: open.filter(({ id, originKind }) => isRequest(originKind) && !state.links[id]?.subjectId),

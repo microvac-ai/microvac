@@ -32,6 +32,8 @@ const TASK_COLUMNS = {
   updatedAt: issues.updatedAt,
 };
 
+const isOpen = notInArray(issues.status, ["done", "cancelled"]);
+
 /** The tasks of one company, limited to what the caller of a plugin route can read (ADR 0048). */
 export function taskReader(db: Db, companyId: string, actor: AuthorizationActor) {
   /** Keeps the tasks the caller can read. */
@@ -52,31 +54,20 @@ export function taskReader(db: Db, companyId: string, actor: AuthorizationActor)
       .where(and(eq(issues.companyId, companyId), eq(issues.scope, "board"), isNull(issues.hiddenAt), condition, await issueReadSqlCondition(db, actor)));
   }
 
-  return {
-    readable,
-    /** Root tasks: those still open, those that changed since `since`, and those in `ids`. */
-    roots({ since, ids }: { since: Date; ids: string[] }) {
-      const wanted = [notInArray(issues.status, ["done", "cancelled"]), gte(issues.updatedAt, since)];
-      if (ids.length > 0) wanted.push(inArray(issues.id, ids));
-      return onBoard(and(isNull(issues.parentId), or(...wanted)));
-    },
-    /** The given root tasks and every task below them. */
-    async trees(rootIds: string[]) {
-      if (rootIds.length === 0) return [];
-      const tree = sql`(
+  /** The ids of the given root tasks and of every task below them, as a subquery. */
+  const treeOf = (rootIds: string[]) => sql`(
         with recursive tree as (
           select id from issues where company_id = ${companyId} and ${inArray(sql`id`, rootIds)}
           union
           select child.id from issues child join tree on child.parent_id = tree.id where child.company_id = ${companyId}
         )
         select id from tree)`;
-      return onBoard(sql`${issues.id} in ${tree}`);
-    },
-    /** The root of each task that the caller can read, keyed by task. */
-    async rootsOf(taskIds: string[]): Promise<Record<string, string>> {
-      const ids = await readable(taskIds);
-      if (ids.length === 0) return {};
-      const rows = await db.execute<{ task_id: string; id: string }>(sql`
+
+  /** The root of each task that the caller can read, keyed by task. */
+  async function rootsOf(taskIds: string[]): Promise<Record<string, string>> {
+    const ids = await readable(taskIds);
+    if (ids.length === 0) return {};
+    const rows = await db.execute<{ task_id: string; id: string }>(sql`
         with recursive line as (
           select id as task_id, id, parent_id from issues where company_id = ${companyId} and ${inArray(sql`id`, ids)}
           union
@@ -84,7 +75,30 @@ export function taskReader(db: Db, companyId: string, actor: AuthorizationActor)
           where parent.company_id = ${companyId}
         )
         select task_id, id from line where parent_id is null`);
-      return Object.fromEntries(Array.from(rows, (row) => [row.task_id, row.id]));
+    return Object.fromEntries(Array.from(rows, (row) => [row.task_id, row.id]));
+  }
+
+  return {
+    readable,
+    rootsOf,
+    /** Root tasks: those still open, those that changed since `since`, and those in `ids`. */
+    roots({ since, ids }: { since: Date; ids: string[] }) {
+      const wanted = [isOpen, gte(issues.updatedAt, since)];
+      if (ids.length > 0) wanted.push(inArray(issues.id, ids));
+      return onBoard(and(isNull(issues.parentId), or(...wanted)));
+    },
+    /** The given root tasks and every task below them. */
+    async trees(rootIds: string[]) {
+      if (rootIds.length === 0) return [];
+      return onBoard(sql`${issues.id} in ${treeOf(rootIds)}`);
+    },
+    /** How many tasks are open in the tree of each given root, the root included; a root without one is absent. */
+    async openCounts(rootIds: string[]): Promise<Record<string, number>> {
+      if (rootIds.length === 0) return {};
+      const open = await onBoard(and(isOpen, sql`${issues.id} in ${treeOf(rootIds)}`));
+      const counts: Record<string, number> = {};
+      for (const rootId of Object.values(await rootsOf(open.map(({ id }) => id)))) counts[rootId] = (counts[rootId] ?? 0) + 1;
+      return counts;
     },
     /** The root of a task: the task itself when it has no parent. Null when the caller cannot read the task. */
     async rootOf(taskId: string): Promise<string | null> {
