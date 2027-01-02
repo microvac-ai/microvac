@@ -10,6 +10,8 @@ const interaction = vi.hoisted(() => ({ getById: vi.fn(), create: vi.fn() }));
 const addComment = vi.hoisted(() => vi.fn());
 const secrets = vi.hoisted(() => ({ getByName: vi.fn(), resolveSecretValue: vi.fn() }));
 const logActivity = vi.hoisted(() => vi.fn(async () => undefined));
+const notifyCompany = vi.hoisted(() => vi.fn(async () => 1));
+vi.mock("../push/notifier.js", () => ({ activePushNotifier: () => ({ notifyCompany }) }));
 vi.mock("../../services/activity-log.js", () => ({ logActivity, publishActivity: vi.fn() }));
 vi.mock("../../services/issue-thread-interactions.js", () => ({ issueThreadInteractionService: () => interaction }));
 vi.mock("../../services/issues.js", () => ({ issueService: () => ({ addComment }) }));
@@ -94,6 +96,15 @@ describe("corePort", () => {
     expect(await wake()).toEqual([]);
     await choices.setEnabled("c1", "demo", false);
     expect(await wake()).toEqual([]);
+  });
+
+  it("sends a push that opens the page of the plugin, or the task it is about", async () => {
+    const { port } = await boot("@microvac/plugin-demo");
+    await port.notify("c1", "Title", "Body", "quota");
+    expect(notifyCompany).toHaveBeenLastCalledWith("c1", { title: "Title", body: "Body", url: "/demo", tag: "microvac-demo-quota-c1" });
+    pluginRoutes({ select: () => ({ from: () => ({ where: async () => [{ prefix: "ABC" }] }) }) } as never);
+    await port.notify("c1", "Title", "Body", "emergency", "t1");
+    expect(notifyCompany).toHaveBeenLastCalledWith("c1", { title: "Title", body: "Body", url: "/ABC/issues/t1", tag: "microvac-issue-t1" });
   });
 
   it("takes the plugin's id from its name", () => {

@@ -1,4 +1,4 @@
-import { Command } from "commander";
+import { Command, Option } from "commander";
 import {
   addCommonClientOptions,
   apiPath,
@@ -81,6 +81,25 @@ export function registerSubjectCommands(program: Command): void {
           const ctx = resolveCommandContext(opts);
           const issue = await ctx.api.get<{ id: string; companyId: string }>(apiPath`/api/issues/${task}`);
           const result = await ctx.api.put(apiPath`/api/companies/${issue?.companyId}/home-overview/tasks/${issue?.id}/result`, { text: opts.text });
+          printOutput(result, { json: ctx.json });
+        } catch (err) {
+          handleCommandError(err);
+        }
+      }),
+  );
+
+  addCommonClientOptions(
+    subject
+      .command("alert")
+      .description("Notify a person of an emergency; not for a question or a result")
+      .argument("<task>", "Task ID or identifier")
+      .addOption(new Option("--emergency <kind>", "What happens").choices(["production_down", "security_hole", "deadline_today"]).makeOptionMandatory())
+      .requiredOption("--text <text>", "One short sentence, in the language of the task")
+      .action(async (task: string, opts: BaseClientOptions & { emergency: string; text: string }) => {
+        try {
+          const ctx = resolveCommandContext(opts);
+          const issue = await ctx.api.get<{ id: string; companyId: string }>(apiPath`/api/issues/${task}`);
+          const result = await ctx.api.post(apiPath`/api/companies/${issue?.companyId}/home-overview/tasks/${issue?.id}/alert`, { emergency: opts.emergency, text: opts.text });
           printOutput(result, { json: ctx.json });
         } catch (err) {
           handleCommandError(err);

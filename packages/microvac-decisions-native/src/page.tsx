@@ -39,6 +39,7 @@ import {
   decisionAgentName,
   decisionAskedAt,
   decisionTypeLabel,
+  availableGroupings,
   DEFAULT_GROUPING,
   DEFAULT_SORT,
   displayOrder,
@@ -52,6 +53,7 @@ import {
   type NativeDecision,
 } from "./model.js";
 import { GROUPING_STORAGE_KEY, SORT_STORAGE_KEY, useStoredChoice } from "./preferences.js";
+import { useDecisionSubjects } from "./useDecisionSubjects.js";
 import { useNativeDecisions } from "./useNativeDecisions.js";
 
 /** Key hints on the upstream controls; the host's CSS does not know this attribute. */
@@ -87,14 +89,18 @@ function DecisionsList({ companyId, allCompanies }: { companyId: string; allComp
   const viewerId = useViewerId();
   const toast = useToast();
   const queryClient = useQueryClient();
-  const state = useNativeDecisions(companyId || null, allCompanies);
-  const [grouping, setGrouping] = useStoredChoice<DecisionGrouping>(GROUPING_STORAGE_KEY, DECISION_GROUPINGS, DEFAULT_GROUPING);
+  const feed = useNativeDecisions(companyId || null, allCompanies);
+  const { subjects, isLoading: subjectsLoading, error: subjectsError } = useDecisionSubjects(feed.open, companyId);
+  const state = { ...feed, isLoading: feed.isLoading || subjectsLoading };
+  const [chosenGrouping, setGrouping] = useStoredChoice<DecisionGrouping>(GROUPING_STORAGE_KEY, DECISION_GROUPINGS, DEFAULT_GROUPING);
+  const groupings = availableGroupings(subjects);
+  const grouping = groupings.includes(chosenGrouping) ? chosenGrouping : "project";
   const [sort, setSort] = useStoredChoice<DecisionSort>(SORT_STORAGE_KEY, DECISION_SORTS, DEFAULT_SORT);
   const [category, setCategory] = useState<DecisionCategory | "">("");
   const [efforts, setEfforts] = useState<DecisionEffort[]>([]);
   const filtered = useMemo(() => state.open.filter((decision) => (!category || decisionCategory(decision.item) === category) && (!efforts.length || efforts.includes(decisionEffort(decision.item)))), [state.open, category, efforts]);
   const filteredSnoozed = useMemo(() => state.snoozed.filter((decision) => (!category || decisionCategory(decision.item) === category) && (!efforts.length || efforts.includes(decisionEffort(decision.item)))), [state.snoozed, category, efforts]);
-  const groups = useMemo(() => groupDecisions(filtered, grouping, sort), [filtered, grouping, sort]);
+  const groups = useMemo(() => groupDecisions(filtered, grouping, sort, subjects ?? undefined), [filtered, grouping, sort, subjects]);
   const keys = useMemo(() => displayOrder(groups).map((decision) => decision.key), [groups]);
 
   const [openKey, setOpenKey] = useState<string | null>(null);
@@ -280,7 +286,7 @@ function DecisionsList({ companyId, allCompanies }: { companyId: string; allComp
               value={grouping}
               onChange={(event) => setGrouping(event.target.value as DecisionGrouping)}
             >
-              {DECISION_GROUPINGS.map((choice) => (
+              {groupings.map((choice) => (
                 <option key={choice} value={choice}>
                   {groupingLabel(choice)}
                 </option>
@@ -336,6 +342,7 @@ function DecisionsList({ companyId, allCompanies }: { companyId: string; allComp
         </div>
       ) : null}
 
+      {subjectsError ? <p role="alert" className="text-sm text-destructive">{t("grouping.subjectError")}</p> : null}
       {state.isLoading ? <p className="text-sm text-muted-foreground">{t("page.loading")}</p> : null}
 
       {!state.isLoading && !state.error && state.failedCompanies.length === 0 && state.open.length === 0 ? (

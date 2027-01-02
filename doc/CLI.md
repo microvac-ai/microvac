@@ -571,6 +571,7 @@ npx paperclipai subject list --company-id <company-id>
 npx paperclipai subject create --company-id <company-id> --title "New home page" [--goal-id <goal-id>]
 npx paperclipai subject attach <task-id-or-identifier> <subject-id|none>
 npx paperclipai subject result <task-id-or-identifier> --text "You can now sort the list by date."
+npx paperclipai subject alert <task-id-or-identifier> --emergency production_down|security_hole|deadline_today --text "The shop does not answer."
 ```
 
 ## Agent Commands

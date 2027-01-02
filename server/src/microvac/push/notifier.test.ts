@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { IssueBlockReason } from "@paperclipai/shared";
-import { PushNotifier, notificationFor, parseReasons, vapidSubject, type PushIssue, type PushSource } from "./notifier.js";
+import { Config, PushNotifier, notificationFor, parseReasons, vapidSubject, type PushIssue, type PushSource } from "./notifier.js";
 import { PushStore } from "./store.js";
 import type { PushRequest } from "./web-push.js";
 
@@ -154,6 +154,10 @@ describe("push notifier", () => {
     const inherited = { ...reason("blocked_by_child", "Blocked by a subtask"), detail: { issueId: "2", reasonId: "awaiting_human_answer", interactionId: "i-8" } };
     expect(notificationFor(issue("1"), inherited).url).toBe("/MV/decisions?card=issue_thread_interaction%3Ai-8");
     expect(new URL(notificationFor(issue("1"), own).url, "https://mv.example").searchParams.get("card")).toBe("issue_thread_interaction:i-7");
+  });
+
+  it("notifies no block reason by default (ADR 0047)", () => {
+    expect(parseReasons(Config({} as never).reasons)).toEqual([]);
   });
 
   it("reads the comma-separated reasons", () => {

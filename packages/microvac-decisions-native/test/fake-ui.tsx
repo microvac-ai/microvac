@@ -15,6 +15,8 @@ export const fake = {
   multiCompanyItems: [] as (AttentionItem & { companyId?: string })[],
   failedCompanies: [] as { id: string; name: string; issuePrefix: string }[],
   snoozedCompanies: [] as string[],
+  /** The subject of each task; null while the plugin that owns subjects is off. */
+  subjects: null as Record<string, { id: string; title: string }> | null,
   search: new URLSearchParams(),
   toasts: [] as { title: string }[],
   snoozed: [] as [string, string][],
@@ -27,6 +29,7 @@ export const fake = {
     this.multiCompanyItems = [];
     this.failedCompanies = [];
     this.snoozedCompanies = [];
+    this.subjects = null;
     this.search = new URLSearchParams();
     this.toasts = [];
     this.snoozed = [];
@@ -59,13 +62,17 @@ export function useQueries(options: { queries: readonly { queryKey: readonly unk
     return { data, error: null, isPending: false, dataUpdatedAt: 1, refetch: async () => undefined };
   });
 }
-export function useQuery<T>(_options: { queryKey: readonly unknown[] }) {
+export class ApiError extends Error {
+  status = 404;
+}
+export function useQuery<T>(options: { queryKey: readonly unknown[] }) {
   const [, setTick] = useState(0);
   useEffect(() => {
     const listener = () => setTick((tick) => tick + 1);
     fake.listeners.add(listener);
     return () => void fake.listeners.delete(listener);
   }, []);
+  if (options.queryKey[1] === "subjects") return { data: fake.subjects as T, error: null, isPending: false, dataUpdatedAt: 1, refetch: async () => undefined };
   return { data: { items: fake.multiCompanyItems, failedCompanies: fake.failedCompanies } as T, error: null, isPending: false, dataUpdatedAt: 1, refetch: async () => undefined };
 }
 export function useQueryClient() {

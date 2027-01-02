@@ -18,6 +18,7 @@ const editSchema = z
 const attachSchema = z.object({ subjectId: z.string().uuid().nullable() }).strict();
 const taskIdSchema = z.string().uuid();
 const resultSchema = z.object({ text: z.string().trim().min(1).max(400) }).strict();
+const alertSchema = z.object({ emergency: z.enum(["production_down", "security_hole", "deadline_today"]), text: z.string().trim().min(1).max(200) }).strict();
 const overviewSchema = z.object({ since: z.string().datetime({ offset: true }) });
 /** One page of cards: the client asks again for more. */
 const taskIdsSchema = z.object({ taskIds: z.string().transform((ids) => ids.split(",")).pipe(z.array(taskIdSchema).max(100)) });
@@ -102,6 +103,18 @@ export function subjectRoutes(desk) {
         const result = await desk.report(companyId, rootId, text, actor.type === "agent" ? "agent" : "person");
         await log("result_reported", { entityType: "issue", entityId: rootId });
         return result;
+      },
+    },
+    {
+      method: "post",
+      path: "/tasks/:taskId/alert",
+      access: "boardOrAgent",
+      async run({ companyId, params, body, tasks, log }) {
+        const { emergency, text } = alertSchema.parse(body);
+        const rootId = await needRoot(tasks, params.taskId);
+        const isNew = await desk.alert(companyId, rootId, emergency, text);
+        if (isNew) await log("emergency_raised", { entityType: "issue", entityId: rootId, details: { emergency } });
+        return { taskId: rootId, isNew };
       },
     },
     {

@@ -16,11 +16,15 @@ Config (editable on Settings > Plugins):
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `reasons` | `awaiting_human_answer` | Comma-separated block reason ids that notify. Any id a plugin registers works (`agent_failed`, `blocked_by_child`, ...). |
+| `reasons` | empty | Comma-separated block reason ids that also notify. Empty: only an emergency notifies. Any id a plugin registers works (`agent_failed`, `blocked_by_child`, ...). |
 | `subject` | empty | VAPID contact (`mailto:` or `https:`). Empty uses the origin of `PAPERCLIP_PUBLIC_URL` when it is HTTPS. |
 | `sweepSeconds` | `0` | Seconds between two extra sweeps on a timer; `0` keeps an idle server quiet. |
 
-## How a notification is decided
+## Emergencies
+
+A notification is sent only for production down, a security hole or a deadline today (ADR 0047). An agent raises one with `microvac subject alert <task> --emergency <production_down|security_hole|deadline_today> --text "..."`. The `home-overview` plugin sends it to the company's subscribed board users, and does not send the same emergency of the same task again within 12 hours. Questions wait on the Decisions page. The plugins that have their own opt-in alerts (sales quotas, new versions) do not change.
+
+## How a block reason notifies
 
 Block reasons are derived, never stored, so the plugin watches them. A sweep
 asks the block reason registry which open issues of a company have each

@@ -11,11 +11,12 @@
  *   update(companyId: string, change: (state: Record<string, unknown> | null) => Record<string, unknown>): Promise<Record<string, unknown>>,
  *   goalExists(companyId: string, goalId: string): Promise<boolean>,
  *   comment(companyId: string, taskId: string, body: string, reason: string): Promise<void>,
+ *   notify(companyId: string, title: string, body: string, topic: string, taskId?: string): Promise<void>,
  *   newId(): string,
  *   now(): Date,
  * }} SubjectPort
  */
-import { decideAttachment, isRequest, needsSubject, overview, visibleSubjects } from "./domain/subjects.js";
+import { decideAttachment, isNewAlert, isRequest, needsSubject, overview, visibleSubjects } from "./domain/subjects.js";
 
 export class SubjectError extends Error {
   /** @param {number} status @param {string} code @param {string} message */
@@ -45,9 +46,19 @@ const RESULT_INSTRUCTION = `## Result for the home page
 
 When this work gives something that a person can use or know, say it: \`microvac subject result <task> --text "..."\`. Write one or two short sentences in the language of the task. Say what changed for the person. Do not name commits, pull requests, files or tests. Do not report a step that changes nothing for the person.`;
 
+const ALERT_INSTRUCTION = `## Notify a person
+
+Microvac sends a notification for three emergencies only. Do not use it for a question or a result: these wait on the Decisions page and the home page.
+
+\`microvac subject alert <task> --emergency production_down|security_hole|deadline_today --text "..."\`
+
+Use \`production_down\` when people cannot use a service in production, \`security_hole\` for a hole that someone can use now, \`deadline_today\` when something is lost if the person does nothing today. Write one short sentence in the language of the task.`;
+
+const EMERGENCY_LABELS = { production_down: "Production down", security_hole: "Security hole", deadline_today: "Deadline today" };
+
 /** @param {Record<string, unknown> | null} state @returns {Subjects} */
 function subjectsOf(state) {
-  return { subjects: {}, links: {}, results: {}, ...state };
+  return { subjects: {}, links: {}, results: {}, alerts: {}, ...state };
 }
 
 /** @param {Subjects} state @param {string} id @returns {Subject} */
@@ -88,8 +99,10 @@ export class SubjectDesk {
   /** @param {{ companyId: string, root: { id: string, originKind: string } }} wake */
   async wakeSection({ companyId, root }) {
     const state = subjectsOf(await this.port.read(companyId));
-    if (!isRequest(root.originKind)) return null;
-    return needsSubject(state.links[root.id], root.originKind) ? `${ATTACH_INSTRUCTION}\n\n${RESULT_INSTRUCTION}` : RESULT_INSTRUCTION;
+    const sections = [ALERT_INSTRUCTION];
+    if (isRequest(root.originKind)) sections.unshift(RESULT_INSTRUCTION);
+    if (needsSubject(state.links[root.id], root.originKind)) sections.unshift(ATTACH_INSTRUCTION);
+    return sections.join("\n\n");
   }
 
   /**
@@ -128,6 +141,21 @@ export class SubjectDesk {
     const result = { text, by, at: this.port.now().toISOString() };
     await this.change(companyId, (state) => ({ ...state, results: { ...state.results, [rootId]: result } }));
     return { taskId: rootId, ...result };
+  }
+
+  /**
+   * Notifies the board of an emergency; false when the same one was just sent.
+   * @param {string} companyId @param {string} rootId @param {import("./domain/subjects.js").Emergency} emergency @param {string} text
+   */
+  async alert(companyId, rootId, emergency, text) {
+    const now = this.port.now();
+    let isNew = false;
+    await this.change(companyId, (state) => {
+      isNew = isNewAlert(state.alerts[rootId], emergency, now);
+      return isNew ? { ...state, alerts: { ...state.alerts, [rootId]: { emergency, at: now.toISOString() } } } : state;
+    });
+    if (isNew) await this.port.notify(companyId, text, EMERGENCY_LABELS[emergency], "emergency", rootId);
+    return isNew;
   }
 
   /** Says on the task which subject an agent chose, so that a person can correct it. @param {string} companyId @param {string} rootId @param {Subject | null} subject */
