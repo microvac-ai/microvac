@@ -7,7 +7,9 @@
  * @typedef {"agent" | "person"} Author
  * @typedef {{ subjectId: string | null, by: Author, at: string }} Link A null subject is a choice: "no subject".
  * @typedef {{ text: string, by: Author, at: string }} Result What a task delivered, in one sentence for a person.
- * @typedef {{ subjects: Record<string, Subject>, links: Record<string, Link>, results: Record<string, Result> }} Subjects Links and results are keyed by root task.
+ * @typedef {"production_down" | "security_hole" | "deadline_today"} Emergency The only reasons to notify a person (ADR 0047).
+ * @typedef {{ emergency: Emergency, at: string }} Alert
+ * @typedef {{ subjects: Record<string, Subject>, links: Record<string, Link>, results: Record<string, Result>, alerts: Record<string, Alert> }} Subjects Links, results and alerts are keyed by root task.
  * @typedef {{ id: string, identifier: string | null, title: string, status: string, originKind: string }} Task
  * @typedef {Result & { taskId: string, subjectId: string | null }} Delivery
  * @typedef {"attach" | "unchanged" | "person_chose" | "subject_closed"} Attachment
@@ -90,4 +92,11 @@ export function overview(state, roots, since) {
     unsorted: open.filter(({ id, originKind }) => isRequest(originKind) && !state.links[id]?.subjectId),
     automatic: roots.filter(({ id, originKind }) => !isRequest(originKind) && !state.links[id]?.subjectId),
   };
+}
+
+const ALERT_PAUSE_MS = 12 * 60 * 60 * 1000;
+
+/** False when the same emergency of the same task was sent a short time ago. @param {Alert | undefined} last @param {Emergency} emergency @param {Date} now */
+export function isNewAlert(last, emergency, now) {
+  return last?.emergency !== emergency || now.getTime() - Date.parse(last.at) >= ALERT_PAUSE_MS;
 }

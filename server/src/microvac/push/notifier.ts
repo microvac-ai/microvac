@@ -2,7 +2,7 @@ import type { Context } from "@deepseek-ai/cordis";
 import z from "@deepseek-ai/schemastery";
 import { and, eq, inArray, ne } from "drizzle-orm";
 import { companies, companyMemberships, issues, type Db } from "@paperclipai/db";
-import { BLOCK_REASON_AWAITING_HUMAN_ANSWER, type IssueBlockReason } from "@paperclipai/shared";
+import type { IssueBlockReason } from "@paperclipai/shared";
 import { logger } from "../../middleware/logger.js";
 import { subscribeAllCompanyLiveEvents } from "../../services/live-events.js";
 import type { BlockReasonRegistry, BlockReasonSubject } from "../block-reasons/registry.js";
@@ -38,9 +38,9 @@ export interface PushNotifierConfig {
 export const Config: z<PushNotificationsConfig> = z.object({
   reasons: z
     .string()
-    .default(BLOCK_REASON_AWAITING_HUMAN_ANSWER)
+    .default("")
     .description(
-      "Block reasons that notify the company's board users, comma-separated (e.g. awaiting_human_answer, agent_failed, blocked_by_child).",
+      "Block reasons that also notify the company's board users, comma-separated (e.g. awaiting_human_answer, agent_failed, blocked_by_child). Empty (default): only an emergency notifies (ADR 0047).",
     ),
   subject: z
     .string()

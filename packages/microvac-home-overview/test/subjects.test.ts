@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { SubjectDesk, type SubjectPort } from "../src/desk.js";
-import { decideAttachment, overview, visibleSubjects, type Link, type Subject, type Task } from "../src/domain/subjects.js";
+import { decideAttachment, isNewAlert, overview, visibleSubjects, type Link, type Subject, type Task } from "../src/domain/subjects.js";
 import { subjectRoutes } from "../src/routes.js";
 
 const ROOT = "5f0c1d6e-0000-4000-8000-000000000001";
@@ -30,7 +30,7 @@ describe("decideAttachment", () => {
 });
 
 it("hides a subject when the reader can read none of its tasks", () => {
-  const state = { subjects: { a: subject("a"), b: subject("b"), c: subject("c") }, links: { r1: link("a", "agent"), r2: link("b", "agent") }, results: {} };
+  const state = { subjects: { a: subject("a"), b: subject("b"), c: subject("c") }, links: { r1: link("a", "agent"), r2: link("b", "agent") }, results: {}, alerts: {} };
   expect(visibleSubjects(state, new Set(["r1"])).map(({ id }) => id)).toEqual(["a", "c"]);
 });
 
@@ -41,6 +41,7 @@ it("shows the results since the last visit, the open work of each subject, and w
     subjects: { a: subject("a"), b: subject("b", "set_aside"), c: subject("c", "closed") },
     links: { r1: link("a", "agent"), r2: link("a", "agent"), r3: link("c", "agent"), none: link(null, "person") },
     results: { r1: result("01"), r2: result("03"), hidden: result("04") },
+    alerts: {},
   };
   const roots = [task("r1"), task("r2", "done"), task("r3"), task("none"), task("new"), task("old", "done"), task("routine", "done", "routine_execution")];
   const view = overview(state, roots, "2027-01-02T00:00:00.000Z");
@@ -51,13 +52,23 @@ it("shows the results since the last visit, the open work of each subject, and w
   expect(view.automatic.map(({ id }) => id)).toEqual(["routine"]);
 });
 
+it("repeats an emergency only after a pause", () => {
+  const last = { emergency: "production_down", at: "2027-01-01T00:00:00.000Z" } as const;
+  expect(isNewAlert(undefined, "production_down", new Date(last.at))).toBe(true);
+  expect(isNewAlert(last, "security_hole", new Date("2027-01-01T01:00:00Z"))).toBe(true);
+  expect(isNewAlert(last, "production_down", new Date("2027-01-01T11:59:59Z"))).toBe(false);
+  expect(isNewAlert(last, "production_down", new Date("2027-01-01T12:00:00Z"))).toBe(true);
+});
+
 function setup() {
   let state: Record<string, unknown> | null = null;
   let ids = 10;
   const comments: string[] = [];
+  const pushes: unknown[] = [];
   const port: SubjectPort = {
     read: async () => state,
     update: async (_companyId, change) => (state = change(state)),
+    notify: async (_companyId, title, body, _topic, taskId) => void pushes.push([title, body, taskId]),
     comment: async (_companyId, taskId, body) => void comments.push(`${taskId} ${body}`),
     goalExists: async (_companyId, goalId) => goalId === GOAL,
     newId: () => `5f0c1d6e-0000-4000-8000-0000000000${ids++}`,
@@ -83,7 +94,7 @@ function setup() {
       },
       log: async (action) => void logged.push(action),
     }) as Promise<any>;
-  return { call, comments, desk, logged, routes };
+  return { call, comments, desk, logged, pushes, routes };
 }
 
 describe("subject routes", () => {
@@ -96,6 +107,7 @@ describe("subject routes", () => {
       "get /subjects/:subjectId/tasks company",
       "get /task-subjects company",
       "put /tasks/:taskId/result boardOrAgent",
+      "post /tasks/:taskId/alert boardOrAgent",
       "get /tasks/:taskId/subject company",
       "put /tasks/:taskId/subject boardOrAgent",
     ]);
@@ -120,12 +132,22 @@ describe("subject routes", () => {
     const { call, desk } = setup();
     const wake = { companyId: "c1", root: { id: ROOT, originKind: "manual" } };
     expect(await desk.wakeSection(wake)).toContain("microvac subject attach");
-    expect(await desk.wakeSection({ ...wake, root: { id: ROOT, originKind: "routine_execution" } })).toBeNull();
+    expect(await desk.wakeSection({ ...wake, root: { id: ROOT, originKind: "routine_execution" } })).toMatch(/^## Notify a person/);
     await call("put /tasks/:taskId/subject", person, { subjectId: null }, { taskId: ROOT });
     const later = await desk.wakeSection(wake);
     expect(later).toContain("microvac subject result");
     expect(later).not.toContain("microvac subject attach");
     expect(await call("get /tasks/:taskId/subject", agent, {}, { taskId: CHILD })).toEqual({ taskId: ROOT, subject: null, by: "person" });
+  });
+
+  it("notifies an emergency once, and nothing else", async () => {
+    const { call, logged, pushes } = setup();
+    const alert = (emergency: string) => call("post /tasks/:taskId/alert", agent, { emergency, text: "The shop is down." }, { taskId: CHILD });
+    expect(await alert("production_down")).toEqual({ taskId: ROOT, isNew: true });
+    expect(await alert("production_down")).toEqual({ taskId: ROOT, isNew: false });
+    await expect(alert("question")).rejects.toThrow();
+    expect(pushes).toEqual([["The shop is down.", "Production down", ROOT]]);
+    expect(logged).toEqual(["emergency_raised"]);
   });
 
   it("keeps the result of a child on its root, and shows it on the home page", async () => {

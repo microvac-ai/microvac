@@ -187,9 +187,9 @@ export type DecisionEffort = (typeof DECISION_EFFORTS)[number];
 export const decisionEffort = (item: AttentionItem): DecisionEffort => decisions.responseEffort(item);
 export const effortLabel = (effort: DecisionEffort): string => t(`effort.${effort}`);
 
-export const DECISION_GROUPINGS = ["project", "type", "agent", "category", "effort", "none"] as const;
+export const DECISION_GROUPINGS = ["subject", "project", "type", "agent", "category", "effort", "none"] as const;
 export type DecisionGrouping = (typeof DECISION_GROUPINGS)[number];
-export const DEFAULT_GROUPING: DecisionGrouping = "project";
+export const DEFAULT_GROUPING: DecisionGrouping = "subject";
 
 export const DECISION_SORTS = ["oldest", "newest"] as const;
 export type DecisionSort = (typeof DECISION_SORTS)[number];
@@ -210,6 +210,20 @@ export interface DecisionGroup {
 
 const NO_GROUP_KEY = "__none__";
 
+/** The subject of each task, by task id (ADR 0048). */
+export type DecisionSubjects = Record<string, { id: string; title: string }>;
+
+/** The task a decision is about. */
+export function decisionTaskId(item: AttentionItem): string | null {
+  const taskId = item.subject.metadata?.issueId;
+  return typeof taskId === "string" ? taskId : (item.relatedIssue?.id ?? null);
+}
+
+/** Subjects come from a plugin: without it, the page offers no such grouping and falls back to projects. */
+export function availableGroupings(subjects: DecisionSubjects | null): readonly DecisionGrouping[] {
+  return subjects ? DECISION_GROUPINGS : DECISION_GROUPINGS.filter((grouping) => grouping !== "subject");
+}
+
 /** When the card started waiting: its creation, else its last activity. */
 export function decisionAskedAt(decision: NativeDecision): string {
   return decision.item.createdAt || decision.item.activityAt;
@@ -222,9 +236,13 @@ export function sortDecisions(decisions: readonly NativeDecision[], order: Decis
   );
 }
 
-function groupOf(decision: NativeDecision, grouping: DecisionGrouping): Omit<DecisionGroup, "decisions"> {
+function groupOf(decision: NativeDecision, grouping: DecisionGrouping, subjects: DecisionSubjects): Omit<DecisionGroup, "decisions"> {
   const { item } = decision;
   switch (grouping) {
+    case "subject": {
+      const subject = subjects[decisionTaskId(item) ?? ""];
+      return subject ? { key: subject.id, label: subject.title, project: null } : { key: NO_GROUP_KEY, label: t("grouping.noSubject"), project: null };
+    }
     case "project":
       return item.project
         ? { key: item.project.id, label: item.project.name, project: item.project }
@@ -258,10 +276,11 @@ export function groupDecisions(
   decisions: readonly NativeDecision[],
   grouping: DecisionGrouping,
   order: DecisionSort,
+  subjects: DecisionSubjects = {},
 ): DecisionGroup[] {
   const groups = new Map<string, DecisionGroup>();
   for (const decision of sortDecisions(decisions, order)) {
-    const head = groupOf(decision, grouping);
+    const head = groupOf(decision, grouping, subjects);
     let group = groups.get(head.key);
     if (!group) {
       group = { ...head, decisions: [] };

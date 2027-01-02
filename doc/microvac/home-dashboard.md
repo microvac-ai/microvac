@@ -134,6 +134,7 @@ The plugin `home-overview` owns the subjects of a company (ADR 0048). Its routes
 | `GET /tasks/:taskId/subject` | Member or agent | The subject of the root of the task, and who chose it |
 | `PUT /tasks/:taskId/subject` | Person or agent | Links the root of the task: `{ subjectId }`, or `null` for no subject |
 | `PUT /tasks/:taskId/result` | Person or agent | Keeps the latest result of the root of the task: `{ text }`, one or two sentences |
+| `POST /tasks/:taskId/alert` | Person or agent | Notifies the board of an emergency: `{ emergency, text }` (`docs/microvac/push-notifications.md`) |
 | `GET /overview?since=` | Member or agent | What the home page shows: results since the date, subjects, tasks without a subject, routines and recoveries |
 | `GET /subjects/:subjectId/tasks` | Member or agent | The task tree of a subject |
 | `GET /task-subjects?taskIds=` | Member or agent | The subject of each task, for 100 tasks at most |

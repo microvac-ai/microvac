@@ -63,6 +63,16 @@ afterEach(() => {
 });
 
 describe("native Decisions page", () => {
+  it("groups by subject by default, and by project when no company has subjects", async () => {
+    fake.feeds.company = [card("a", "2026-12-02T09:00:00Z"), card("b", "2026-12-03T09:00:00Z"), card("c", "2026-12-01T09:00:00Z")];
+    fake.subjects = { "issue-a": { id: "s1", title: "New shop" }, "issue-b": { id: "s1", title: "New shop" } };
+    const headings = () => [...container.querySelectorAll("section h2")].map((heading) => heading.textContent);
+    await render();
+    expect(headings()).toEqual([expect.stringContaining("New shop"), expect.stringContaining("No subject")]);
+    await act(async () => { fake.subjects = null; fake.publish({}); });
+    expect(headings()).toEqual([expect.stringContaining("No project")]);
+    expect(container.querySelector("option[value='subject']")).toBeNull();
+  });
   it("shows, filters and groups response effort alongside categories", async () => {
     fake.feeds.company = [card("medium", "2026-12-02T09:00:00Z"), card("quick", "2026-12-02T09:00:00Z", { sourceKind: "join_request" })];
     await render();

@@ -3,7 +3,7 @@ import path from "node:path";
 import type { Readable } from "node:stream";
 import type { Context } from "@deepseek-ai/cordis";
 import { and, count, eq, gte } from "drizzle-orm";
-import { goals, heartbeatRuns, issues, type Db } from "@paperclipai/db";
+import { companies, goals, heartbeatRuns, issues, type Db } from "@paperclipai/db";
 import { notFound } from "../../errors.js";
 import { logger } from "../../middleware/logger.js";
 import { logActivity, publishActivity, type ActivityPublication } from "../../services/activity-log.js";
@@ -164,12 +164,18 @@ function tasksPort(pluginId: string) {
         details: { commentId: comment.id, source: `${pluginId}.${reason}` },
       });
     },
-    /** Sends a push to the board, when push notifications run. A new one replaces the last one of the same `topic`. */
-    async notify(companyId: string, title: string, body: string, topic: string): Promise<void> {
+    /**
+     * Sends a push to the board, when push notifications run. A new one replaces the last one of the same `topic`.
+     * With `taskId` it opens that task and replaces the last one about it; else it opens the page of the plugin.
+     */
+    async notify(companyId: string, title: string, body: string, topic: string, taskId?: string): Promise<void> {
       const notifier = activePushNotifier();
       if (!notifier) return;
       try {
-        await notifier.notifyCompany(companyId, { title, body, url: `/${pluginId}`, tag: `microvac-${pluginId}-${topic}-${companyId}` });
+        const target = taskId
+          ? { url: await taskPath(access().db, companyId, taskId), tag: `microvac-issue-${taskId}` }
+          : { url: `/${pluginId}`, tag: `microvac-${pluginId}-${topic}-${companyId}` };
+        await notifier.notifyCompany(companyId, { title, body, ...target });
       } catch (error) {
         logger.warn({ err: error, companyId, pluginId }, "microvac plugin push failed");
       }
@@ -231,6 +237,12 @@ function taskWakeHandler(pluginId: string, section: (wake: TaskWake) => Promise<
       return sections;
     }
   };
+}
+
+/** The board path of a task. */
+async function taskPath(db: Db, companyId: string, taskId: string): Promise<string> {
+  const [company] = await db.select({ prefix: companies.issuePrefix }).from(companies).where(eq(companies.id, companyId));
+  return company ? `/${company.prefix}/issues/${taskId}` : "/";
 }
 
 function createCorePort(pluginId: string, store: PluginStateStore, declaredSecrets: readonly string[]) {
