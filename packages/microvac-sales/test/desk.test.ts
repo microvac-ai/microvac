@@ -11,7 +11,6 @@ function harness(options: { secrets?: Record<string, string>; runs?: number; res
   let ids = 0;
   const cards = new Map<string, { status: string; outcome: string | null; issueId: string; title: string; details: string }>();
   const comments: Array<{ issueId: string; body: string }> = [];
-  const notices: Array<{ title: string; body: string }> = [];
   const calls: string[] = [];
   const responses = [...(options.responses ?? [])];
   const secrets = options.secrets ?? {};
@@ -32,7 +31,6 @@ function harness(options: { secrets?: Record<string, string>; runs?: number; res
     card: async (_companyId, id) => cards.get(id) ?? null,
     issueExists: async (_companyId, issueId) => issueId.startsWith("issue"),
     comment: async (_companyId, issueId, body) => void comments.push({ issueId, body }),
-    notify: async (_companyId, title, body) => void notices.push({ title, body }),
     runsSince: async () => options.runs ?? 0,
     readAsset: async (_companyId, assetId) => (assetId === "asset-1" ? { bytes: new Uint8Array([1]), contentType: "video/mp4" } : null),
     newId: () => `00000000-0000-4000-8000-${String(++ids).padStart(12, "0")}`,
@@ -53,7 +51,6 @@ function harness(options: { secrets?: Record<string, string>; runs?: number; res
     desk: new SalesDesk(port),
     cards,
     comments,
-    notices,
     calls,
     answer,
     advance: (days: number) => (now = new Date(now.getTime() + days * 86_400_000)),
@@ -203,7 +200,7 @@ describe("SalesDesk", () => {
     ).rejects.toBeInstanceOf(SalesError);
   });
 
-  it("refuses to publish once the sales agent's runs exceed the quota, and alerts once", async () => {
+  it("refuses to publish once the sales agent's runs exceed the quota, and alerts once, on the task only", async () => {
     const h = harness({ secrets: blueskySecrets, runs: 81 });
     const mandate = await activeMandate(h);
     await h.desk.saveSettings(COMPANY, { products: h.state().products, quotas: { ...h.state().quotas, salesAgentId: AGENT } });
@@ -213,7 +210,6 @@ describe("SalesDesk", () => {
     expect(h.comments).toHaveLength(1);
     expect(h.comments[0]).toMatchObject({ issueId: "issue-1" });
     expect(h.comments[0]!.body).toContain("Sales agent runs: 81/80");
-    expect(h.notices).toEqual([{ title: "Sales quotas: alert for 2026-12", body: expect.stringContaining("Sales agent runs: 81/80") }]);
   });
 
   it("books ElevenLabs characters until the quota, alerting at 80 %", async () => {
