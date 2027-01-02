@@ -246,12 +246,18 @@ export function Planning() {
 
       {actionError ? <p role="alert" className="text-sm text-destructive">{actionError}</p> : null}
 
-      <Tabs value={view} onValueChange={(value) => setView(value as typeof view)}>
-        <TabsList>
-          <TabsTrigger value="sections">{T("pages.Planning.viewSections")}</TabsTrigger>
-          <TabsTrigger value="timeline">{T("pages.Planning.viewTimeline")}</TabsTrigger>
-          <TabsTrigger value="calendar">{T("pages.Planning.viewCalendar")}</TabsTrigger>
-        </TabsList>
+      {/* min-w-0/max-w-full let the tab strip shrink inside the page's flex-col
+          column instead of forcing the whole page wider (MON-2211-5); the
+          strip itself scrolls horizontally rather than overflowing the page
+          if a locale's tab labels ever outgrow 320px. */}
+      <Tabs value={view} onValueChange={(value) => setView(value as typeof view)} className="min-w-0 max-w-full">
+        <div className="max-w-full overflow-x-auto">
+          <TabsList>
+            <TabsTrigger value="sections">{T("pages.Planning.viewSections")}</TabsTrigger>
+            <TabsTrigger value="timeline">{T("pages.Planning.viewTimeline")}</TabsTrigger>
+            <TabsTrigger value="calendar">{T("pages.Planning.viewCalendar")}</TabsTrigger>
+          </TabsList>
+        </div>
 
         <TabsContent value="sections" className="flex flex-col gap-4">
           <PlanningSectionsView
