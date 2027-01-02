@@ -19,11 +19,11 @@ describe("Microvac UI version", () => {
     expect(satisfies("3.0.0", "*")).toBe(true);
   });
 
-  it("is 1.15: icons were added, so plugins on 1.0 through 1.14 still start", () => {
-    expect(MICROVAC_UI_VERSION).toBe("1.15.0");
-    expect(satisfies(MICROVAC_UI_VERSION, "^1.11.0")).toBe(true);
+  it("is 1.16: query view, select popover, resizable panes and error helpers were added, so plugins on 1.0 through 1.15 still start", () => {
+    expect(MICROVAC_UI_VERSION).toBe("1.16.0");
+    expect(satisfies(MICROVAC_UI_VERSION, "^1.13.0")).toBe(true);
     expect(satisfies(MICROVAC_UI_VERSION, "^1.0.0")).toBe(true);
-    expect(satisfies(MICROVAC_UI_VERSION, "^1.10.0")).toBe(true);
+    expect(satisfies(MICROVAC_UI_VERSION, "^1.15.0")).toBe(true);
   });
 
   it("rejects a malformed range instead of accepting it", () => {

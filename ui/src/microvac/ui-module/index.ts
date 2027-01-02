@@ -2,6 +2,7 @@ import { createElement, lazy, useEffect } from "react";
 import * as ReactQuery from "@tanstack/react-query";
 import * as Router from "@/lib/router";
 import { api, ApiError } from "@/api/client";
+import { classifyError, describeError } from "@/api/errors";
 import { Badge } from "@/components/ui/badge";
 import { MarkdownBody } from "@/components/MarkdownBody";
 import { invalidateInteractionRecordViews } from "@/lib/attention-record-views";
@@ -19,17 +20,23 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable-panels";
+import { SelectPopover, type SelectPopoverOption } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
+import { PageSkeleton } from "@/components/PageSkeleton";
+import { QueryErrorState, useQueryView } from "@/components/QueryView";
+import { EmptyState } from "@/components/EmptyState";
 import { useOptionalCompany } from "@/context/CompanyContext";
 import { useOptionalToastActions } from "@/context/ToastContext";
 import { useOptionalBreadcrumbs } from "@/context/BreadcrumbContext";
 import { useResolvedViewerId } from "@/hooks/useResolvedViewerId";
 import { queryKeys } from "@/lib/queryKeys";
 import { cn, relativeTime } from "@/lib/utils";
+import { copyTextToClipboard } from "@/lib/clipboard";
 import { cards } from "./cards";
 import { decisions } from "./decisions";
-import { Bot, Calendar, ChevronRight, FileText, Hand, LayoutDashboard, LockOpen, MessageSquareWarning, OctagonAlert, RotateCcw, Target, UserRoundPen } from "lucide-react";
+import { Bot, Calendar, CalendarClock, Check, ChevronRight, FileText, Hand, LayoutDashboard, LockOpen, MessageSquareWarning, OctagonAlert, Pencil, RotateCcw, Target, UserRoundPen, X } from "lucide-react";
 import { blockReasonDescription, blockReasonLabel } from "../block-reasons/BlockReasonBadge";
 import { AssigneePicker } from "./AssigneePicker";
 import { StatusIcon } from "@/components/StatusIcon";
@@ -215,16 +222,39 @@ export const microvacUi = Object.freeze({
   Collapsible,
   CollapsibleTrigger,
   CollapsibleContent,
+  /** A labelled popover select, and a split/resizable pane layout (1.16). */
+  SelectPopover,
+  ResizablePanelGroup,
+  ResizablePanel,
+  ResizableHandle,
   cn,
   relativeTime,
+  /** Copies text to the clipboard, with the execCommand fallback the host itself uses (1.16). */
+  copyTextToClipboard,
   /** The upstream assignee selector: the company's agents, "Me", "No assignee" (1.2). */
   AssigneePicker,
   /** Accessible task status glyph used by native-plugin task lists. */
   StatusIcon,
   /** A company's icon + task prefix on an All companies row or card (1.8). */
   CompanyChip,
-  /** Icons of the host's icon set (1.2; `Bot`, `ChevronRight`, `Hand` and `Target` since 1.15). */
-  icons: Object.freeze({ LayoutDashboard, LockOpen, MessageSquareWarning, OctagonAlert, RotateCcw, UserRoundPen, FileText, Calendar, Bot, ChevronRight, Hand, Target }),
+  /**
+   * A query's loading/stale/error presentation, the standard read-error copy
+   * with a Retry button, and an empty-collection placeholder with an action
+   * (1.16): the same three surfaces every host page already renders a
+   * `useQuery` result through.
+   */
+  PageSkeleton,
+  useQueryView,
+  QueryErrorState,
+  EmptyState,
+  /** Error classification and user-facing copy, shared by every query/mutation surface (1.16). */
+  classifyError,
+  describeError,
+  /** Icons of the host's icon set (1.2; `Bot`, `ChevronRight`, `Hand` and `Target` since 1.15; `CalendarClock`, `Check`, `Pencil`, `X` since 1.16). */
+  icons: Object.freeze({
+    LayoutDashboard, LockOpen, MessageSquareWarning, OctagonAlert, RotateCcw, UserRoundPen,
+    FileText, Calendar, Bot, ChevronRight, Hand, Target, CalendarClock, Check, Pencil, X,
+  }),
 
   /**
    * Translation (1.5, ADR 0020): `register(namespace, { en, fr })` returns the

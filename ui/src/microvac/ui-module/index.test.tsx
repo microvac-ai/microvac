@@ -72,7 +72,7 @@ describe("Microvac UI 1.12", () => {
 
 describe("Microvac UI 1.2", () => {
   it("exports what 1.0 did, plus tasks, block reasons, the assignee picker and icons", () => {
-    expect(microvacUi.version).toBe("1.15.0");
+    expect(microvacUi.version).toBe("1.16.0");
     for (const key of ["api", "ApiError", "queryKeys", "useQuery", "useMutation", "useQueryClient", "useSelectedCompany",
       "useViewerId", "useToast", "Link", "useNavigate", "useLocation", "useSearchParams", "Button", "Badge", "cn",
       "relativeTime", "upstream", "tasks", "blockReasons", "AssigneePicker", "icons", "useAgentRunWatch"] as const) {
@@ -152,5 +152,60 @@ describe("Microvac UI 1.2", () => {
       [{ assigneeAgentId: null, assigneeUserId: "user-1" }],
       [{ assigneeAgentId: null, assigneeUserId: null }],
     ]);
+  });
+});
+
+describe("Microvac UI 1.16", () => {
+  it("exports the query view, select popover, resizable panes, empty state and error helpers a page-plugin needs (MON-1840)", () => {
+    for (const key of [
+      "PageSkeleton", "useQueryView", "QueryErrorState", "EmptyState",
+      "SelectPopover", "ResizablePanelGroup", "ResizablePanel", "ResizableHandle",
+      "classifyError", "describeError", "copyTextToClipboard",
+    ] as const) {
+      expect(microvacUi[key], key).toBeDefined();
+    }
+    expect(microvacUi.icons.CalendarClock, "CalendarClock").toBeDefined();
+    expect(microvacUi.icons.Check, "Check").toBeDefined();
+    expect(microvacUi.icons.Pencil, "Pencil").toBeDefined();
+    expect(microvacUi.icons.X, "X").toBeDefined();
+  });
+
+  it("classifies a 404 as not_found and a 503 as transient, with readable copy for each", () => {
+    expect(microvacUi.classifyError({ status: 404 })).toBe("not_found");
+    expect(microvacUi.classifyError({ status: 503 })).toBe("transient");
+    expect(microvacUi.describeError({ status: 404 }).title).not.toMatch(/^[a-z0-9_]+$/);
+  });
+
+  it("renders the standard query error state and calls onRetry", async () => {
+    const onRetry = vi.fn();
+    const { QueryErrorState } = microvacUi;
+    await act(async () => {
+      root = createRoot(container);
+      root.render(<QueryErrorState error={{ status: 500 }} onRetry={onRetry} />);
+    });
+    const button = container.querySelector("button");
+    expect(button).not.toBeNull();
+    await act(async () => void button!.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+    expect(onRetry).toHaveBeenCalledOnce();
+  });
+
+  it("renders an empty state and calls onAction", async () => {
+    const onAction = vi.fn();
+    const { EmptyState } = microvacUi;
+    await act(async () => {
+      root = createRoot(container);
+      root.render(<EmptyState message="Nothing yet." action="Add one" onAction={onAction} />);
+    });
+    expect(container.textContent).toContain("Nothing yet.");
+    const button = container.querySelector("button");
+    await act(async () => void button!.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+    expect(onAction).toHaveBeenCalledOnce();
+  });
+
+  it("copies text to the clipboard through the host's own async API", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    await microvacUi.copyTextToClipboard("hello");
+    expect(writeText).toHaveBeenCalledWith("hello");
   });
 });
