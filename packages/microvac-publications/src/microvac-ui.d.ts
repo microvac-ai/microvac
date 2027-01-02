@@ -68,11 +68,11 @@ export declare function useQuery<T>(options: {
   refetchInterval?: number;
   refetchOnWindowFocus?: boolean;
 }): ReactQueryResult<T>;
-export declare function useMutation<TData, TVariables>(options: {
+export declare function useMutation<TData, TVariables = void>(options: {
   mutationFn: (variables: TVariables) => Promise<TData>;
   onSuccess?: (data: TData, variables: TVariables) => void;
   onError?: (error: unknown, variables: TVariables) => void;
-}): { mutate: (variables: TVariables) => void; isPending: boolean };
+}): { mutate: (...variables: TVariables extends void ? [] : [TVariables]) => void; isPending: boolean };
 export declare function useQueryClient(): {
   invalidateQueries: (options: { queryKey: readonly unknown[] }) => Promise<void>;
 };
@@ -91,6 +91,9 @@ export type PluginMessages = { [key: string]: string | PluginMessages };
 export type PluginTranslate = (key: string, values?: Record<string, unknown>) => string;
 export declare const i18n: {
   register(namespace: string, messages: Record<string, PluginMessages>): PluginTranslate;
+  useTranslation(namespace: string): { t: PluginTranslate; language: string };
+  /** The current UI language (`en`, `fr`, ...), for locale-sensitive formatting (MON-2244). */
+  language(): string;
 };
 export declare function requireVersion(range: string, plugin?: string): void;
 
@@ -108,7 +111,7 @@ export declare function cn(...classes: unknown[]): string;
 
 /** A query's loading/stale/error presentation (1.16, MON-1840). */
 export declare function useQueryView<TData>(query: {
-  data: TData | undefined;
+  data?: TData;
   error: unknown;
   status: "pending" | "error" | "success";
   fetchStatus: "fetching" | "paused" | "idle";

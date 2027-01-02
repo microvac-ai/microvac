@@ -89,7 +89,7 @@ export function useQuery<T>(options: { queryKey: readonly unknown[]; queryFn: ()
   return { ...state, failureReason: undefined, isPending: state.status === "pending", refetch: async () => run() };
 }
 
-export function useMutation<TData, TVariables>(options: {
+export function useMutation<TData, TVariables = void>(options: {
   mutationFn: (variables: TVariables) => Promise<TData>;
   onSuccess?: (data: TData, variables: TVariables) => void;
   onError?: (error: unknown, variables: TVariables) => void;
@@ -97,7 +97,8 @@ export function useMutation<TData, TVariables>(options: {
   const [isPending, setIsPending] = useState(false);
   return {
     isPending,
-    mutate: (variables: TVariables) => {
+    mutate: (...args: TVariables extends void ? [] : [TVariables]) => {
+      const variables = args[0] as TVariables;
       setIsPending(true);
       options.mutationFn(variables).then(
         (data) => { setIsPending(false); options.onSuccess?.(data, variables); },

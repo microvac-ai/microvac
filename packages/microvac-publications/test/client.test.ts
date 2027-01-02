@@ -50,7 +50,7 @@ describe("publications client face", () => {
     const { face, ids, required } = load({ ...ui, requireVersion: (wanted: string) => void (range = wanted) });
     expect(ids).toEqual(["@microvac/plugin-publications"]);
     expect(new Set(required)).toEqual(new Set(["@microvac/ui"]));
-    expect(range).toBe("^1.13.0");
+    expect(range).toBe("^1.16.0");
     expect(face.name).toBe("@microvac/plugin-publications");
     expect([...face.inject]).toEqual(["pages"]);
   });
