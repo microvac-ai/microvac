@@ -1,0 +1,40 @@
+TRUNCATE TABLE
+BEGIN
+ admit 
+-------
+ 
+(1 row)
+
+SET
+UPDATE 1
+RESET
+COMMIT
+psql:/tmp/s1.sql:27: NOTICE:  scenario1-A PASSED: trigger inserted the audit row with zero explicit app-level audit call (n=1)
+DO
+ALTER TABLE
+psql:/tmp/s1.sql:41: NOTICE:  scenario1-B note: pg_trigger still lists a disabled trigger, so presence-only check passes; disabling hides the row differently from dropping it: scenario1-B FAILED: integrity check did not notice the trigger is disabled (it is a noop either way -- see next check)
+DO
+           tgname           | tgenabled 
+----------------------------+-----------
+ mon2237_publications_audit | D
+(1 row)
+
+ALTER TABLE
+DROP TRIGGER
+psql:/tmp/s1.sql:62: NOTICE:  scenario1-B PASSED: startup integrity check raised and refused to proceed: mon2237: required publications audit trigger is missing, refusing startup
+DO
+CREATE TRIGGER
+ version 
+---------
+       2
+(1 row)
+
+BEGIN
+DO
+psql:/tmp/s1.sql:91: NOTICE:  scenario1-C PASSED: mutation without admission was rejected, zero effect: mon2237: no authenticated admission for this transaction, refusing status change
+ROLLBACK
+  status   | version 
+-----------+---------
+ in_review |       2
+(1 row)
+

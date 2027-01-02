@@ -1,3 +1,15 @@
+# [0.2.0-rc.162](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.161...microvac-v0.2.0-rc.162) (2027-01-02)
+
+
+### Bug Fixes
+
+* **sales:** keep the quota alert on the task, without a push ([2c8da07](https://github.com/microvac-ai/microvac/commit/2c8da071b3aa6c94bd4ab5e1d8a2e7ec2d1ff654))
+
+
+### Features
+
+* **ci:** compare the business rules before and after a pull request ([f2fda16](https://github.com/microvac-ai/microvac/commit/f2fda16f53c899a5dc1d8bc778264f5c138979d0))
+
 # [0.2.0-rc.161](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.160...microvac-v0.2.0-rc.161) (2027-01-02)
 
 

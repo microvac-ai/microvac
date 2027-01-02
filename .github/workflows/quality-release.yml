@@ -85,6 +85,7 @@ jobs:
   quality:
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    permissions: {contents: read, checks: write}
     concurrency:
       group: "quality-release-quality-${{ github.ref }}"
       cancel-in-progress: true
@@ -97,6 +98,14 @@ jobs:
         run: |
           corepack enable
           pnpm install --frozen-lockfile
+      # Before the long steps, so that a person sees it early. It never blocks (ADR 0046).
+      # A step and not a job: the pipeline is under the limit of 20 concurrent jobs.
+      - name: Business rules, before and after
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        timeout-minutes: 5
+        run: node tools/evidence/ci.mjs
+        env: {GITHUB_TOKEN: "${{ github.token }}"}
       - name: Typecheck
         run: pnpm typecheck
       - name: Microvac script tests

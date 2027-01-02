@@ -1,0 +1,901 @@
+{
+  "version": 1,
+  "title": "Wakeup of an agent when a review or approval stage changes",
+  "behaviours": [
+    {
+      "id": "stage-wakeup-state-transitions",
+      "title": "Who is woken up when the state of the issue changes",
+      "modules": [
+        "server/src/routes/issues/execution-stage-wakeup.ts"
+      ],
+      "functions": [
+        "buildExecutionStageWakeup"
+      ],
+      "axes": [
+        {
+          "name": "state before",
+          "values": [
+            {
+              "label": "no state",
+              "value": null
+            },
+            {
+              "label": "idle",
+              "value": {
+                "status": "idle",
+                "currentStageId": null,
+                "currentStageIndex": null,
+                "currentStageType": null,
+                "currentParticipant": null,
+                "returnAssignee": null,
+                "reviewRequest": null,
+                "completedStageIds": [],
+                "lastDecisionId": null,
+                "lastDecisionOutcome": null
+              }
+            },
+            {
+              "label": "waiting for review",
+              "value": {
+                "status": "pending",
+                "currentStageId": "11111111-1111-4111-8111-111111111111",
+                "currentStageIndex": 0,
+                "currentStageType": "review",
+                "currentParticipant": {
+                  "type": "agent",
+                  "agentId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+                  "userId": null
+                },
+                "returnAssignee": {
+                  "type": "agent",
+                  "agentId": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+                  "userId": null
+                },
+                "reviewRequest": null,
+                "completedStageIds": [],
+                "lastDecisionId": null,
+                "lastDecisionOutcome": null
+              }
+            },
+            {
+              "label": "waiting for approval",
+              "value": {
+                "status": "pending",
+                "currentStageId": "22222222-2222-4222-8222-222222222222",
+                "currentStageIndex": 1,
+                "currentStageType": "approval",
+                "currentParticipant": {
+                  "type": "agent",
+                  "agentId": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+                  "userId": null
+                },
+                "returnAssignee": {
+                  "type": "agent",
+                  "agentId": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+                  "userId": null
+                },
+                "reviewRequest": null,
+                "completedStageIds": [
+                  "11111111-1111-4111-8111-111111111111"
+                ],
+                "lastDecisionId": "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+                "lastDecisionOutcome": "approved"
+              }
+            },
+            {
+              "label": "changes requested",
+              "value": {
+                "status": "changes_requested",
+                "currentStageId": "11111111-1111-4111-8111-111111111111",
+                "currentStageIndex": 0,
+                "currentStageType": "review",
+                "currentParticipant": {
+                  "type": "agent",
+                  "agentId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+                  "userId": null
+                },
+                "returnAssignee": {
+                  "type": "agent",
+                  "agentId": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+                  "userId": null
+                },
+                "reviewRequest": null,
+                "completedStageIds": [],
+                "lastDecisionId": "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee",
+                "lastDecisionOutcome": "changes_requested"
+              }
+            },
+            {
+              "label": "completed",
+              "value": {
+                "status": "completed",
+                "currentStageId": null,
+                "currentStageIndex": null,
+                "currentStageType": null,
+                "currentParticipant": null,
+                "returnAssignee": {
+                  "type": "agent",
+                  "agentId": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+                  "userId": null
+                },
+                "reviewRequest": null,
+                "completedStageIds": [
+                  "11111111-1111-4111-8111-111111111111",
+                  "22222222-2222-4222-8222-222222222222"
+                ],
+                "lastDecisionId": "ffffffff-ffff-4fff-8fff-ffffffffffff",
+                "lastDecisionOutcome": "approved"
+              }
+            }
+          ]
+        },
+        {
+          "name": "state after",
+          "values": [
+            {
+              "label": "no state",
+              "value": null
+            },
+            {
+              "label": "idle",
+              "value": {
+                "status": "idle",
+                "currentStageId": null,
+                "currentStageIndex": null,
+                "currentStageType": null,
+                "currentParticipant": null,
+                "returnAssignee": null,
+                "reviewRequest": null,
+                "completedStageIds": [],
+                "lastDecisionId": null,
+                "lastDecisionOutcome": null
+              }
+            },
+            {
+              "label": "waiting for review",
+              "value": {
+                "status": "pending",
+                "currentStageId": "11111111-1111-4111-8111-111111111111",
+                "currentStageIndex": 0,
+                "currentStageType": "review",
+                "currentParticipant": {
+                  "type": "agent",
+                  "agentId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+                  "userId": null
+                },
+                "returnAssignee": {
+                  "type": "agent",
+                  "agentId": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+                  "userId": null
+                },
+                "reviewRequest": null,
+                "completedStageIds": [],
+                "lastDecisionId": null,
+                "lastDecisionOutcome": null
+              }
+            },
+            {
+              "label": "waiting for approval",
+              "value": {
+                "status": "pending",
+                "currentStageId": "22222222-2222-4222-8222-222222222222",
+                "currentStageIndex": 1,
+                "currentStageType": "approval",
+                "currentParticipant": {
+                  "type": "agent",
+                  "agentId": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+                  "userId": null
+                },
+                "returnAssignee": {
+                  "type": "agent",
+                  "agentId": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+                  "userId": null
+                },
+                "reviewRequest": null,
+                "completedStageIds": [
+                  "11111111-1111-4111-8111-111111111111"
+                ],
+                "lastDecisionId": "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+                "lastDecisionOutcome": "approved"
+              }
+            },
+            {
+              "label": "changes requested",
+              "value": {
+                "status": "changes_requested",
+                "currentStageId": "11111111-1111-4111-8111-111111111111",
+                "currentStageIndex": 0,
+                "currentStageType": "review",
+                "currentParticipant": {
+                  "type": "agent",
+                  "agentId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+                  "userId": null
+                },
+                "returnAssignee": {
+                  "type": "agent",
+                  "agentId": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+                  "userId": null
+                },
+                "reviewRequest": null,
+                "completedStageIds": [],
+                "lastDecisionId": "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee",
+                "lastDecisionOutcome": "changes_requested"
+              }
+            },
+            {
+              "label": "completed",
+              "value": {
+                "status": "completed",
+                "currentStageId": null,
+                "currentStageIndex": null,
+                "currentStageType": null,
+                "currentParticipant": null,
+                "returnAssignee": {
+                  "type": "agent",
+                  "agentId": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+                  "userId": null
+                },
+                "reviewRequest": null,
+                "completedStageIds": [
+                  "11111111-1111-4111-8111-111111111111",
+                  "22222222-2222-4222-8222-222222222222"
+                ],
+                "lastDecisionId": "ffffffff-ffff-4fff-8fff-ffffffffffff",
+                "lastDecisionOutcome": "approved"
+              }
+            }
+          ]
+        }
+      ],
+      "args": [
+        {
+          "issueId": "issue-1",
+          "previousState": {
+            "$axis": "state before"
+          },
+          "nextState": {
+            "$axis": "state after"
+          },
+          "interruptedRunId": null,
+          "requestedByActorType": "user",
+          "requestedByActorId": "user-1"
+        }
+      ],
+      "draw": {
+        "as": "table"
+      }
+    },
+    {
+      "id": "stage-wakeup-pending-participant",
+      "title": "Waiting stage: change of reviewer, stage or stage type",
+      "modules": [
+        "server/src/routes/issues/execution-stage-wakeup.ts"
+      ],
+      "functions": [
+        "buildExecutionStageWakeup"
+      ],
+      "axes": [
+        {
+          "name": "reviewer before",
+          "values": [
+            {
+              "label": "nobody",
+              "value": null
+            },
+            {
+              "label": "agent A",
+              "value": {
+                "type": "agent",
+                "agentId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+                "userId": null
+              }
+            },
+            {
+              "label": "a person",
+              "value": {
+                "type": "user",
+                "agentId": null,
+                "userId": "user-2"
+              }
+            }
+          ]
+        },
+        {
+          "name": "reviewer after",
+          "values": [
+            {
+              "label": "nobody",
+              "value": null
+            },
+            {
+              "label": "agent A",
+              "value": {
+                "type": "agent",
+                "agentId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+                "userId": null
+              }
+            },
+            {
+              "label": "agent B",
+              "value": {
+                "type": "agent",
+                "agentId": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+                "userId": null
+              }
+            },
+            {
+              "label": "a person",
+              "value": {
+                "type": "user",
+                "agentId": null,
+                "userId": "user-2"
+              }
+            }
+          ]
+        },
+        {
+          "name": "stage after",
+          "values": [
+            {
+              "label": "same stage",
+              "value": "11111111-1111-4111-8111-111111111111"
+            },
+            {
+              "label": "another stage",
+              "value": "22222222-2222-4222-8222-222222222222"
+            }
+          ]
+        },
+        {
+          "name": "type of stage after",
+          "values": [
+            {
+              "label": "review",
+              "value": "review"
+            },
+            {
+              "label": "approval",
+              "value": "approval"
+            },
+            {
+              "label": "no type",
+              "value": null
+            }
+          ]
+        }
+      ],
+      "args": [
+        {
+          "issueId": "issue-1",
+          "previousState": {
+            "status": "pending",
+            "currentStageId": "11111111-1111-4111-8111-111111111111",
+            "currentStageIndex": 0,
+            "currentStageType": "review",
+            "currentParticipant": {
+              "$axis": "reviewer before"
+            },
+            "returnAssignee": {
+              "type": "agent",
+              "agentId": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+              "userId": null
+            },
+            "reviewRequest": null,
+            "completedStageIds": [],
+            "lastDecisionId": null,
+            "lastDecisionOutcome": null
+          },
+          "nextState": {
+            "status": "pending",
+            "currentStageId": {
+              "$axis": "stage after"
+            },
+            "currentStageIndex": 0,
+            "currentStageType": {
+              "$axis": "type of stage after"
+            },
+            "currentParticipant": {
+              "$axis": "reviewer after"
+            },
+            "returnAssignee": {
+              "type": "agent",
+              "agentId": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+              "userId": null
+            },
+            "reviewRequest": null,
+            "completedStageIds": [],
+            "lastDecisionId": null,
+            "lastDecisionOutcome": null
+          },
+          "interruptedRunId": null,
+          "requestedByActorType": "user",
+          "requestedByActorId": "user-1"
+        }
+      ],
+      "draw": {
+        "as": "table"
+      }
+    },
+    {
+      "id": "stage-wakeup-changes-requested-again",
+      "title": "Changes requested: who gets the work back, and is the decision new",
+      "modules": [
+        "server/src/routes/issues/execution-stage-wakeup.ts"
+      ],
+      "functions": [
+        "buildExecutionStageWakeup"
+      ],
+      "axes": [
+        {
+          "name": "status before",
+          "values": [
+            {
+              "label": "waiting",
+              "value": "pending"
+            },
+            {
+              "label": "changes already requested",
+              "value": "changes_requested"
+            }
+          ]
+        },
+        {
+          "name": "work returned to, before",
+          "values": [
+            {
+              "label": "nobody",
+              "value": null
+            },
+            {
+              "label": "agent C",
+              "value": {
+                "type": "agent",
+                "agentId": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+                "userId": null
+              }
+            },
+            {
+              "label": "a person",
+              "value": {
+                "type": "user",
+                "agentId": null,
+                "userId": "user-2"
+              }
+            }
+          ]
+        },
+        {
+          "name": "work returned to, after",
+          "values": [
+            {
+              "label": "nobody",
+              "value": null
+            },
+            {
+              "label": "agent C",
+              "value": {
+                "type": "agent",
+                "agentId": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+                "userId": null
+              }
+            },
+            {
+              "label": "agent B",
+              "value": {
+                "type": "agent",
+                "agentId": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+                "userId": null
+              }
+            },
+            {
+              "label": "a person",
+              "value": {
+                "type": "user",
+                "agentId": null,
+                "userId": "user-2"
+              }
+            }
+          ]
+        },
+        {
+          "name": "decision after",
+          "values": [
+            {
+              "label": "no decision",
+              "value": null
+            },
+            {
+              "label": "same decision",
+              "value": "dddddddd-dddd-4ddd-8ddd-dddddddddddd"
+            },
+            {
+              "label": "new decision",
+              "value": "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee"
+            }
+          ]
+        }
+      ],
+      "args": [
+        {
+          "issueId": "issue-1",
+          "previousState": {
+            "status": {
+              "$axis": "status before"
+            },
+            "currentStageId": "11111111-1111-4111-8111-111111111111",
+            "currentStageIndex": 0,
+            "currentStageType": "review",
+            "currentParticipant": {
+              "type": "agent",
+              "agentId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "userId": null
+            },
+            "returnAssignee": {
+              "$axis": "work returned to, before"
+            },
+            "reviewRequest": null,
+            "completedStageIds": [],
+            "lastDecisionId": "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+            "lastDecisionOutcome": "changes_requested"
+          },
+          "nextState": {
+            "status": "changes_requested",
+            "currentStageId": "11111111-1111-4111-8111-111111111111",
+            "currentStageIndex": 0,
+            "currentStageType": "review",
+            "currentParticipant": {
+              "type": "agent",
+              "agentId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "userId": null
+            },
+            "returnAssignee": {
+              "$axis": "work returned to, after"
+            },
+            "reviewRequest": null,
+            "completedStageIds": [],
+            "lastDecisionId": {
+              "$axis": "decision after"
+            },
+            "lastDecisionOutcome": "changes_requested"
+          },
+          "interruptedRunId": null,
+          "requestedByActorType": "user",
+          "requestedByActorId": "user-1"
+        }
+      ],
+      "draw": {
+        "as": "table"
+      }
+    },
+    {
+      "id": "stage-wakeup-requester-and-run",
+      "title": "Details in the wakeup: who asked and which run was interrupted",
+      "modules": [
+        "server/src/routes/issues/execution-stage-wakeup.ts"
+      ],
+      "functions": [
+        "buildExecutionStageWakeup"
+      ],
+      "axes": [
+        {
+          "name": "status after",
+          "values": [
+            {
+              "label": "waiting",
+              "value": "pending"
+            },
+            {
+              "label": "changes requested",
+              "value": "changes_requested"
+            }
+          ]
+        },
+        {
+          "name": "interrupted run",
+          "values": [
+            {
+              "label": "none",
+              "value": null
+            },
+            {
+              "label": "empty text",
+              "value": ""
+            },
+            {
+              "label": "run 1",
+              "value": "run-1"
+            }
+          ]
+        },
+        {
+          "name": "type of requester",
+          "values": [
+            {
+              "label": "person",
+              "value": "user"
+            },
+            {
+              "label": "agent",
+              "value": "agent"
+            }
+          ]
+        },
+        {
+          "name": "requester",
+          "values": [
+            {
+              "label": "empty text",
+              "value": ""
+            },
+            {
+              "label": "a person's id",
+              "value": "user-1"
+            },
+            {
+              "label": "the reviewer itself",
+              "value": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+            },
+            {
+              "label": "the agent that gets the work back",
+              "value": "cccccccc-cccc-4ccc-8ccc-cccccccccccc"
+            }
+          ]
+        }
+      ],
+      "args": [
+        {
+          "issueId": "issue-1",
+          "previousState": null,
+          "nextState": {
+            "status": {
+              "$axis": "status after"
+            },
+            "currentStageId": "11111111-1111-4111-8111-111111111111",
+            "currentStageIndex": 0,
+            "currentStageType": "review",
+            "currentParticipant": {
+              "type": "agent",
+              "agentId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "userId": null
+            },
+            "returnAssignee": {
+              "type": "agent",
+              "agentId": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+              "userId": null
+            },
+            "reviewRequest": null,
+            "completedStageIds": [],
+            "lastDecisionId": "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+            "lastDecisionOutcome": "changes_requested"
+          },
+          "interruptedRunId": {
+            "$axis": "interrupted run"
+          },
+          "requestedByActorType": {
+            "$axis": "type of requester"
+          },
+          "requestedByActorId": {
+            "$axis": "requester"
+          }
+        }
+      ],
+      "draw": {
+        "as": "table"
+      }
+    },
+    {
+      "id": "stage-wakeup-unusual-states",
+      "title": "Unusual states and review instructions",
+      "modules": [
+        "server/src/routes/issues/execution-stage-wakeup.ts"
+      ],
+      "functions": [
+        "buildExecutionStageWakeup"
+      ],
+      "cases": [
+        {
+          "label": "review with written instructions",
+          "args": [
+            {
+              "issueId": "issue-1",
+              "previousState": null,
+              "nextState": {
+                "status": "pending",
+                "currentStageId": "11111111-1111-4111-8111-111111111111",
+                "currentStageIndex": 0,
+                "currentStageType": "review",
+                "currentParticipant": {
+                  "type": "agent",
+                  "agentId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+                  "userId": null
+                },
+                "returnAssignee": null,
+                "reviewRequest": {
+                  "instructions": "Check the error messages.\nThen check the tests."
+                },
+                "completedStageIds": [],
+                "lastDecisionId": null,
+                "lastDecisionOutcome": null
+              },
+              "interruptedRunId": null,
+              "requestedByActorType": "user",
+              "requestedByActorId": "user-1"
+            }
+          ]
+        },
+        {
+          "label": "only the instructions change",
+          "args": [
+            {
+              "issueId": "issue-1",
+              "previousState": {
+                "status": "pending",
+                "currentStageId": "11111111-1111-4111-8111-111111111111",
+                "currentStageIndex": 0,
+                "currentStageType": "review",
+                "currentParticipant": {
+                  "type": "agent",
+                  "agentId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+                  "userId": null
+                },
+                "returnAssignee": null,
+                "reviewRequest": {
+                  "instructions": "Check the tests."
+                },
+                "completedStageIds": [],
+                "lastDecisionId": null,
+                "lastDecisionOutcome": null
+              },
+              "nextState": {
+                "status": "pending",
+                "currentStageId": "11111111-1111-4111-8111-111111111111",
+                "currentStageIndex": 0,
+                "currentStageType": "review",
+                "currentParticipant": {
+                  "type": "agent",
+                  "agentId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+                  "userId": null
+                },
+                "returnAssignee": null,
+                "reviewRequest": {
+                  "instructions": "Check the documents."
+                },
+                "completedStageIds": [],
+                "lastDecisionId": null,
+                "lastDecisionOutcome": null
+              },
+              "interruptedRunId": null,
+              "requestedByActorType": "user",
+              "requestedByActorId": "user-1"
+            }
+          ]
+        },
+        {
+          "label": "waiting, but no stage is given",
+          "args": [
+            {
+              "issueId": "issue-1",
+              "previousState": null,
+              "nextState": {
+                "status": "pending",
+                "currentStageId": null,
+                "currentStageIndex": null,
+                "currentStageType": null,
+                "currentParticipant": {
+                  "type": "agent",
+                  "agentId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+                  "userId": null
+                },
+                "returnAssignee": null,
+                "reviewRequest": null,
+                "completedStageIds": [],
+                "lastDecisionId": null,
+                "lastDecisionOutcome": null
+              },
+              "interruptedRunId": null,
+              "requestedByActorType": "agent",
+              "requestedByActorId": "agent-1"
+            }
+          ]
+        },
+        {
+          "label": "changes requested in an approval stage",
+          "args": [
+            {
+              "issueId": "issue-1",
+              "previousState": null,
+              "nextState": {
+                "status": "changes_requested",
+                "currentStageId": "22222222-2222-4222-8222-222222222222",
+                "currentStageIndex": 1,
+                "currentStageType": "approval",
+                "currentParticipant": {
+                  "type": "user",
+                  "agentId": null,
+                  "userId": "user-2"
+                },
+                "returnAssignee": {
+                  "type": "agent",
+                  "agentId": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+                  "userId": null
+                },
+                "reviewRequest": null,
+                "completedStageIds": [
+                  "11111111-1111-4111-8111-111111111111"
+                ],
+                "lastDecisionId": "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee",
+                "lastDecisionOutcome": "changes_requested"
+              },
+              "interruptedRunId": "run-1",
+              "requestedByActorType": "user",
+              "requestedByActorId": "user-2"
+            }
+          ]
+        },
+        {
+          "label": "unknown status",
+          "args": [
+            {
+              "issueId": "issue-1",
+              "previousState": null,
+              "nextState": {
+                "status": "unknown_status",
+                "currentStageId": "11111111-1111-4111-8111-111111111111",
+                "currentStageIndex": 0,
+                "currentStageType": "review",
+                "currentParticipant": {
+                  "type": "agent",
+                  "agentId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+                  "userId": null
+                },
+                "returnAssignee": {
+                  "type": "agent",
+                  "agentId": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+                  "userId": null
+                },
+                "reviewRequest": null,
+                "completedStageIds": [],
+                "lastDecisionId": null,
+                "lastDecisionOutcome": null
+              },
+              "interruptedRunId": null,
+              "requestedByActorType": "user",
+              "requestedByActorId": "user-1"
+            }
+          ]
+        },
+        {
+          "label": "empty issue id",
+          "args": [
+            {
+              "issueId": "",
+              "previousState": null,
+              "nextState": {
+                "status": "pending",
+                "currentStageId": "11111111-1111-4111-8111-111111111111",
+                "currentStageIndex": 0,
+                "currentStageType": "review",
+                "currentParticipant": {
+                  "type": "agent",
+                  "agentId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+                  "userId": null
+                },
+                "returnAssignee": null,
+                "reviewRequest": null,
+                "completedStageIds": [],
+                "lastDecisionId": null,
+                "lastDecisionOutcome": null
+              },
+              "interruptedRunId": null,
+              "requestedByActorType": "user",
+              "requestedByActorId": "user-1"
+            }
+          ]
+        }
+      ],
+      "draw": {
+        "as": "table"
+      }
+    }
+  ]
+}

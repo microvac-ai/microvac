@@ -45,6 +45,16 @@ after      SSSSSSSSSSSSSSSSSSSSSSSSS
 
 The commit title announced this change, so there is no surprise. Both versions were built and run in less than one second.
 
+## State on 2027-01-02
+
+CI compares the business rules on every pull request: the budgets, and the rules that four refactors moved (`tools/evidence/README.md`). The choice comes from a replay of 15 merged commits. The evidence was useful for rules, and not enough for screens and services.
+
+Three parts of the decision are not done:
+
+- A surprise in a risk zone does not wait for a person. It is shown, and does not block.
+- CI publishes the text, not the JSON: nothing reads the JSON yet.
+- Microvac does not display the evidence on the task.
+
 ## Limits
 
 - The replay is easy because both versions export the same pure functions. Services and screens need another way to run the cases. Nobody has measured the CI time for them.
