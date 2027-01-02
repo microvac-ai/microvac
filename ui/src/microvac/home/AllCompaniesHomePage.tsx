@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useQueries, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, CircleDot } from "lucide-react";
 import type { HomeDashboardGroupBy, HomeDashboardResult, HomeDashboardSince } from "@paperclipai/shared";
-import { HOME_DASHBOARD_GROUP_BY_VALUES, HOME_DASHBOARD_SINCE_VALUES } from "@paperclipai/shared";
+import { HOME_DASHBOARD_SINCE_VALUES } from "@paperclipai/shared";
 import { Button } from "@/components/ui/button";
 import { MetricCard } from "@/components/MetricCard";
 import { EmptyState } from "@/components/EmptyState";
@@ -13,7 +13,7 @@ import { homeDashboardApi, homeDashboardQueryKeys } from "./api";
 import { loadHomeDisplayPrefs, loadHomeGroupBy, loadHomeSince, saveHomeDisplayPrefs, saveHomeGroupBy, saveHomeSince } from "./preferences";
 import { HomeDashboardTable } from "./HomeDashboardTable";
 import { HomeDisplayFilterButton } from "./HomeDisplayFilterButton";
-import type { HomeDisplayPrefs } from "./displayPrefs";
+import { resolveHomeGrouping, type HomeDisplayPrefs, type HomeGroupBy, type HomeSubjectsView } from "./displayPrefs";
 import { CompanyChip } from "@/microvac/all-companies/CompanyChip";
 
 /**
@@ -24,12 +24,13 @@ import { CompanyChip } from "@/microvac/all-companies/CompanyChip";
  * block. The visit is recorded per company on leaving, same as the
  * single-company page.
  */
-export function AllCompaniesHomePage() {
+export function AllCompaniesHomePage({ SubjectsView }: { SubjectsView?: HomeSubjectsView }) {
   const { t } = useTranslation();
   const { companies } = useCompany();
   const queryClient = useQueryClient();
   const activeCompanies = companies.filter((company) => company.status !== "archived");
-  const [groupBy, setGroupBy] = useState<HomeDashboardGroupBy>(() => loadHomeGroupBy());
+  const [chosenGroupBy, setGroupBy] = useState<HomeGroupBy>(() => loadHomeGroupBy());
+  const { values: groupByValues, shown: shownGroupBy, table: groupBy } = resolveHomeGrouping(chosenGroupBy, SubjectsView);
   const [since, setSince] = useState<HomeDashboardSince>(() => loadHomeSince());
   const [displayPrefs, setDisplayPrefs] = useState<HomeDisplayPrefs>(() => loadHomeDisplayPrefs());
 
@@ -40,7 +41,8 @@ export function AllCompaniesHomePage() {
     })),
   });
 
-  const groupByLabels: Record<HomeDashboardGroupBy, string> = {
+  const groupByLabels: Record<HomeGroupBy, string> = {
+    subject: t("microvac.home.groupBy.subject"),
     project: t("microvac.home.groupBy.project"),
     agent: t("microvac.home.groupBy.agent"),
     goal: t("microvac.home.groupBy.goal"),
@@ -51,8 +53,9 @@ export function AllCompaniesHomePage() {
     "7d": t("microvac.home.period.d7"),
   };
   const columnHeader = groupByLabels[groupBy];
+  const bySubject = SubjectsView !== undefined && shownGroupBy === "subject";
 
-  const setGroupByAndSave = (value: HomeDashboardGroupBy) => {
+  const setGroupByAndSave = (value: HomeGroupBy) => {
     setGroupBy(value);
     saveHomeGroupBy(value);
   };
@@ -83,13 +86,13 @@ export function AllCompaniesHomePage() {
       <div className="flex flex-wrap items-center gap-4">
         <div className="flex items-center gap-1" role="group" aria-label={t("microvac.home.groupBy.label")}>
           <span className="mr-1 text-xs text-muted-foreground">{t("microvac.home.groupBy.label")}</span>
-          {HOME_DASHBOARD_GROUP_BY_VALUES.map((value) => (
+          {groupByValues.map((value) => (
             <Button
               key={value}
               type="button"
               size="sm"
-              variant={groupBy === value ? "secondary" : "ghost"}
-              aria-pressed={groupBy === value}
+              variant={shownGroupBy === value ? "secondary" : "ghost"}
+              aria-pressed={shownGroupBy === value}
               onClick={() => setGroupByAndSave(value)}
               data-home-group-by={value}
             >
@@ -113,7 +116,7 @@ export function AllCompaniesHomePage() {
             </Button>
           ))}
         </div>
-        <HomeDisplayFilterButton prefs={displayPrefs} onChange={setDisplayPrefsAndSave} />
+        {bySubject ? null : <HomeDisplayFilterButton prefs={displayPrefs} onChange={setDisplayPrefsAndSave} />}
       </div>
 
       {activeCompanies.map((company, index) => {
@@ -126,6 +129,7 @@ export function AllCompaniesHomePage() {
             companyId={company.id}
             companyName={company.name}
             companyChip={<CompanyChip company={company} />}
+            subjects={SubjectsView && bySubject ? <SubjectsView companyId={company.id} companyPrefix={company.issuePrefix} since={data?.sinceFrom} /> : null}
             data={data}
             isPending={query?.isPending ?? true}
             isError={query?.isError ?? false}
@@ -149,6 +153,7 @@ function CompanyHomeBlock({
   companyId,
   companyName,
   companyChip,
+  subjects,
   data,
   isPending,
   isError,
@@ -165,6 +170,8 @@ function CompanyHomeBlock({
   companyId: string;
   companyName: string;
   companyChip: ReactNode;
+  /** The view by subject; it takes the place of the table. */
+  subjects: ReactNode;
   data: HomeDashboardResult | undefined;
   isPending: boolean;
   isError: boolean;
@@ -221,17 +228,19 @@ function CompanyHomeBlock({
         />
       </div>
 
-      <HomeDashboardTable
-        data={data}
-        groupBy={groupBy}
-        isPending={isPending}
-        isError={isError}
-        error={error}
-        onRetry={onRetry}
-        columnHeader={columnHeader}
-        displayPrefs={displayPrefs}
-        starredIds={starredIds}
-      />
+      {subjects && !isError ? subjects : (
+        <HomeDashboardTable
+          data={data}
+          groupBy={groupBy}
+          isPending={isPending}
+          isError={isError}
+          error={error}
+          onRetry={onRetry}
+          columnHeader={columnHeader}
+          displayPrefs={displayPrefs}
+          starredIds={starredIds}
+        />
+      )}
 
       <VisitRecorder companyId={companyId} queryClient={queryClient} />
     </section>

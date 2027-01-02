@@ -94,7 +94,7 @@ describe("subject routes", () => {
       "patch /subjects/:subjectId board",
       "get /overview company",
       "get /subjects/:subjectId/tasks company",
-      "get /task-roots company",
+      "get /task-subjects company",
       "put /tasks/:taskId/result boardOrAgent",
       "get /tasks/:taskId/subject company",
       "put /tasks/:taskId/subject boardOrAgent",
@@ -137,7 +137,7 @@ describe("subject routes", () => {
     const view = await call("get /overview", person, {}, {}, { since: "2027-01-01T00:00:00Z" });
     expect(view.delivered).toMatchObject([{ taskId: ROOT, subjectId: created.id, text: "You can sort the list." }]);
     expect((await call("get /subjects/:subjectId/tasks", person, {}, { subjectId: created.id })).tasks).toMatchObject([{ id: ROOT }]);
-    expect(await call("get /task-roots", person, {}, {}, { taskIds: CHILD })).toEqual({ roots: { [CHILD]: ROOT } });
+    expect(await call("get /task-subjects", person, {}, {}, { taskIds: CHILD })).toEqual({ subjects: { [CHILD]: { id: created.id, title: "First" } } });
   });
 
   it("refuses an unknown goal, subject or task, and an empty change", async () => {

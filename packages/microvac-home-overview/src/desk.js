@@ -109,6 +109,18 @@ export class SubjectDesk {
     return Object.keys(state.links).filter((taskId) => state.links[taskId].subjectId === subjectId);
   }
 
+  /** The subject of each task that has one, from the root of each task. @param {string} companyId @param {Record<string, string>} roots */
+  async subjectsOfTasks(companyId, roots) {
+    const state = subjectsOf(await this.port.read(companyId));
+    /** @type {Record<string, { id: string, title: string }>} */
+    const found = {};
+    for (const [taskId, rootId] of Object.entries(roots)) {
+      const subjectId = state.links[rootId]?.subjectId;
+      if (subjectId) found[taskId] = { id: subjectId, title: needSubject(state, subjectId).title };
+    }
+    return found;
+  }
+
   /** Keeps the latest result of a root task. @param {string} companyId @param {string} rootId @param {string} text @param {Author} by */
   async report(companyId, rootId, text, by) {
     const result = { text, by, at: this.port.now().toISOString() };

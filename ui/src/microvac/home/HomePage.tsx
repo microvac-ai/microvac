@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, CircleDot } from "lucide-react";
-import type { HomeDashboardGroupBy, HomeDashboardSince } from "@paperclipai/shared";
-import { HOME_DASHBOARD_GROUP_BY_VALUES, HOME_DASHBOARD_SINCE_VALUES } from "@paperclipai/shared";
+import type { HomeDashboardSince } from "@paperclipai/shared";
+import { HOME_DASHBOARD_SINCE_VALUES } from "@paperclipai/shared";
 import { Button } from "@/components/ui/button";
 import { MetricCard } from "@/components/MetricCard";
 import { EmptyState } from "@/components/EmptyState";
@@ -13,7 +13,7 @@ import { homeDashboardApi, homeDashboardQueryKeys } from "./api";
 import { loadHomeDisplayPrefs, loadHomeGroupBy, loadHomeSince, saveHomeDisplayPrefs, saveHomeGroupBy, saveHomeSince } from "./preferences";
 import { HomeDashboardTable } from "./HomeDashboardTable";
 import { HomeDisplayFilterButton } from "./HomeDisplayFilterButton";
-import type { HomeDisplayPrefs } from "./displayPrefs";
+import { resolveHomeGrouping, type HomeDisplayPrefs, type HomeGroupBy, type HomeSubjectsView } from "./displayPrefs";
 
 /**
  * MON-1636: the home page (vue macro), replacing the Dashboard as the
@@ -21,11 +21,12 @@ import type { HomeDisplayPrefs } from "./displayPrefs";
  * Reads the aggregation built in MON-1635 (`GET /companies/:id/dashboard`).
  * See `doc/microvac/home-dashboard.md` for the full decision record.
  */
-export function HomePage() {
+export function HomePage({ SubjectsView }: { SubjectsView?: HomeSubjectsView }) {
   const { t } = useTranslation();
-  const { selectedCompanyId } = useCompany();
+  const { selectedCompanyId, selectedCompany } = useCompany();
   const queryClient = useQueryClient();
-  const [groupBy, setGroupBy] = useState<HomeDashboardGroupBy>(() => loadHomeGroupBy());
+  const [chosenGroupBy, setGroupBy] = useState<HomeGroupBy>(() => loadHomeGroupBy());
+  const { values: groupByValues, shown: shownGroupBy, table: groupBy } = resolveHomeGrouping(chosenGroupBy, SubjectsView);
   const [since, setSince] = useState<HomeDashboardSince>(() => loadHomeSince());
   const [quotaDismissed, setQuotaDismissed] = useState(false);
   const [displayPrefs, setDisplayPrefs] = useState<HomeDisplayPrefs>(() => loadHomeDisplayPrefs());
@@ -58,7 +59,8 @@ export function HomePage() {
   const quotaAlert = data?.quotaAlert;
   const showQuotaAlert = !quotaDismissed && quotaAlert?.triggered === true;
 
-  const groupByLabels: Record<HomeDashboardGroupBy, string> = {
+  const groupByLabels: Record<HomeGroupBy, string> = {
+    subject: t("microvac.home.groupBy.subject"),
     project: t("microvac.home.groupBy.project"),
     agent: t("microvac.home.groupBy.agent"),
     goal: t("microvac.home.groupBy.goal"),
@@ -70,10 +72,11 @@ export function HomePage() {
   };
 
   const columnHeader = groupByLabels[groupBy];
+  const bySubject = SubjectsView !== undefined && shownGroupBy === "subject";
 
   const periodLabel = useMemo(() => sinceLabels[since], [since, sinceLabels]);
 
-  const setGroupByAndSave = (value: HomeDashboardGroupBy) => {
+  const setGroupByAndSave = (value: HomeGroupBy) => {
     setGroupBy(value);
     saveHomeGroupBy(value);
   };
@@ -87,6 +90,24 @@ export function HomePage() {
   };
 
   if (!selectedCompanyId) return null;
+
+  const periodButtons = (
+    <div className="ml-auto flex gap-1" role="group" aria-label={t("microvac.home.period.label")}>
+      {HOME_DASHBOARD_SINCE_VALUES.map((value) => (
+        <Button
+          key={value}
+          type="button"
+          size="sm"
+          variant={since === value ? "secondary" : "ghost"}
+          aria-pressed={since === value}
+          onClick={() => setSinceAndSave(value)}
+          data-home-period={value}
+        >
+          {sinceLabels[value]}
+        </Button>
+      ))}
+    </div>
+  );
 
   return (
     <div className="flex flex-col gap-6" data-home-page="">
@@ -127,61 +148,57 @@ export function HomePage() {
             {t("microvac.home.progress.heading")}
           </h2>
           <div className="ml-auto flex items-center gap-1" role="group" aria-label={t("microvac.home.groupBy.label")}>
-            {HOME_DASHBOARD_GROUP_BY_VALUES.map((value) => (
+            {groupByValues.map((value) => (
               <Button
                 key={value}
                 type="button"
                 size="sm"
-                variant={groupBy === value ? "secondary" : "ghost"}
-                aria-pressed={groupBy === value}
+                variant={shownGroupBy === value ? "secondary" : "ghost"}
+                aria-pressed={shownGroupBy === value}
                 onClick={() => setGroupByAndSave(value)}
                 data-home-group-by={value}
               >
                 {groupByLabels[value]}
               </Button>
             ))}
-            <HomeDisplayFilterButton prefs={displayPrefs} onChange={setDisplayPrefsAndSave} />
+            {bySubject ? null : <HomeDisplayFilterButton prefs={displayPrefs} onChange={setDisplayPrefsAndSave} />}
           </div>
         </div>
-        <HomeDashboardTable
-          data={data}
-          groupBy={groupBy}
-          isPending={query.isPending}
-          isError={query.isError}
-          error={query.error}
-          onRetry={() => void query.refetch()}
-          columnHeader={columnHeader}
-          displayPrefs={displayPrefs}
-          starredIds={starredIds}
-        />
+        {SubjectsView && bySubject ? (
+          <>
+            <div className="flex">{periodButtons}</div>
+            {query.isError ? <p role="alert" className="text-sm text-destructive">{query.error.message}</p> : null}
+            <SubjectsView companyId={selectedCompanyId} companyPrefix={selectedCompany?.issuePrefix ?? ""} since={data?.sinceFrom} />
+          </>
+        ) : (
+          <HomeDashboardTable
+            data={data}
+            groupBy={groupBy}
+            isPending={query.isPending}
+            isError={query.isError}
+            error={query.error}
+            onRetry={() => void query.refetch()}
+            columnHeader={columnHeader}
+            displayPrefs={displayPrefs}
+            starredIds={starredIds}
+          />
+        )}
       </section>
 
-      <section className="flex flex-col gap-2" aria-labelledby="home-since-heading">
-        <div className="flex items-center gap-2">
-          <h2 id="home-since-heading" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-            {t("microvac.home.since.heading")}
-            {data ? <span className="ml-2 normal-case text-foreground">{t("microvac.home.since.count", { count: data.closedTasksSince })}</span> : null}
-          </h2>
-          <div className="ml-auto flex gap-1" role="group" aria-label={t("microvac.home.period.label")}>
-            {HOME_DASHBOARD_SINCE_VALUES.map((value) => (
-              <Button
-                key={value}
-                type="button"
-                size="sm"
-                variant={since === value ? "secondary" : "ghost"}
-                aria-pressed={since === value}
-                onClick={() => setSinceAndSave(value)}
-                data-home-period={value}
-              >
-                {sinceLabels[value]}
-              </Button>
-            ))}
+      {bySubject ? null : (
+        <section className="flex flex-col gap-2" aria-labelledby="home-since-heading">
+          <div className="flex items-center gap-2">
+            <h2 id="home-since-heading" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              {t("microvac.home.since.heading")}
+              {data ? <span className="ml-2 normal-case text-foreground">{t("microvac.home.since.count", { count: data.closedTasksSince })}</span> : null}
+            </h2>
+            {periodButtons}
           </div>
-        </div>
-        {!query.isPending && !query.isError && data && data.closedTasksSince === 0 ? (
-          <EmptyState icon={CircleDot} message={t("microvac.home.since.empty", { period: periodLabel.toLowerCase() })} />
-        ) : null}
-      </section>
+          {!query.isPending && !query.isError && data && data.closedTasksSince === 0 ? (
+            <EmptyState icon={CircleDot} message={t("microvac.home.since.empty", { period: periodLabel.toLowerCase() })} />
+          ) : null}
+        </section>
+      )}
     </div>
   );
 }

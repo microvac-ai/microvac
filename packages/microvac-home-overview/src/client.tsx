@@ -1,12 +1,13 @@
 /**
  * Client face of the `home-overview` plugin (MON-1843, ADR 0040): the macro
- * overview home page, wrapped untouched (ADR 0009), and the same page's All
+ * overview home page, which gets the view by subject (ADR 0047), and the same page's All
  * companies block (`home` slot, ADR 0026). Enabled by default; its page
  * slot's fallback (`App.tsx`, `MicrovacCompanyOutlet.tsx`) is the classic
  * Dashboard, so `/home` and `/ALL-COMPANIES/home` stay reachable while the
  * plugin is off. It also shows the subject of a task on the task page (ADR 0048).
  */
 import { upstream } from "@microvac/ui";
+import { SubjectHome } from "./SubjectHome.js";
 import { SubjectPicker, type TaskSlotProps } from "./SubjectPicker.js";
 
 export const name = "@microvac/plugin-home-overview";
@@ -24,7 +25,7 @@ interface PagesContext {
 }
 
 export function apply(ctx: PagesContext) {
-  ctx.pages.provide("home", { id: name, component: upstream.HomePage });
-  ctx.pages.provide("home-all-companies", { id: name, component: upstream.AllCompaniesHomePage });
+  ctx.pages.provide("home", { id: name, component: () => <upstream.HomePage SubjectsView={SubjectHome} /> });
+  ctx.pages.provide("home-all-companies", { id: name, component: () => <upstream.AllCompaniesHomePage SubjectsView={SubjectHome} /> });
   ctx.effect(() => ctx.slots.register({ name: TASK_DETAIL_VIEW_SLOT, id: name }, SubjectPicker), "home-overview: subject of a task");
 }

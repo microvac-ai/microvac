@@ -1,7 +1,7 @@
-import type { HomeDashboardGroupBy, HomeDashboardSince } from "@paperclipai/shared";
-import { HOME_DASHBOARD_GROUP_BY_VALUES, HOME_DASHBOARD_SINCE_VALUES } from "@paperclipai/shared";
-import type { HomeDisplayPrefs } from "./displayPrefs";
-import { DEFAULT_HOME_DISPLAY_PREFS, HOME_DISPLAY_SORT_VALUES } from "./displayPrefs";
+import type { HomeDashboardSince } from "@paperclipai/shared";
+import { HOME_DASHBOARD_SINCE_VALUES } from "@paperclipai/shared";
+import type { HomeDisplayPrefs, HomeGroupBy } from "./displayPrefs";
+import { DEFAULT_HOME_DISPLAY_PREFS, HOME_DISPLAY_SORT_VALUES, HOME_GROUP_BY_VALUES } from "./displayPrefs";
 
 /**
  * MON-1636: the home page's Grouping and Period selectors, persisted per
@@ -12,7 +12,7 @@ import { DEFAULT_HOME_DISPLAY_PREFS, HOME_DISPLAY_SORT_VALUES } from "./displayP
 const GROUP_BY_STORAGE_KEY = "microvac.home.groupBy";
 const SINCE_STORAGE_KEY = "microvac.home.since";
 
-const DEFAULT_GROUP_BY: HomeDashboardGroupBy = "project";
+const DEFAULT_GROUP_BY: HomeGroupBy = "subject";
 const DEFAULT_SINCE: HomeDashboardSince = "last_visit";
 
 function readStorage(key: string): string | null {
@@ -31,14 +31,14 @@ function writeStorage(key: string, value: string): void {
   }
 }
 
-export function loadHomeGroupBy(): HomeDashboardGroupBy {
+export function loadHomeGroupBy(): HomeGroupBy {
   const stored = readStorage(GROUP_BY_STORAGE_KEY);
-  return (HOME_DASHBOARD_GROUP_BY_VALUES as readonly string[]).includes(stored ?? "")
-    ? (stored as HomeDashboardGroupBy)
+  return (HOME_GROUP_BY_VALUES as readonly string[]).includes(stored ?? "")
+    ? (stored as HomeGroupBy)
     : DEFAULT_GROUP_BY;
 }
 
-export function saveHomeGroupBy(value: HomeDashboardGroupBy): void {
+export function saveHomeGroupBy(value: HomeGroupBy): void {
   writeStorage(GROUP_BY_STORAGE_KEY, value);
 }
 

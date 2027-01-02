@@ -27,6 +27,7 @@
       },
       "groupBy": {
         "label": "Découpage",
+        "subject": "Sujet",
         "project": "Projet",
         "agent": "Agent",
         "goal": "Objectif"

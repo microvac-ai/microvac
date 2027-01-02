@@ -1,3 +1,5 @@
+import type { ComponentType } from "react";
+import { HOME_DASHBOARD_GROUP_BY_VALUES, type HomeDashboardGroupBy } from "@paperclipai/shared";
 import type { HomeDashboardRow } from "@paperclipai/shared";
 
 /**
@@ -46,4 +48,16 @@ export function applyHomeDisplayPrefs<Row extends HomeDashboardRow>(
     }
     return a.name.localeCompare(b.name);
   });
+}
+
+/** ADR 0047: "subject" is the default grouping; the plugin that owns subjects draws it. */
+export const HOME_GROUP_BY_VALUES = ["subject", ...HOME_DASHBOARD_GROUP_BY_VALUES] as const;
+export type HomeGroupBy = (typeof HOME_GROUP_BY_VALUES)[number];
+
+export type HomeSubjectsView = ComponentType<{ companyId: string; companyPrefix: string; since?: string }>;
+
+/** The groupings a page offers, the one it shows, and the one it asks the home aggregation for. */
+export function resolveHomeGrouping(chosen: HomeGroupBy, SubjectsView: HomeSubjectsView | undefined) {
+  const table: HomeDashboardGroupBy = chosen === "subject" ? "project" : chosen;
+  return SubjectsView ? { values: HOME_GROUP_BY_VALUES, shown: chosen, table } : { values: HOME_DASHBOARD_GROUP_BY_VALUES, shown: table, table };
 }

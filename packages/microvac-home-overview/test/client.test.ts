@@ -41,18 +41,24 @@ const ui = {
   i18n: { register: () => {}, useTranslation: () => ({ t: (key: string) => key }) },
 };
 
+/** The host page an occupant draws, and the kind of view by subject it gives to that page. */
+function draws({ component }: Occupant) {
+  const { type, props } = (component as () => Element)();
+  return [type, typeof props.SubjectsView];
+}
+
 describe("home-overview client face", () => {
   it("is the build of src/client.tsx (run `pnpm --filter @microvac/plugin-home-overview build:client`)", async () => {
     const { code } = await buildClientPlugin({ packageDir, write: false });
     expect(built).toBe(code);
   });
 
-  it("registers once, needing only Microvac UI 1.11+ from the page", () => {
+  it("registers once, needing only Microvac UI 1.14+ from the page", () => {
     let range: unknown;
     const { face, ids, required } = load({ ...ui, requireVersion: (wanted: string) => void (range = wanted) });
     expect(ids).toEqual(["@microvac/plugin-home-overview"]);
     expect(new Set(required)).toEqual(new Set(["@microvac/ui", "react/jsx-runtime"]));
-    expect(range).toBe("^1.11.0");
+    expect(range).toBe("^1.14.0");
     expect(face.name).toBe("@microvac/plugin-home-overview");
     expect([...face.inject]).toEqual(["pages", "slots"]);
   });
@@ -68,10 +74,10 @@ describe("home-overview client face", () => {
     const [[homeSlot, homeOccupant], [allSlot, allOccupant]] = provided as [[string, Occupant], [string, Occupant]];
     expect(homeSlot).toBe("home");
     expect(homeOccupant.id).toBe("@microvac/plugin-home-overview");
-    expect(homeOccupant.component).toBe(HomePage);
+    expect(draws(homeOccupant)).toEqual([HomePage, "function"]);
     expect("navigation" in homeOccupant).toBe(false);
     expect(allSlot).toBe("home-all-companies");
-    expect(allOccupant.component).toBe(AllCompaniesHomePage);
+    expect(draws(allOccupant)).toEqual([AllCompaniesHomePage, "function"]);
   });
 });
 

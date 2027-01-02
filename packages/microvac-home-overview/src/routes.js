@@ -88,9 +88,9 @@ export function subjectRoutes(desk) {
     },
     {
       method: "get",
-      path: "/task-roots",
+      path: "/task-subjects",
       access: "company",
-      run: async ({ query, tasks }) => ({ roots: await tasks.rootsOf(taskIdsSchema.parse(query).taskIds) }),
+      run: async ({ companyId, query, tasks }) => ({ subjects: await desk.subjectsOfTasks(companyId, await tasks.rootsOf(taskIdsSchema.parse(query).taskIds)) }),
     },
     {
       method: "put",
