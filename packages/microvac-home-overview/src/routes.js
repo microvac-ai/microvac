@@ -17,12 +17,18 @@ const editSchema = z
   .refine((changes) => Object.keys(changes).length > 0, "Give at least one change");
 const attachSchema = z.object({ subjectId: z.string().uuid().nullable() }).strict();
 const taskIdSchema = z.string().uuid();
+const resultSchema = z.object({ text: z.string().trim().min(1).max(400) }).strict();
+const overviewSchema = z.object({ since: z.string().datetime({ offset: true }) });
+/** One page of cards: the client asks again for more. */
+const taskIdsSchema = z.object({ taskIds: z.string().transform((ids) => ids.split(",")).pipe(z.array(taskIdSchema).max(100)) });
 
 /**
+ * @typedef {import("./domain/subjects.js").Task} Task
  * @typedef {{
- *   companyId: string, params: Record<string, string>, body: unknown,
+ *   companyId: string, params: Record<string, string>, query: unknown, body: unknown,
  *   actor: { type: "agent", agentId: string } | { type: "board", userId: string },
- *   tasks: { rootOf(taskId: string): Promise<string | null>, readable(taskIds: string[]): Promise<string[]> },
+ *   tasks: { rootOf(taskId: string): Promise<string | null>,  readable(taskIds: string[]): Promise<string[]>,
+ *     roots(wanted: { since: Date, ids: string[] }): Promise<Task[]>, trees(rootIds: string[]): Promise<(Task & { parentId: string | null })[]>, rootsOf(taskIds: string[]): Promise<Record<string, string>> },
  *   log(action: string, entry: { entityType?: string, entityId?: string, details?: Record<string, unknown> }): Promise<void>,
  * }} RouteRequest
  * @typedef {{ method: "get" | "post" | "put" | "patch", path: string, access: "company" | "boardOrAgent" | "board", run(request: RouteRequest): Promise<unknown> }} Route
@@ -63,6 +69,39 @@ export function subjectRoutes(desk) {
         const subject = await desk.edit(companyId, params.subjectId, changes);
         await log("subject_updated", { details: { subjectId: subject.id, state: subject.state, goalId: subject.goalId, changed: Object.keys(changes) } });
         return subject;
+      },
+    },
+    {
+      method: "get",
+      path: "/overview",
+      access: "company",
+      run({ companyId, query, tasks }) {
+        const since = new Date(overviewSchema.parse(query).since);
+        return desk.overview(companyId, since.toISOString(), (ids) => tasks.roots({ since, ids }));
+      },
+    },
+    {
+      method: "get",
+      path: "/subjects/:subjectId/tasks",
+      access: "company",
+      run: async ({ companyId, params, tasks }) => ({ tasks: await tasks.trees(await desk.rootsOf(companyId, params.subjectId)) }),
+    },
+    {
+      method: "get",
+      path: "/task-roots",
+      access: "company",
+      run: async ({ query, tasks }) => ({ roots: await tasks.rootsOf(taskIdsSchema.parse(query).taskIds) }),
+    },
+    {
+      method: "put",
+      path: "/tasks/:taskId/result",
+      access: "boardOrAgent",
+      async run({ companyId, params, body, actor, tasks, log }) {
+        const { text } = resultSchema.parse(body);
+        const rootId = await needRoot(tasks, params.taskId);
+        const result = await desk.report(companyId, rootId, text, actor.type === "agent" ? "agent" : "person");
+        await log("result_reported", { entityType: "issue", entityId: rootId });
+        return result;
       },
     },
     {

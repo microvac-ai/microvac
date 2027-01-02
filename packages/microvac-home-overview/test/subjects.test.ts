@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { SubjectDesk, type SubjectPort } from "../src/desk.js";
-import { decideAttachment, visibleSubjects, type Link, type Subject } from "../src/domain/subjects.js";
+import { decideAttachment, overview, visibleSubjects, type Link, type Subject, type Task } from "../src/domain/subjects.js";
 import { subjectRoutes } from "../src/routes.js";
 
 const ROOT = "5f0c1d6e-0000-4000-8000-000000000001";
@@ -30,8 +30,25 @@ describe("decideAttachment", () => {
 });
 
 it("hides a subject when the reader can read none of its tasks", () => {
-  const state = { subjects: { a: subject("a"), b: subject("b"), c: subject("c") }, links: { r1: link("a", "agent"), r2: link("b", "agent") } };
+  const state = { subjects: { a: subject("a"), b: subject("b"), c: subject("c") }, links: { r1: link("a", "agent"), r2: link("b", "agent") }, results: {} };
   expect(visibleSubjects(state, new Set(["r1"])).map(({ id }) => id)).toEqual(["a", "c"]);
+});
+
+it("shows the results since the last visit, the open work of each subject, and what is not sorted", () => {
+  const task = (id: string, status = "todo", originKind = "manual"): Task => ({ id, identifier: null, title: id, status, originKind });
+  const result = (day: string) => ({ text: `done on ${day}`, by: "agent" as const, at: `2027-01-${day}T10:00:00.000Z` });
+  const state = {
+    subjects: { a: subject("a"), b: subject("b", "set_aside"), c: subject("c", "closed") },
+    links: { r1: link("a", "agent"), r2: link("a", "agent"), r3: link("c", "agent"), none: link(null, "person") },
+    results: { r1: result("01"), r2: result("03"), hidden: result("04") },
+  };
+  const roots = [task("r1"), task("r2", "done"), task("r3"), task("none"), task("new"), task("old", "done"), task("routine", "done", "routine_execution")];
+  const view = overview(state, roots, "2027-01-02T00:00:00.000Z");
+
+  expect(view.delivered.map(({ taskId, subjectId }) => [taskId, subjectId])).toEqual([["r2", "a"]]);
+  expect(view.subjects.map(({ id, openTasks, latest }) => [id, openTasks, latest?.taskId])).toEqual([["a", 1, "r2"], ["b", 0, undefined]]);
+  expect(view.unsorted.map(({ id }) => id)).toEqual(["none", "new"]);
+  expect(view.automatic.map(({ id }) => id)).toEqual(["routine"]);
 });
 
 function setup() {
@@ -49,13 +66,21 @@ function setup() {
   const desk = new SubjectDesk(port);
   const routes = subjectRoutes(desk);
   const logged: string[] = [];
-  const call = (key: string, actor: typeof agent | typeof person, body: unknown = {}, params: Record<string, string> = {}) =>
+  const rootTask = (id: string): Task => ({ id, identifier: null, title: "Root", status: "todo", originKind: "manual" });
+  const call = (key: string, actor: typeof agent | typeof person, body: unknown = {}, params: Record<string, string> = {}, query: unknown = {}) =>
     routes.find((route) => `${route.method} ${route.path}` === key)!.run({
       companyId: "c1",
       actor,
       body,
       params,
-      tasks: { rootOf: async (id) => (id === ROOT || id === CHILD ? ROOT : null), readable: async (taskIds) => taskIds },
+      query,
+      tasks: {
+        rootOf: async (id) => (id === ROOT || id === CHILD ? ROOT : null),
+        readable: async (taskIds) => taskIds,
+        roots: async ({ ids: wanted }) => wanted.map(rootTask),
+        trees: async (rootIds) => rootIds.map((id) => ({ ...rootTask(id), parentId: null })),
+        rootsOf: async (taskIds) => Object.fromEntries(taskIds.map((id) => [id, ROOT])),
+      },
       log: async (action) => void logged.push(action),
     }) as Promise<any>;
   return { call, comments, desk, logged, routes };
@@ -67,6 +92,10 @@ describe("subject routes", () => {
       "get /subjects company",
       "post /subjects boardOrAgent",
       "patch /subjects/:subjectId board",
+      "get /overview company",
+      "get /subjects/:subjectId/tasks company",
+      "get /task-roots company",
+      "put /tasks/:taskId/result boardOrAgent",
       "get /tasks/:taskId/subject company",
       "put /tasks/:taskId/subject boardOrAgent",
     ]);
@@ -93,8 +122,22 @@ describe("subject routes", () => {
     expect(await desk.wakeSection(wake)).toContain("microvac subject attach");
     expect(await desk.wakeSection({ ...wake, root: { id: ROOT, originKind: "routine_execution" } })).toBeNull();
     await call("put /tasks/:taskId/subject", person, { subjectId: null }, { taskId: ROOT });
-    expect(await desk.wakeSection(wake)).toBeNull();
+    const later = await desk.wakeSection(wake);
+    expect(later).toContain("microvac subject result");
+    expect(later).not.toContain("microvac subject attach");
     expect(await call("get /tasks/:taskId/subject", agent, {}, { taskId: CHILD })).toEqual({ taskId: ROOT, subject: null, by: "person" });
+  });
+
+  it("keeps the result of a child on its root, and shows it on the home page", async () => {
+    const { call, logged } = setup();
+    const created = await call("post /subjects", agent, { title: "First" });
+    await call("put /tasks/:taskId/subject", agent, { subjectId: created.id }, { taskId: ROOT });
+    await call("put /tasks/:taskId/result", agent, { text: "You can sort the list." }, { taskId: CHILD });
+    expect(logged.at(-1)).toBe("result_reported");
+    const view = await call("get /overview", person, {}, {}, { since: "2027-01-01T00:00:00Z" });
+    expect(view.delivered).toMatchObject([{ taskId: ROOT, subjectId: created.id, text: "You can sort the list." }]);
+    expect((await call("get /subjects/:subjectId/tasks", person, {}, { subjectId: created.id })).tasks).toMatchObject([{ id: ROOT }]);
+    expect(await call("get /task-roots", person, {}, {}, { taskIds: CHILD })).toEqual({ roots: { [CHILD]: ROOT } });
   });
 
   it("refuses an unknown goal, subject or task, and an empty change", async () => {

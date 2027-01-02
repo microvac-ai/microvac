@@ -15,7 +15,7 @@
  *   now(): Date,
  * }} SubjectPort
  */
-import { decideAttachment, needsSubject, visibleSubjects } from "./domain/subjects.js";
+import { decideAttachment, isRequest, needsSubject, overview, visibleSubjects } from "./domain/subjects.js";
 
 export class SubjectError extends Error {
   /** @param {number} status @param {string} code @param {string} message */
@@ -41,9 +41,13 @@ This task has no subject yet. A subject is a piece of work that a person can acc
 
 Microvac says your choice on the task. If the answer is \`person_chose\`, a person already chose: keep that choice.`;
 
+const RESULT_INSTRUCTION = `## Result for the home page
+
+When this work gives something that a person can use or know, say it: \`microvac subject result <task> --text "..."\`. Write one or two short sentences in the language of the task. Say what changed for the person. Do not name commits, pull requests, files or tests. Do not report a step that changes nothing for the person.`;
+
 /** @param {Record<string, unknown> | null} state @returns {Subjects} */
 function subjectsOf(state) {
-  return { subjects: {}, links: {}, ...state };
+  return { subjects: {}, links: {}, results: {}, ...state };
 }
 
 /** @param {Subjects} state @param {string} id @returns {Subject} */
@@ -84,7 +88,32 @@ export class SubjectDesk {
   /** @param {{ companyId: string, root: { id: string, originKind: string } }} wake */
   async wakeSection({ companyId, root }) {
     const state = subjectsOf(await this.port.read(companyId));
-    return needsSubject(state.links[root.id], root.originKind) ? ATTACH_INSTRUCTION : null;
+    if (!isRequest(root.originKind)) return null;
+    return needsSubject(state.links[root.id], root.originKind) ? `${ATTACH_INSTRUCTION}\n\n${RESULT_INSTRUCTION}` : RESULT_INSTRUCTION;
+  }
+
+  /**
+   * What the home page shows since the last visit.
+   * @param {string} companyId @param {string} since
+   * @param {(ids: string[]) => Promise<import("./domain/subjects.js").Task[]>} roots reads the root tasks the caller can read
+   */
+  async overview(companyId, since, roots) {
+    const state = subjectsOf(await this.port.read(companyId));
+    return overview(state, await roots([...new Set([...Object.keys(state.links), ...Object.keys(state.results)])]), since);
+  }
+
+  /** The root tasks of a subject. @param {string} companyId @param {string} subjectId */
+  async rootsOf(companyId, subjectId) {
+    const state = subjectsOf(await this.port.read(companyId));
+    needSubject(state, subjectId);
+    return Object.keys(state.links).filter((taskId) => state.links[taskId].subjectId === subjectId);
+  }
+
+  /** Keeps the latest result of a root task. @param {string} companyId @param {string} rootId @param {string} text @param {Author} by */
+  async report(companyId, rootId, text, by) {
+    const result = { text, by, at: this.port.now().toISOString() };
+    await this.change(companyId, (state) => ({ ...state, results: { ...state.results, [rootId]: result } }));
+    return { taskId: rootId, ...result };
   }
 
   /** Says on the task which subject an agent chose, so that a person can correct it. @param {string} companyId @param {string} rootId @param {Subject | null} subject */

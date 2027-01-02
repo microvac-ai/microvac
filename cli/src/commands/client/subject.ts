@@ -72,6 +72,24 @@ export function registerSubjectCommands(program: Command): void {
 
   addCommonClientOptions(
     subject
+      .command("result")
+      .description("Say what a task delivered, in one or two sentences for the home page")
+      .argument("<task>", "Task ID or identifier")
+      .requiredOption("--text <text>", "What changed for the person, in the language of the task")
+      .action(async (task: string, opts: BaseClientOptions & { text: string }) => {
+        try {
+          const ctx = resolveCommandContext(opts);
+          const issue = await ctx.api.get<{ id: string; companyId: string }>(apiPath`/api/issues/${task}`);
+          const result = await ctx.api.put(apiPath`/api/companies/${issue?.companyId}/home-overview/tasks/${issue?.id}/result`, { text: opts.text });
+          printOutput(result, { json: ctx.json });
+        } catch (err) {
+          handleCommandError(err);
+        }
+      }),
+  );
+
+  addCommonClientOptions(
+    subject
       .command("attach")
       .description("Attach the root of a task to a subject")
       .argument("<task>", "Task ID or identifier")

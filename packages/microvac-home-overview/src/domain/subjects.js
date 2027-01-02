@@ -6,7 +6,10 @@
  * @typedef {{ id: string, title: string, goalId: string | null, state: SubjectState, createdAt: string }} Subject
  * @typedef {"agent" | "person"} Author
  * @typedef {{ subjectId: string | null, by: Author, at: string }} Link A null subject is a choice: "no subject".
- * @typedef {{ subjects: Record<string, Subject>, links: Record<string, Link> }} Subjects Links are keyed by root task.
+ * @typedef {{ text: string, by: Author, at: string }} Result What a task delivered, in one sentence for a person.
+ * @typedef {{ subjects: Record<string, Subject>, links: Record<string, Link>, results: Record<string, Result> }} Subjects Links and results are keyed by root task.
+ * @typedef {{ id: string, identifier: string | null, title: string, status: string, originKind: string }} Task
+ * @typedef {Result & { taskId: string, subjectId: string | null }} Delivery
  * @typedef {"attach" | "unchanged" | "person_chose" | "subject_closed"} Attachment
  */
 
@@ -52,5 +55,39 @@ export function visibleSubjects(state, readableRoots) {
  * @param {string} originKind
  */
 export function needsSubject(link, originKind) {
-  return link === undefined && originKind === "manual";
+  return link === undefined && isRequest(originKind);
+}
+
+/** True for a task that a person or an agent asked for, not a routine or an automatic recovery. @param {string} originKind */
+export function isRequest(originKind) {
+  return originKind === "manual";
+}
+
+/**
+ * What the home page shows, from the root tasks that the reader can read.
+ * @param {Subjects} state
+ * @param {Task[]} roots
+ * @param {string} since ISO date of the last visit
+ */
+export function overview(state, roots, since) {
+  const byId = new Map(roots.map((task) => [task.id, task]));
+  /** @type {Delivery[]} */
+  const deliveries = Object.entries(state.results)
+    .filter(([taskId]) => byId.has(taskId))
+    .map(([taskId, result]) => ({ ...result, taskId, subjectId: state.links[taskId]?.subjectId ?? null }))
+    .sort((a, b) => b.at.localeCompare(a.at));
+  const isOpen = (/** @type {Task} */ { status }) => status !== "done" && status !== "cancelled";
+  const open = roots.filter(isOpen);
+  return {
+    delivered: deliveries.filter(({ at }) => at >= since),
+    subjects: visibleSubjects(state, new Set(byId.keys()))
+      .filter(({ state: subjectState }) => subjectState !== "closed")
+      .map((subject) => ({
+        ...subject,
+        openTasks: open.filter(({ id }) => state.links[id]?.subjectId === subject.id).length,
+        latest: deliveries.find(({ subjectId }) => subjectId === subject.id) ?? null,
+      })),
+    unsorted: open.filter(({ id, originKind }) => isRequest(originKind) && !state.links[id]?.subjectId),
+    automatic: roots.filter(({ id, originKind }) => !isRequest(originKind) && !state.links[id]?.subjectId),
+  };
 }

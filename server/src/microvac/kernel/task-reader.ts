@@ -1,4 +1,4 @@
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, isNull, notInArray, or, sql, type SQL } from "drizzle-orm";
 import { issues, type Db } from "@paperclipai/db";
 import { issueReadSqlCondition, type AuthorizationActor } from "../../services/authorization.js";
 
@@ -22,6 +22,16 @@ export async function findRoot(db: Db, companyId: string, taskId: string): Promi
   return root ? { id: root.id, originKind: root.origin_kind } : null;
 }
 
+const TASK_COLUMNS = {
+  id: issues.id,
+  parentId: issues.parentId,
+  identifier: issues.identifier,
+  title: issues.title,
+  status: issues.status,
+  originKind: issues.originKind,
+  updatedAt: issues.updatedAt,
+};
+
 /** The tasks of one company, limited to what the caller of a plugin route can read (ADR 0048). */
 export function taskReader(db: Db, companyId: string, actor: AuthorizationActor) {
   /** Keeps the tasks the caller can read. */
@@ -34,8 +44,48 @@ export function taskReader(db: Db, companyId: string, actor: AuthorizationActor)
     return rows.map(({ id }) => id);
   }
 
+  /** Tasks on the board that the caller can read and that match `condition`. */
+  async function onBoard(condition: SQL | undefined) {
+    return db
+      .select(TASK_COLUMNS)
+      .from(issues)
+      .where(and(eq(issues.companyId, companyId), eq(issues.scope, "board"), isNull(issues.hiddenAt), condition, await issueReadSqlCondition(db, actor)));
+  }
+
   return {
     readable,
+    /** Root tasks: those still open, those that changed since `since`, and those in `ids`. */
+    roots({ since, ids }: { since: Date; ids: string[] }) {
+      const wanted = [notInArray(issues.status, ["done", "cancelled"]), gte(issues.updatedAt, since)];
+      if (ids.length > 0) wanted.push(inArray(issues.id, ids));
+      return onBoard(and(isNull(issues.parentId), or(...wanted)));
+    },
+    /** The given root tasks and every task below them. */
+    async trees(rootIds: string[]) {
+      if (rootIds.length === 0) return [];
+      const tree = sql`(
+        with recursive tree as (
+          select id from issues where company_id = ${companyId} and ${inArray(sql`id`, rootIds)}
+          union
+          select child.id from issues child join tree on child.parent_id = tree.id where child.company_id = ${companyId}
+        )
+        select id from tree)`;
+      return onBoard(sql`${issues.id} in ${tree}`);
+    },
+    /** The root of each task that the caller can read, keyed by task. */
+    async rootsOf(taskIds: string[]): Promise<Record<string, string>> {
+      const ids = await readable(taskIds);
+      if (ids.length === 0) return {};
+      const rows = await db.execute<{ task_id: string; id: string }>(sql`
+        with recursive line as (
+          select id as task_id, id, parent_id from issues where company_id = ${companyId} and ${inArray(sql`id`, ids)}
+          union
+          select line.task_id, parent.id, parent.parent_id from issues parent join line on parent.id = line.parent_id
+          where parent.company_id = ${companyId}
+        )
+        select task_id, id from line where parent_id is null`);
+      return Object.fromEntries(Array.from(rows, (row) => [row.task_id, row.id]));
+    },
     /** The root of a task: the task itself when it has no parent. Null when the caller cannot read the task. */
     async rootOf(taskId: string): Promise<string | null> {
       if ((await readable([taskId])).length === 0) return null;

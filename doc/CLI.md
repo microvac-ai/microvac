@@ -570,6 +570,7 @@ A subject is one line of the home page. The `home-overview` plugin serves these 
 npx paperclipai subject list --company-id <company-id>
 npx paperclipai subject create --company-id <company-id> --title "New home page" [--goal-id <goal-id>]
 npx paperclipai subject attach <task-id-or-identifier> <subject-id|none>
+npx paperclipai subject result <task-id-or-identifier> --text "You can now sort the list by date."
 ```
 
 ## Agent Commands
