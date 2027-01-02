@@ -206,7 +206,10 @@ export function PublicationsCalendar({ publications, busy, onSchedule }: Publica
 
   return (
     <div className="flex h-full flex-col gap-3" data-testid="publications-calendar">
-      <div className="flex items-center justify-between gap-2">
+      {/* flex-wrap: "Previous month"/"Next month" + the month label can exceed
+          320px combined (MON-2211-5); wrapping keeps the row inside the page
+          instead of forcing a horizontal scrollbar. */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <Button size="sm" variant="outline" onClick={() => setMonthCursor(new Date(year, month - 1, 1))}>
           {T("pages.Publications.previousMonth")}
         </Button>
