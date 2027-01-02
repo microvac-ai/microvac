@@ -1,0 +1,20 @@
+# Test files that read the source files as text, one path per line (blank lines and
+# lines starting with # are ignored). They import none of the files they check, so
+# the import rule of scripts/microvac/ci-tests.mjs cannot select them: a pull
+# request that changes a file below a src/ folder always runs them. Add a test here
+# when it walks a source folder that is not its own.
+
+server/src/__tests__/authz-existence-oracle-guard.test.ts
+server/src/__tests__/cli-invocation-safety.test.ts
+server/src/__tests__/crash-point-call-sites.test.ts
+server/src/__tests__/issue-existing-branch-validation-status.test.ts
+server/src/__tests__/native-terminal-state-readers.test.ts
+server/src/__tests__/openapi-routes.test.ts
+server/src/__tests__/test-database-session-settings.test.ts
+server/src/google-workspace-rest-tools/boundary.test.ts
+server/src/microvac/pr-ci-monitor/agent-ci-guard.test.ts
+server/src/services/heartbeat/core-no-plugin-imports.test.ts
+ui/src/i18n/locale-usage.test.ts
+ui/src/lib/analytics/product-analytics-events.test.ts
+ui/src/lib/analytics/replay-masking.test.tsx
+ui/src/lib/clipboard-usage.test.ts

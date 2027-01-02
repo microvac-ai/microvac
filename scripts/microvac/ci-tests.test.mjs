@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 
 import { validateSelection } from "../ci/test-selection-manifest.mjs";
 import {
@@ -14,6 +16,7 @@ import {
   runnerEnv,
   scaleByLane,
   selectDirectTests,
+  sourceScanTests,
 } from "./ci-tests.mjs";
 
 test("runs the upstream runner on the planned files with one retry unless configured", () => {
@@ -135,6 +138,22 @@ test("selects changed tests and tests that directly import a changed file, not t
     resolvedImportsOf: (file) => imports.get(file),
   });
   assert.deepEqual(selected, ["server/src/__tests__/changed.test.ts", "server/src/__tests__/direct.test.ts"]);
+});
+
+test("a source change also selects the tests that read the source files as text", () => {
+  const listed = ["ui/src/lib/clipboard-usage.test.ts"];
+  const tests = ["ui/src/lib/clipboard-usage.test.ts", "ui/src/other.test.tsx"];
+  assert.deepEqual(sourceScanTests({ listed, tests, changed: ["ui/src/pages/Planning.manualPublication.tsx"] }), listed);
+  assert.deepEqual(sourceScanTests({ listed, tests, changed: ["packages/microvac-home-overview/src/desk.js"] }), listed);
+  assert.deepEqual(sourceScanTests({ listed, tests, changed: ["docs/microvac/GLOSSARY.md"] }), []);
+  assert.throws(() => sourceScanTests({ listed: ["ui/src/gone.test.ts"], tests, changed: ["ui/src/a.ts"] }), /ui\/src\/gone\.test\.ts/);
+});
+
+test("every listed source scan test exists", () => {
+  const root = fileURLToPath(new URL("../../", import.meta.url));
+  const listed = parseExclusions(readFileSync(new URL("./ci-source-scan-tests.txt", import.meta.url), "utf8"));
+  assert.ok(listed.length > 0);
+  assert.deepEqual(listed.filter((file) => !existsSync(root + file)), []);
 });
 
 const owners = {

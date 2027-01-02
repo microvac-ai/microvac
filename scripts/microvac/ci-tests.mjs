@@ -8,8 +8,9 @@
 // Selection depends on the event:
 // - push (rc/main): the whole suite.
 // - pull_request: the test files the diff changes plus the tests that import a
-//   changed file directly (one level, not the transitive closure). A change to a
-//   config, manifest, lockfile, workflow or to this pipeline selects the whole suite.
+//   changed file directly (one level, not the transitive closure). A change below a
+//   src/ folder adds the tests of ci-source-scan-tests.txt. A change to a config,
+//   manifest, lockfile, workflow or to this pipeline selects the whole suite.
 // scripts/microvac/ci-test-exclusions.txt applies in every case.
 //
 // Execution reuses the upstream runner (scripts/run-vitest-stable.mjs) in its
@@ -223,6 +224,15 @@ export function selectDirectTests({ tests, changed, resolvedImportsOf }) {
   return tests
     .filter((file) => changedSet.has(file) || (resolvedImportsOf(file) ?? []).some((target) => changedSet.has(target)))
     .sort();
+}
+
+// The listed tests read source files as text, so no import leads to them. A listed
+// file that is not a test of the suite is an error: it would never run again.
+export function sourceScanTests({ listed, tests, changed }) {
+  const known = new Set(tests);
+  const missing = listed.filter((file) => !known.has(file));
+  if (missing.length > 0) throw new Error(`ci-source-scan-tests.txt lists unknown tests: ${missing.join(", ")}`);
+  return changed.some((file) => file.split("/").includes("src")) ? [...listed] : [];
 }
 
 export function laneOf({ project, file }, owners) {
@@ -460,8 +470,13 @@ async function selectPullRequestTests(inventory, base) {
     const context = { files, packages, aliases: inventory.aliases.get(projectOf.get(file)) ?? [] };
     return imports.map((specifier) => resolveImport(specifier, file, context)).filter(Boolean);
   };
-  const selected = new Set(selectDirectTests({ tests: [...projectOf.keys()], changed, resolvedImportsOf }));
-  return { full: false, reason: "tests changed by or directly importing the diff", changed, selected };
+  const tests = [...projectOf.keys()];
+  const listed = parseExclusions(readFileSync(path.join(repoRoot, "scripts/microvac/ci-source-scan-tests.txt"), "utf8"));
+  const selected = new Set([
+    ...selectDirectTests({ tests, changed, resolvedImportsOf }),
+    ...sourceScanTests({ listed, tests, changed }),
+  ]);
+  return { full: false, reason: "tests changed by or directly importing the diff, and source scans", changed, selected };
 }
 
 async function buildPlan(options) {
