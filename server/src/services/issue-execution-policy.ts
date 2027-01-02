@@ -1127,6 +1127,18 @@ function applyIssueExecutionStageTransition(input: TransitionInput): TransitionR
   };
 }
 
+// MON-2243: a new monitor kind always starts at zero attempts; never
+// inherit attemptCount from a different kind's exhausted monitor.
+function resetAttemptCountOnMonitorKindChange(
+  currentMonitorState: IssueExecutionMonitorState | null,
+  nextKind: string | null | undefined,
+) {
+  const monitorKindChanged = currentMonitorState?.kind != null && currentMonitorState.kind !== nextKind;
+  return monitorKindChanged && currentMonitorState
+    ? { ...currentMonitorState, attemptCount: 0 }
+    : currentMonitorState;
+}
+
 function applyMonitorTransition(input: TransitionInput, stagePatch: Record<string, unknown>) {
   const patch: Record<string, unknown> = {};
   const previousPolicy = input.previousPolicy ?? normalizeStoredIssueExecutionPolicy(input.issue.executionPolicy ?? null);
@@ -1169,9 +1181,10 @@ function applyMonitorTransition(input: TransitionInput, stagePatch: Record<strin
         clearedAt: new Date(),
       });
     } else {
+      const effectiveMonitorState = resetAttemptCountOnMonitorKindChange(currentMonitorState, input.policy.monitor.kind);
       const exhaustedReason = exhaustedMonitorClearReason({
         monitor: input.policy.monitor,
-        attemptCount: currentMonitorState?.attemptCount ?? 0,
+        attemptCount: effectiveMonitorState?.attemptCount ?? 0,
         now: new Date(),
       });
       if (exhaustedReason) {
@@ -1191,7 +1204,7 @@ function applyMonitorTransition(input: TransitionInput, stagePatch: Record<strin
         patch.monitorWakeRequestedAt = null;
         patch.monitorNotes = input.policy.monitor.notes ?? null;
         patch.monitorScheduledBy = input.policy.monitor.scheduledBy;
-        targetMonitorState = buildScheduledMonitorState(currentMonitorState, input.policy.monitor);
+        targetMonitorState = buildScheduledMonitorState(effectiveMonitorState, input.policy.monitor);
       }
     }
   } else if (previousPolicy?.monitor) {

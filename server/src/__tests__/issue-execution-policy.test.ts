@@ -2070,6 +2070,80 @@ describe("issue execution policy transitions", () => {
         }),
       ).toThrow("Monitor bounds are already exhausted");
     });
+
+    it("does not inherit attemptCount from a different monitor kind when re-arming (MON-2243)", () => {
+      const previousPolicy = normalizeIssueExecutionPolicy({
+        stages: [],
+        monitor: {
+          nextCheckAt: "2026-04-11T12:30:00.000Z",
+          kind: "github_workflow_run",
+          externalRef: "https://github.com/acme/repo/actions/runs/123",
+          maxAttempts: 24,
+          scheduledBy: "assignee",
+        },
+      })!;
+      const nextPolicy = normalizeIssueExecutionPolicy({
+        stages: [],
+        monitor: {
+          nextCheckAt: "2099-04-11T12:30:00.000Z",
+          kind: "external_service",
+          serviceName: "some-external-service",
+          maxAttempts: 1,
+          scheduledBy: "assignee",
+        },
+      })!;
+
+      const result = applyIssueExecutionPolicyTransition({
+        issue: {
+          status: "in_review",
+          assigneeAgentId: coderAgentId,
+          assigneeUserId: null,
+          executionPolicy: null,
+          executionState: {
+            status: "idle",
+            currentStageId: null,
+            currentStageIndex: null,
+            currentStageType: null,
+            currentParticipant: null,
+            returnAssignee: null,
+            completedStageIds: [],
+            lastDecisionId: null,
+            lastDecisionOutcome: null,
+            monitor: {
+              status: "triggered",
+              nextCheckAt: null,
+              lastTriggeredAt: "2026-04-10T12:30:00.000Z",
+              attemptCount: 5,
+              notes: null,
+              scheduledBy: "assignee",
+              kind: "github_workflow_run",
+              clearedAt: null,
+              clearReason: null,
+            },
+          },
+          monitorAttemptCount: 5,
+          monitorNextCheckAt: null,
+          monitorLastTriggeredAt: new Date("2026-04-10T12:30:00.000Z"),
+          monitorNotes: null,
+          monitorScheduledBy: "assignee",
+        },
+        policy: nextPolicy,
+        previousPolicy,
+        requestedAssigneePatch: {},
+        actor: { agentId: coderAgentId },
+        monitorExplicitlyUpdated: true,
+      });
+
+      expect(result.patch.executionPolicy).not.toBeNull();
+      expect(result.patch.monitorNextCheckAt).toEqual(new Date("2099-04-11T12:30:00.000Z"));
+      expect(result.patch.executionState).toMatchObject({
+        monitor: {
+          status: "scheduled",
+          attemptCount: 0,
+          kind: "external_service",
+        },
+      });
+    });
   });
 });
 
