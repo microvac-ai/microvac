@@ -1,0 +1,681 @@
+{
+  "version": 1,
+  "title": "Budget rules",
+  "behaviours": [
+    {
+      "id": "budget-status",
+      "title": "Status of a budget by spend, limit and warning level",
+      "modules": [
+        "server/src/modules/budgets/domain/policy.ts"
+      ],
+      "functions": [
+        "budgetStatusFromObserved"
+      ],
+      "axes": [
+        {
+          "name": "warning level",
+          "values": [
+            {
+              "label": "warn at 0 %",
+              "value": 0
+            },
+            {
+              "label": "warn at 1 %",
+              "value": 1
+            },
+            {
+              "label": "warn at 33 %",
+              "value": 33
+            },
+            {
+              "label": "warn at 80 %",
+              "value": 80
+            },
+            {
+              "label": "warn at 100 %",
+              "value": 100
+            }
+          ]
+        },
+        {
+          "name": "limit",
+          "values": [
+            {
+              "label": "no amount (0)",
+              "value": 0
+            },
+            {
+              "label": "1 cent",
+              "value": 1
+            },
+            {
+              "label": "99 cents",
+              "value": 99
+            },
+            {
+              "label": "10 USD",
+              "value": 1000
+            }
+          ]
+        },
+        {
+          "name": "spend",
+          "values": [
+            {
+              "label": "0",
+              "value": "0"
+            },
+            {
+              "label": "tiny fraction of a cent",
+              "value": "0.000000000001"
+            },
+            {
+              "label": "0.8 cents",
+              "value": "0.8"
+            },
+            {
+              "label": "just under 1 cent",
+              "value": "0.999999999999"
+            },
+            {
+              "label": "1 cent",
+              "value": "1"
+            },
+            {
+              "label": "32.67 cents",
+              "value": "32.67"
+            },
+            {
+              "label": "79.2 cents",
+              "value": "79.2"
+            },
+            {
+              "label": "99 cents",
+              "value": "99"
+            },
+            {
+              "label": "just under 8 USD",
+              "value": "799.999999999999"
+            },
+            {
+              "label": "8 USD",
+              "value": "800"
+            },
+            {
+              "label": "just over 8 USD",
+              "value": "800.000000000001"
+            },
+            {
+              "label": "just under 10 USD",
+              "value": "999.999999999999"
+            },
+            {
+              "label": "10 USD",
+              "value": "1000"
+            },
+            {
+              "label": "10 USD with decimals",
+              "value": "1000.000000000000"
+            },
+            {
+              "label": "just over 10 USD",
+              "value": "1000.000000000001"
+            },
+            {
+              "label": "20 USD",
+              "value": "2000"
+            }
+          ]
+        }
+      ],
+      "args": [
+        {
+          "$axis": "spend"
+        },
+        {
+          "$axis": "limit"
+        },
+        {
+          "$axis": "warning level"
+        }
+      ],
+      "draw": {
+        "as": "symbols",
+        "along": "spend"
+      }
+    },
+    {
+      "id": "budget-status-unusual",
+      "title": "Status of a budget with very large or unusual numbers",
+      "modules": [
+        "server/src/modules/budgets/domain/policy.ts"
+      ],
+      "functions": [
+        "budgetStatusFromObserved"
+      ],
+      "cases": [
+        {
+          "label": "largest safe limit, spend 1 cent below",
+          "args": [
+            "9007199254740990",
+            9007199254740991,
+            80
+          ]
+        },
+        {
+          "label": "largest safe limit, spend equal",
+          "args": [
+            "9007199254740991",
+            9007199254740991,
+            80
+          ]
+        },
+        {
+          "label": "largest safe limit, spend a fraction below",
+          "args": [
+            "9007199254740990.999999999999",
+            9007199254740991,
+            100
+          ]
+        },
+        {
+          "label": "spend far above the largest safe number",
+          "args": [
+            "123456789012345678901234567890",
+            1000,
+            80
+          ]
+        },
+        {
+          "label": "large limit, just under the warning level",
+          "args": [
+            "799999999999.999999999999",
+            1000000000000,
+            80
+          ]
+        },
+        {
+          "label": "large limit, exactly at the warning level",
+          "args": [
+            "800000000000",
+            1000000000000,
+            80
+          ]
+        },
+        {
+          "label": "negative spend (credit)",
+          "args": [
+            "-5",
+            1000,
+            80
+          ]
+        },
+        {
+          "label": "negative spend, no amount",
+          "args": [
+            "-5",
+            0,
+            80
+          ]
+        },
+        {
+          "label": "spend with leading zeros",
+          "args": [
+            "0001000",
+            1000,
+            80
+          ]
+        },
+        {
+          "label": "zero spend with decimals",
+          "args": [
+            "0.000000000000",
+            1000,
+            80
+          ]
+        },
+        {
+          "label": "negative limit",
+          "args": [
+            "10",
+            -1000,
+            80
+          ]
+        },
+        {
+          "label": "warning level above 100 %, spend at the limit",
+          "args": [
+            "1000",
+            1000,
+            150
+          ]
+        },
+        {
+          "label": "warning level above 100 %, spend below the limit",
+          "args": [
+            "999",
+            1000,
+            150
+          ]
+        },
+        {
+          "label": "quota at 79 percent",
+          "args": [
+            "79",
+            100,
+            80
+          ]
+        },
+        {
+          "label": "quota at 80 percent",
+          "args": [
+            "80",
+            100,
+            80
+          ]
+        },
+        {
+          "label": "quota at 100 percent",
+          "args": [
+            "100",
+            100,
+            80
+          ]
+        }
+      ],
+      "draw": {
+        "as": "table"
+      }
+    },
+    {
+      "id": "budget-unpriced",
+      "title": "Does usage without a known price block the work?",
+      "modules": [
+        "server/src/modules/budgets/domain/policy.ts"
+      ],
+      "functions": [
+        "unpricedUsageBlocks"
+      ],
+      "axes": [
+        {
+          "name": "rule for unpriced usage",
+          "values": [
+            {
+              "label": "block",
+              "value": {
+                "unpricedUsagePolicy": "block"
+              }
+            },
+            {
+              "label": "allow",
+              "value": {
+                "unpricedUsagePolicy": "allow"
+              }
+            },
+            {
+              "label": "unknown rule",
+              "value": {
+                "unpricedUsagePolicy": "other"
+              }
+            },
+            {
+              "label": "empty rule",
+              "value": {
+                "unpricedUsagePolicy": ""
+              }
+            }
+          ]
+        },
+        {
+          "name": "spend",
+          "values": [
+            {
+              "label": "no spend",
+              "value": "0"
+            },
+            {
+              "label": "50 USD",
+              "value": "5000"
+            }
+          ]
+        },
+        {
+          "name": "unknown browser runs",
+          "values": [
+            {
+              "label": "no unknown run",
+              "value": 0
+            },
+            {
+              "label": "1 unknown run",
+              "value": 1
+            },
+            {
+              "label": "5 unknown runs",
+              "value": 5
+            }
+          ]
+        },
+        {
+          "name": "unpriced events",
+          "values": [
+            {
+              "label": "no unpriced event",
+              "value": 0
+            },
+            {
+              "label": "1 unpriced event",
+              "value": 1
+            },
+            {
+              "label": "12 unpriced events",
+              "value": 12
+            }
+          ]
+        }
+      ],
+      "args": [
+        {
+          "$axis": "rule for unpriced usage"
+        },
+        {
+          "totalExact": {
+            "$axis": "spend"
+          },
+          "unpricedEventCount": {
+            "$axis": "unpriced events"
+          },
+          "unknownBrowserRunCount": {
+            "$axis": "unknown browser runs"
+          }
+        }
+      ],
+      "draw": {
+        "as": "symbols",
+        "along": "unpriced events"
+      }
+    },
+    {
+      "id": "budget-stop-and-resolve",
+      "title": "Hard stop and end of a warning, by spend and settings",
+      "modules": [
+        "server/src/modules/budgets/domain/policy.ts"
+      ],
+      "functions": [
+        "hardStopReached",
+        "shouldResolveSoftIncident"
+      ],
+      "axes": [
+        {
+          "name": "budget",
+          "values": [
+            {
+              "label": "active",
+              "value": true
+            },
+            {
+              "label": "inactive",
+              "value": false
+            }
+          ]
+        },
+        {
+          "name": "hard stop",
+          "values": [
+            {
+              "label": "hard stop on",
+              "value": true
+            },
+            {
+              "label": "hard stop off",
+              "value": false
+            }
+          ]
+        },
+        {
+          "name": "notifications",
+          "values": [
+            {
+              "label": "notifications on",
+              "value": true
+            },
+            {
+              "label": "notifications off",
+              "value": false
+            }
+          ]
+        },
+        {
+          "name": "limit",
+          "values": [
+            {
+              "label": "no amount (0)",
+              "value": 0
+            },
+            {
+              "label": "10 USD",
+              "value": 1000
+            }
+          ]
+        },
+        {
+          "name": "unpriced usage",
+          "values": [
+            {
+              "label": "none",
+              "value": 0
+            },
+            {
+              "label": "2 events, rule is block",
+              "value": 2
+            }
+          ]
+        },
+        {
+          "name": "spend",
+          "values": [
+            {
+              "label": "0",
+              "value": "0"
+            },
+            {
+              "label": "just under 8 USD",
+              "value": "799.999999999999"
+            },
+            {
+              "label": "8 USD",
+              "value": "800"
+            },
+            {
+              "label": "just under 10 USD",
+              "value": "999.999999999999"
+            },
+            {
+              "label": "10 USD",
+              "value": "1000"
+            },
+            {
+              "label": "just over 10 USD",
+              "value": "1000.000000000001"
+            }
+          ]
+        }
+      ],
+      "args": [
+        {
+          "metric": "billed_cents",
+          "amount": {
+            "$axis": "limit"
+          },
+          "warnPercent": 80,
+          "isActive": {
+            "$axis": "budget"
+          },
+          "hardStopEnabled": {
+            "$axis": "hard stop"
+          },
+          "notifyEnabled": {
+            "$axis": "notifications"
+          },
+          "unpricedUsagePolicy": "block"
+        },
+        {
+          "totalExact": {
+            "$axis": "spend"
+          },
+          "unpricedEventCount": {
+            "$axis": "unpriced usage"
+          },
+          "unknownBrowserRunCount": 0
+        }
+      ],
+      "draw": {
+        "as": "symbols",
+        "along": "spend"
+      }
+    },
+    {
+      "id": "budget-metric-and-unpriced",
+      "title": "Hard stop and end of a warning, by type of budget and unpriced usage",
+      "modules": [
+        "server/src/modules/budgets/domain/policy.ts"
+      ],
+      "functions": [
+        "hardStopReached",
+        "shouldResolveSoftIncident"
+      ],
+      "axes": [
+        {
+          "name": "type of budget",
+          "values": [
+            {
+              "label": "money",
+              "value": "billed_cents"
+            },
+            {
+              "label": "quota percent",
+              "value": "quota_percent"
+            },
+            {
+              "label": "unknown type",
+              "value": "other"
+            }
+          ]
+        },
+        {
+          "name": "rule for unpriced usage",
+          "values": [
+            {
+              "label": "block",
+              "value": "block"
+            },
+            {
+              "label": "allow",
+              "value": "allow"
+            }
+          ]
+        },
+        {
+          "name": "warning level",
+          "values": [
+            {
+              "label": "warn at 0 %",
+              "value": 0
+            },
+            {
+              "label": "warn at 80 %",
+              "value": 80
+            },
+            {
+              "label": "warn at 100 %",
+              "value": 100
+            }
+          ]
+        },
+        {
+          "name": "unpriced events",
+          "values": [
+            {
+              "label": "no unpriced event",
+              "value": 0
+            },
+            {
+              "label": "1 unpriced event",
+              "value": 1
+            }
+          ]
+        },
+        {
+          "name": "unknown browser runs",
+          "values": [
+            {
+              "label": "no unknown run",
+              "value": 0
+            },
+            {
+              "label": "1 unknown run",
+              "value": 1
+            }
+          ]
+        },
+        {
+          "name": "spend",
+          "values": [
+            {
+              "label": "0 %",
+              "value": "0"
+            },
+            {
+              "label": "79 %",
+              "value": "79"
+            },
+            {
+              "label": "80 %",
+              "value": "80"
+            },
+            {
+              "label": "99 %",
+              "value": "99"
+            },
+            {
+              "label": "100 %",
+              "value": "100"
+            }
+          ]
+        }
+      ],
+      "args": [
+        {
+          "metric": {
+            "$axis": "type of budget"
+          },
+          "amount": 100,
+          "warnPercent": {
+            "$axis": "warning level"
+          },
+          "isActive": true,
+          "hardStopEnabled": true,
+          "notifyEnabled": true,
+          "unpricedUsagePolicy": {
+            "$axis": "rule for unpriced usage"
+          }
+        },
+        {
+          "totalExact": {
+            "$axis": "spend"
+          },
+          "unpricedEventCount": {
+            "$axis": "unpriced events"
+          },
+          "unknownBrowserRunCount": {
+            "$axis": "unknown browser runs"
+          }
+        }
+      ],
+      "draw": {
+        "as": "symbols",
+        "along": "spend"
+      }
+    }
+  ]
+}
