@@ -1,3 +1,10 @@
+# [0.2.0-rc.164](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.163...microvac-v0.2.0-rc.164) (2027-01-02)
+
+
+### Bug Fixes
+
+* **watch-plan:** accept issue identifier on template proposal routes ([#560](https://github.com/microvac-ai/microvac/issues/560)) ([af3884b](https://github.com/microvac-ai/microvac/commit/af3884b55641bf18e2b63ebab9c2ec15af79d6a0))
+
 # [0.2.0-rc.163](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.162...microvac-v0.2.0-rc.163) (2027-01-02)
 
 
