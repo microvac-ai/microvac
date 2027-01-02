@@ -49,6 +49,35 @@ describe("home dashboard service (MON-1635)", () => {
     expect(await memberTasks.rootOf(secret)).toBeNull();
   });
 
+  it("reads the root tasks and the trees of the home page with the rights of the caller (ADR 0048)", async () => {
+    const companyId = await seedCompany();
+    const [open, oldDone, newDone, child, secret, secretChild] = Array.from({ length: 6 }, () => randomUUID());
+    const old = new Date("2026-01-01T00:00:00Z");
+    const recent = new Date("2026-12-31T00:00:00Z");
+    await db.insert(issues).values([
+      { id: open, companyId, title: "Open", updatedAt: old },
+      { id: oldDone, companyId, title: "Old", status: "done", updatedAt: old },
+      { id: newDone, companyId, title: "New", status: "done", updatedAt: recent },
+      { id: secret, companyId, title: "Secret", visibility: "private", createdByUserId: "owner", updatedAt: recent },
+      { id: randomUUID(), companyId, title: "Hidden", hiddenAt: recent, updatedAt: recent },
+    ]);
+    await db.insert(issues).values([
+      { id: child, companyId, title: "Child", parentId: open, updatedAt: recent },
+      { id: secretChild, companyId, title: "Secret child", parentId: open, visibility: "private", createdByUserId: "owner", updatedAt: recent },
+    ]);
+    const member: AuthorizationActor = { type: "board", userId: "u2", source: "session", companyIds: [companyId] };
+    const tasks = taskReader(db, companyId, member);
+    const since = new Date("2026-06-01T00:00:00Z");
+    const idsOf = (rows: { id: string }[]) => rows.map(({ id }) => id).sort();
+
+    expect(idsOf(await tasks.roots({ since, ids: [] }))).toEqual([open, newDone].sort());
+    expect(idsOf(await tasks.roots({ since, ids: [oldDone, secret] }))).toEqual([open, oldDone, newDone].sort());
+    expect(idsOf(await tasks.trees([open, secret]))).toEqual([open, child].sort());
+    expect(await tasks.trees([])).toEqual([]);
+    expect(await tasks.rootsOf([child, open, secret])).toEqual({ [child]: open, [open]: open });
+    expect(await taskReader(db, await seedCompany(), member).trees([open])).toEqual([]);
+  });
+
   it("lists goals without a project as empty rows instead of dropping them", async () => {
     const companyId = await seedCompany();
     await db.insert(goals).values({ id: randomUUID(), companyId, title: "Projectless objective" });
