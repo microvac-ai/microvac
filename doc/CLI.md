@@ -562,6 +562,16 @@ npx paperclipai goal update <goal-id> [--title "..."] [--status achieved]
 npx paperclipai goal delete <goal-id> --yes
 ```
 
+## Subject Commands
+
+A subject is one line of the home page. The `home-overview` plugin serves these commands.
+
+```sh
+npx paperclipai subject list --company-id <company-id>
+npx paperclipai subject create --company-id <company-id> --title "New home page" [--goal-id <goal-id>]
+npx paperclipai subject attach <task-id-or-identifier> <subject-id|none>
+```
+
 ## Agent Commands
 
 ```sh

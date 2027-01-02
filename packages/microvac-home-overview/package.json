@@ -20,7 +20,8 @@
     "client": {
       "platform": "web",
       "inject": [
-        "pages"
+        "pages",
+        "slots"
       ],
       "external": [
         "@microvac/ui"

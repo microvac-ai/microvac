@@ -27,13 +27,15 @@ export const name = "@microvac/plugin-home-overview";
 
 export const Config = z.object({});
 
-export const inject = ["microvacPorts"];
+export const inject = ["hooks", "microvacPorts"];
 
 /**
  * @typedef {{
+ *   hooks: { register(name: string, handler: any): unknown },
  *   microvacPorts: { open(name: "corePort"): {
  *     connect(needs: { secrets: readonly string[] }): import("./desk.js").SubjectPort,
  *     serve(routes: import("./routes.js").Route[]): () => void,
+ *     taskWakeHandler(section: (wake: { companyId: string, root: { id: string, originKind: string } }) => Promise<string | null>): unknown,
  *   } },
  *   effect(start: () => () => void, label?: string): unknown,
  * }} HomeContext
@@ -44,4 +46,5 @@ export function apply(ctx) {
   const core = ctx.microvacPorts.open("corePort");
   const desk = new SubjectDesk(core.connect({ secrets: [] }));
   ctx.effect(() => core.serve(subjectRoutes(desk)), "home-overview/routes");
+  ctx.hooks.register("issue.wakePrompt.sections", core.taskWakeHandler((wake) => desk.wakeSection(wake)));
 }

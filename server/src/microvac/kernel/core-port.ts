@@ -13,6 +13,8 @@ import { issueService } from "../../services/issues.js";
 import { secretService } from "../../services/secrets.js";
 import type { StorageService } from "../../storage/types.js";
 import { activePushNotifier } from "../push/notifier.js";
+import { activeCompanyPlugins } from "./company-plugins.js";
+import { findRoot, type RootTask } from "./task-reader.js";
 import { servePluginRoutes, type PluginRoute } from "./plugin-routes.js";
 import { PluginStateStore, type PluginState } from "./plugin-state.js";
 
@@ -207,6 +209,30 @@ async function readAsset(companyId: string, assetId: string): Promise<{ bytes: U
   return { bytes: await readStream(object.stream, MAX_ASSET_BYTES), contentType: asset.contentType };
 }
 
+/** What an agent wakes for: its task, and the root of that task. */
+export interface TaskWake {
+  companyId: string;
+  taskId: string;
+  root: RootTask;
+}
+
+type WakeSectionHandler = (sections: string[], wake: { companyId: string; issueId: string }) => Promise<string[]>;
+
+/** A safe `issue.wakePrompt.sections` handler: a failure of the plugin never stops the wake. */
+function taskWakeHandler(pluginId: string, section: (wake: TaskWake) => Promise<string | null>): WakeSectionHandler {
+  return async (sections, { companyId, issueId }) => {
+    try {
+      if ((await activeCompanyPlugins()?.off(companyId))?.includes(pluginId)) return sections;
+      const root = await findRoot(access().db, companyId, issueId);
+      const text = root && (await section({ companyId, taskId: issueId, root }));
+      return text ? [...sections, text] : sections;
+    } catch (error) {
+      logger.warn({ err: error, companyId, pluginId }, "microvac plugin wake section failed");
+      return sections;
+    }
+  };
+}
+
 function createCorePort(pluginId: string, store: PluginStateStore, declaredSecrets: readonly string[]) {
   return {
     read: (companyId: string) => store.read(companyId),
@@ -229,6 +255,8 @@ export interface CorePortHandle {
   connect(needs: { secrets: readonly string[] }): CorePort;
   /** Serves the plugin's routes until the returned function runs. */
   serve(routes: readonly PluginRoute[]): () => void;
+  /** Makes the handler a plugin registers on the hook `issue.wakePrompt.sections`, to add a section to a task prompt. */
+  taskWakeHandler(section: (wake: TaskWake) => Promise<string | null>): WakeSectionHandler;
 }
 
 /** `sales` for `@microvac/plugin-sales`. */
@@ -249,6 +277,7 @@ export function corePort(directory: string): (owner: Context) => CorePortHandle 
     return {
       connect: ({ secrets }) => createCorePort(pluginId, store, secrets),
       serve: (routes) => servePluginRoutes(pluginId, routes, store),
+      taskWakeHandler: (section) => taskWakeHandler(pluginId, section),
     };
   };
 }
