@@ -74,6 +74,13 @@ describe("the comparison", () => {
     assert.equal(compareBehaviour(grid, error, error).threwInBoth, 10);
   });
 
+  test("does not compare a version where every case gives an error: the inputs do not fit it", () => {
+    const error = run(Array(10).fill({ $threw: "items.filter is not a function" }));
+    const result = compareBehaviour(grid, error, run([...before]), [change({})]);
+    assert.deepEqual([result.status, result.groups, result.surprises, result.notChecked], ["not_compared", [], [], ["a"]]);
+    assert.match(result.reason, /^before: every case gives an error \(items\.filter is not a function\)/);
+  });
+
   test("on a curve, points that move together are one line", () => {
     const curve = { ...grid, draw: { as: "curve", along: "spend" } };
     const result = compareBehaviour(curve, run([1, 2, 3, 4, 5, 1, 2, 3, 4, 5]), run([1, 2, 4, 6, 8, 1, 2, 3, 4, 5]));
@@ -189,6 +196,15 @@ describe("two commits", () => {
   test("a package that is not installed does not matter when the cases do not use it", async () => {
     const head = commit(rule("return n;", 'import missing, { other } from "not-installed";\nexport const unused = () => [missing(), other()];'));
     assert.deepEqual((await collect(head, head)).behaviours[0].after.results, [1, 2, 3]);
+  });
+
+  test("a private function can run, and a service file without its imports that have an effect", async () => {
+    const head = commit({
+      "src/logger.ts": 'throw new Error("no logger"); export const logger = { info: (_: string) => {} };',
+      "src/rule.ts": 'import { logger } from "./logger.js";\nfunction double(n: number) { return n * 2; }\nexport const service = () => logger.info("x");',
+    });
+    const { behaviours: [result] } = await collect(head, head);
+    assert.deepEqual([result.after.results, result.after.onlyUsedImports], [[2, 4, 6], true]);
   });
 
   test("an exception is a result, and the clock is the same for both versions", async () => {

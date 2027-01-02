@@ -9,6 +9,7 @@ import { build } from "esbuild";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const TIMEOUT_MS = 60_000;
+const ENTRY = "__evidence_";
 const MISSING = "EVIDENCE_MISSING_PACKAGE"; // runner.mjs reads this code.
 const ASSETS = Object.fromEntries([".d.ts", ".map", ".css", ".svg", ".png", ".jpg", ".webp", ".woff2", ".md", ".glb"].map((extension) => [extension, "empty"]));
 
@@ -78,12 +79,29 @@ function withFiles(source, directory) {
   return `${imports.join("\n")}\n${body}`;
 }
 
+const DECLARATION = /^(?:export )?(?:async )?(?:function\*?|const|let) ([\w$]+)/gm;
+const declares = (source, name) => [...source.matchAll(DECLARATION)].some((match) => match[1] === name);
+
+/** A rule can be private in its file. The entry needs a name for it. */
+const withNames = (source, functions) =>
+  `${source}\nexport { ${functions.filter((name) => declares(source, name)).map((name) => `${name} as ${ENTRY}${name}`).join(", ")} };`;
+
+/** Every import that the functions do not use is dropped, even if the import alone has an effect. */
+function onlyUsedImports(bundle) {
+  bundle.onResolve({ filter: /.*/ }, async ({ path, pluginData, ...args }) => {
+    if (pluginData || args.kind !== "import-statement") return undefined;
+    const found = await bundle.resolve(path, { ...args, pluginData: "used" });
+    return found.errors.length > 0 ? undefined : { path: found.path, namespace: found.namespace, external: found.external, sideEffects: false };
+  });
+}
+
 /** Workspace imports come from the extracted version. Other packages come from the installed repository. */
-function resolver(tree, repository) {
+function resolver({ tree, repository, entry, functions, onlyUsed }) {
   const packages = packagesOf(tree);
   return {
     name: "version",
     setup(bundle) {
+      if (onlyUsed) onlyUsedImports(bundle);
       const packageIn = async (places, args) => {
         for (const resolveDir of places) {
           const found = await bundle.resolve(args.path, { resolveDir, kind: args.kind, pluginData: "installed" });
@@ -109,42 +127,56 @@ function resolver(tree, repository) {
       });
       bundle.onLoad({ filter: /.*/, namespace: MISSING }, ({ path }) => ({ contents: missingPackage(path) }));
       bundle.onLoad({ filter: /\.tsx?$/ }, ({ path }) => {
-        const source = path.startsWith(tree) ? readFileSync(path, "utf8") : "";
-        return source.includes("import.meta.glob") ? { contents: withFiles(source, dirname(path)), loader: path.endsWith("x") ? "tsx" : "ts" } : undefined;
+        if (!path.startsWith(tree)) return undefined;
+        const source = readFileSync(path, "utf8");
+        const contents = withFiles(path === entry ? withNames(source, functions) : source, dirname(path));
+        return { contents, loader: path.endsWith("x") ? "tsx" : "ts" };
       });
     },
   };
 }
 
-async function bundleOf(tree, repository, module, functions, outfile) {
+async function bundleOf({ tree, repository, module, functions, outfile, onlyUsed }) {
+  const entry = join(tree, module);
+  const source = readFileSync(entry, "utf8");
+  const names = functions.map((name) => (declares(source, name) ? `${ENTRY}${name} as ${name}` : name));
   await build({
-    stdin: { contents: `export { ${functions.join(", ")} } from ${JSON.stringify(`./${module}`)};`, resolveDir: tree, sourcefile: "evidence-entry.ts" },
+    stdin: { contents: `export { ${names.join(", ")} } from ${JSON.stringify(`./${module}`)};`, resolveDir: tree, sourcefile: "evidence-entry.ts" },
     outfile, bundle: true, format: "esm", platform: "node", target: "node24", logLevel: "silent", jsx: "automatic", loader: ASSETS,
     define: { "import.meta.env": "{}" },
     banner: { js: 'import { createRequire as __evidenceRequire } from "node:module"; const require = __evidenceRequire(import.meta.url);' },
-    plugins: [resolver(tree, repository)],
+    plugins: [resolver({ tree, repository, entry, functions, onlyUsed })],
   });
 }
 
-/** Runs the cases of one behaviour on one extracted version. It always answers: results, or the reason why there are none. */
-export async function runBehaviour({ tree, repository, behaviour, cases, now }) {
-  const module = behaviour.modules.find((candidate) => existsSync(join(tree, candidate)));
-  if (!module) return { status: "not_run", reason: `no file ${behaviour.modules.join(" or ")} in this version.` };
+async function runOnce({ tree, repository, module, functions, cases, now, onlyUsed }) {
   const work = mkdtempSync(`${tree}-run-`);
   const [bundle, request, result] = ["bundle.mjs", "request.json", "result.json"].map((name) => join(work, name));
   try {
-    await bundleOf(tree, repository, module, behaviour.functions, bundle);
+    await bundleOf({ tree, repository, module, functions, outfile: bundle, onlyUsed });
   } catch (error) {
     const first = error.errors?.[0];
     const text = `${first?.text ?? error.message}${first?.location ? ` (${first.location.file})` : ""}`;
     return { status: "not_run", reason: `${module} does not compile alone: ${text.replaceAll(`${tree}/`, "")}.` };
   }
-  writeFileSync(request, JSON.stringify({ functions: behaviour.functions, cases, now }));
+  writeFileSync(request, JSON.stringify({ functions, cases, now }));
   // The code of a version gets no secret, and it can write only its result.
   const permissions = ["--permission", `--allow-fs-read=${work}`, `--allow-fs-read=${here}`, `--allow-fs-write=${result}`];
   const failure = await promisify(execFile)(process.execPath, [...permissions, join(here, "runner.mjs"), bundle, request, result], {
     cwd: work, env: { PATH: process.env.PATH, TZ: "UTC" }, timeout: TIMEOUT_MS, maxBuffer: 50_000_000,
   }).then(() => null, (error) => (error.killed ? `no answer after ${TIMEOUT_MS / 1000} seconds.` : error.stderr?.trim().split("\n").at(-1) || error.message));
   if (!existsSync(result)) return { status: "not_run", reason: failure ?? "the process stopped without a result." };
-  return { module, ...JSON.parse(readFileSync(result, "utf8")) };
+  return JSON.parse(readFileSync(result, "utf8"));
+}
+
+/** Runs the cases of one behaviour on one extracted version. It always answers: results, or the reason why there are none. */
+export async function runBehaviour({ tree, repository, behaviour, cases, now }) {
+  const module = behaviour.modules.find((candidate) => existsSync(join(tree, candidate)));
+  if (!module) return { status: "not_run", reason: `no file ${behaviour.modules.join(" or ")} in this version.` };
+  const options = { tree, repository, module, functions: behaviour.functions, cases, now };
+  const whole = await runOnce({ ...options, onlyUsed: false });
+  if (whole.status === "run") return { module, ...whole };
+  // A service file starts a logger or a database client. Its rules can often run without them.
+  const used = await runOnce({ ...options, onlyUsed: true });
+  return used.status === "run" ? { module, onlyUsedImports: true, ...used } : { module, ...whole };
 }
