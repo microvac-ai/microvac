@@ -1,0 +1,47 @@
+DROP TRIGGER
+psql:/tmp/mon-2237-setup.sql:10: NOTICE:  drop cascades to 6 other objects
+DETAIL:  drop cascades to table mon2237_core.audit_test
+drop cascades to table mon2237_core.idempotency_receipts
+drop cascades to table mon2237_core.admission
+drop cascades to function mon2237_core.admit(text,uuid)
+drop cascades to function mon2237_core.publications_status_audit()
+drop cascades to function mon2237_core.check_trigger_present()
+DROP SCHEMA
+DO
+CREATE ROLE
+GRANT
+CREATE ROLE
+CREATE SCHEMA
+REVOKE
+GRANT
+GRANT
+SET
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+CREATE FUNCTION
+REVOKE
+CREATE FUNCTION
+REVOKE
+CREATE TRIGGER
+CREATE FUNCTION
+RESET
+GRANT
+GRANT
+GRANT
+ current_user |                                                      version                                                       
+--------------+--------------------------------------------------------------------------------------------------------------------
+ postgres     | PostgreSQL 18.7 (Debian 18.7-1.pgdg13+5) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+(1 row)
+
+    rolname     | rolsuper | rolcreaterole | rolcreatedb | rolcanlogin | rolbypassrls 
+----------------+----------+---------------+-------------+-------------+--------------
+ mon2237_owner  | f        | f             | f           | f           | f
+ mon2237_plugin | f        | f             | f           | t           | f
+(2 rows)
+
+ plugin_can_read_audit | plugin_can_read_admission | plugin_can_write_admission | plugin_can_call_admit 
+-----------------------+---------------------------+----------------------------+-----------------------
+ f                     | f                         | f                          | f
+(1 row)
+
