@@ -112,6 +112,43 @@ export function useQueryClient() {
   return { invalidateQueries: async () => void fake.publish() };
 }
 
+/** Runs one query per entry, for a per-item fetch (e.g. lot review verdicts, MON-2241 suite).
+ * Unlike mapping `useQuery` per entry, a single state holds every result: the query *count*
+ * can change between renders (e.g. once a lot is selected) without breaking the Rules of Hooks. */
+export function useQueries<T>(options: {
+  queries: readonly { queryKey: readonly unknown[]; queryFn: () => Promise<T>; enabled?: boolean }[];
+}) {
+  const [resultsByKey, setResultsByKey] = useState<Record<string, { data?: T; error: unknown; status: "pending" | "error" | "success" }>>({});
+  const keys = options.queries.map((query) => JSON.stringify(query.queryKey));
+  useEffect(() => {
+    for (const [index, query] of options.queries.entries()) {
+      if (query.enabled === false) continue;
+      const key = keys[index]!;
+      query.queryFn().then(
+        (data) => setResultsByKey((previous) => ({ ...previous, [key]: { data, error: null, status: "success" } })),
+        (error) => setResultsByKey((previous) => ({ ...previous, [key]: { data: previous[key]?.data, error, status: "error" } })),
+      );
+    }
+    const listener = () => {
+      for (const [index, query] of options.queries.entries()) {
+        if (query.enabled === false) continue;
+        const key = keys[index]!;
+        query.queryFn().then(
+          (data) => setResultsByKey((previous) => ({ ...previous, [key]: { data, error: null, status: "success" } })),
+          (error) => setResultsByKey((previous) => ({ ...previous, [key]: { data: previous[key]?.data, error, status: "error" } })),
+        );
+      }
+    };
+    fake.listeners.add(listener);
+    return () => void fake.listeners.delete(listener);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [keys.join("|")]);
+  return keys.map((key) => {
+    const result = resultsByKey[key] ?? { data: undefined, error: null, status: "pending" as const };
+    return { ...result, failureReason: undefined, isPending: result.status === "pending", fetchStatus: "idle" as const, refetch: async () => undefined };
+  });
+}
+
 // --- Company / navigation -----------------------------------------------------------
 
 export const fakeCompany = { companyId: "c1" as string | null, company: { issuePrefix: "MON" } as { issuePrefix: string } | null };
@@ -298,6 +335,12 @@ export async function copyTextToClipboard(text: string): Promise<void> {
 
 // --- i18n --------------------------------------------------------------------------------
 
+/** Mutable current locale (`en`, `fr`, ...), read by `i18n.language()` and every registered `t`. */
+export const fakeLocale = { current: "en" as string };
+export function setLocale(locale: string) {
+  fakeLocale.current = locale;
+}
+
 type Messages = { [key: string]: string | Messages };
 function lookup(bundle: Messages | undefined, key: string): string | undefined {
   let node: string | Messages | undefined = bundle;
@@ -309,13 +352,22 @@ function translate(bundle: Messages | undefined, key: string, values: Record<str
   if (message === undefined) return key;
   return message.replace(/\{\{\s*([A-Za-z0-9_]+)\s*\}\}/g, (_, name: string) => String(values[name] ?? ""));
 }
-const bundles = new Map<string, Messages>();
+const bundles = new Map<string, Record<string, Messages>>();
 export const i18n = {
   register(namespace: string, messages: Record<string, Messages>) {
-    bundles.set(namespace, messages.en!);
-    return (key: string, values?: Record<string, unknown>) => translate(messages.en, key, values);
+    bundles.set(namespace, messages);
+    return (key: string, values?: Record<string, unknown>) => translate(messages[fakeLocale.current] ?? messages.en, key, values);
   },
   useTranslation(namespace: string) {
-    return { t: (key: string, values?: Record<string, unknown>) => translate(bundles.get(namespace), key, values), language: "en" };
+    const namespaceBundles = bundles.get(namespace);
+    return {
+      t: (key: string, values?: Record<string, unknown>) =>
+        translate(namespaceBundles?.[fakeLocale.current] ?? namespaceBundles?.en, key, values),
+      language: fakeLocale.current,
+    };
+  },
+  /** The current UI language (`en`, `fr`, ...), for locale-sensitive formatting (MON-2244). */
+  language(): string {
+    return fakeLocale.current;
   },
 };
