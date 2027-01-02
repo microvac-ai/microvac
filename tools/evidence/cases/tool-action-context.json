@@ -1,0 +1,1127 @@
+{
+  "version": 1,
+  "title": "Tool action context of a decision card",
+  "behaviours": [
+    {
+      "id": "tool-action-status",
+      "title": "Each state of a card about a tool action",
+      "modules": [
+        "server/src/routes/issues/interaction-wake-context.ts"
+      ],
+      "functions": [
+        "readToolActionContinuationContext"
+      ],
+      "cases": [
+        {
+          "label": "pending, no result",
+          "args": [
+            {
+              "status": "pending",
+              "payload": {
+                "version": 1,
+                "prompt": "Send the email?",
+                "toolAction": {
+                  "actionRequestId": "action-1",
+                  "invocationId": "invocation-1",
+                  "toolName": "send_email",
+                  "connectionId": "connection-1"
+                },
+                "target": {
+                  "type": "custom",
+                  "key": "tool_action_request",
+                  "revisionId": "action-1",
+                  "label": "Send email"
+                }
+              },
+              "result": null
+            }
+          ]
+        },
+        {
+          "label": "accepted",
+          "args": [
+            {
+              "status": "accepted",
+              "payload": {
+                "version": 1,
+                "prompt": "Send the email?",
+                "toolAction": {
+                  "actionRequestId": "action-1",
+                  "invocationId": "invocation-1",
+                  "toolName": "send_email",
+                  "connectionId": "connection-1"
+                },
+                "target": {
+                  "type": "custom",
+                  "key": "tool_action_request",
+                  "revisionId": "action-1",
+                  "label": "Send email"
+                }
+              },
+              "result": {
+                "version": 1,
+                "outcome": "accepted",
+                "toolAction": {
+                  "actionRequestId": "action-1",
+                  "invocationId": "invocation-1",
+                  "toolName": "send_email",
+                  "status": "executed",
+                  "result": "Email sent"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "label": "accepted, no result",
+          "args": [
+            {
+              "status": "accepted",
+              "payload": {
+                "version": 1,
+                "prompt": "Send the email?",
+                "toolAction": {
+                  "actionRequestId": "action-1",
+                  "invocationId": "invocation-1",
+                  "toolName": "send_email",
+                  "connectionId": "connection-1"
+                },
+                "target": {
+                  "type": "custom",
+                  "key": "tool_action_request",
+                  "revisionId": "action-1",
+                  "label": "Send email"
+                }
+              },
+              "result": null
+            }
+          ]
+        },
+        {
+          "label": "rejected with a reason",
+          "args": [
+            {
+              "status": "rejected",
+              "payload": {
+                "version": 1,
+                "prompt": "Send the email?",
+                "toolAction": {
+                  "actionRequestId": "action-1",
+                  "invocationId": "invocation-1",
+                  "toolName": "send_email",
+                  "connectionId": "connection-1"
+                },
+                "target": {
+                  "type": "custom",
+                  "key": "tool_action_request",
+                  "revisionId": "action-1",
+                  "label": "Send email"
+                }
+              },
+              "result": {
+                "version": 1,
+                "outcome": "rejected",
+                "reason": "Wrong recipient"
+              }
+            }
+          ]
+        },
+        {
+          "label": "rejected without a reason",
+          "args": [
+            {
+              "status": "rejected",
+              "payload": {
+                "version": 1,
+                "prompt": "Send the email?",
+                "toolAction": {
+                  "actionRequestId": "action-1",
+                  "invocationId": "invocation-1",
+                  "toolName": "send_email",
+                  "connectionId": "connection-1"
+                },
+                "target": {
+                  "type": "custom",
+                  "key": "tool_action_request",
+                  "revisionId": "action-1",
+                  "label": "Send email"
+                }
+              },
+              "result": {
+                "version": 1,
+                "outcome": "rejected",
+                "reason": null
+              }
+            }
+          ]
+        },
+        {
+          "label": "answered",
+          "args": [
+            {
+              "status": "answered",
+              "payload": {
+                "version": 1,
+                "toolAction": {
+                  "actionRequestId": "action-1",
+                  "invocationId": "invocation-1",
+                  "toolName": "send_email"
+                }
+              },
+              "result": {
+                "version": 1,
+                "answers": []
+              }
+            }
+          ]
+        },
+        {
+          "label": "expired",
+          "args": [
+            {
+              "status": "expired",
+              "payload": {
+                "version": 1,
+                "toolAction": {
+                  "actionRequestId": "action-1",
+                  "invocationId": "invocation-1",
+                  "toolName": "send_email"
+                }
+              },
+              "result": {
+                "version": 1,
+                "outcome": "superseded_by_comment",
+                "commentId": "comment-1"
+              }
+            }
+          ]
+        },
+        {
+          "label": "cancelled",
+          "args": [
+            {
+              "status": "cancelled",
+              "payload": {
+                "version": 1,
+                "toolAction": {
+                  "actionRequestId": "action-1",
+                  "invocationId": "invocation-1",
+                  "toolName": "send_email"
+                }
+              },
+              "result": {
+                "version": 1,
+                "outcome": "cancelled"
+              }
+            }
+          ]
+        },
+        {
+          "label": "failed",
+          "args": [
+            {
+              "status": "failed",
+              "payload": {
+                "version": 1,
+                "toolAction": {
+                  "actionRequestId": "action-1",
+                  "invocationId": "invocation-1",
+                  "toolName": "send_email"
+                }
+              },
+              "result": {
+                "version": 1,
+                "outcome": "failed",
+                "error": "Connection lost"
+              }
+            }
+          ]
+        },
+        {
+          "label": "unknown status",
+          "args": [
+            {
+              "status": "something_else",
+              "payload": {
+                "version": 1,
+                "toolAction": {
+                  "actionRequestId": "action-1",
+                  "invocationId": "invocation-1",
+                  "toolName": "send_email"
+                }
+              },
+              "result": null
+            }
+          ]
+        },
+        {
+          "label": "empty status",
+          "args": [
+            {
+              "status": "",
+              "payload": {
+                "version": 1,
+                "toolAction": {
+                  "actionRequestId": "action-1",
+                  "invocationId": "invocation-1",
+                  "toolName": "send_email"
+                }
+              },
+              "result": null
+            }
+          ]
+        },
+        {
+          "label": "status in capitals",
+          "args": [
+            {
+              "status": "ACCEPTED",
+              "payload": {
+                "version": 1,
+                "toolAction": {
+                  "actionRequestId": "action-1",
+                  "invocationId": "invocation-1",
+                  "toolName": "send_email"
+                }
+              },
+              "result": {
+                "version": 1,
+                "outcome": "accepted"
+              }
+            }
+          ]
+        }
+      ],
+      "draw": {
+        "as": "table"
+      }
+    },
+    {
+      "id": "tool-action-payload",
+      "title": "Different contents of an accepted card",
+      "modules": [
+        "server/src/routes/issues/interaction-wake-context.ts"
+      ],
+      "functions": [
+        "readToolActionContinuationContext"
+      ],
+      "cases": [
+        {
+          "label": "content missing",
+          "args": [
+            {
+              "status": "accepted"
+            }
+          ]
+        },
+        {
+          "label": "content undefined",
+          "args": [
+            {
+              "status": "accepted",
+              "payload": {
+                "$undefined": true
+              },
+              "result": {
+                "$undefined": true
+              }
+            }
+          ]
+        },
+        {
+          "label": "content null",
+          "args": [
+            {
+              "status": "accepted",
+              "payload": null,
+              "result": {
+                "version": 1,
+                "outcome": "accepted"
+              }
+            }
+          ]
+        },
+        {
+          "label": "content empty",
+          "args": [
+            {
+              "status": "accepted",
+              "payload": {},
+              "result": {
+                "version": 1,
+                "outcome": "accepted"
+              }
+            }
+          ]
+        },
+        {
+          "label": "content is a text",
+          "args": [
+            {
+              "status": "accepted",
+              "payload": "toolAction",
+              "result": {
+                "version": 1,
+                "outcome": "accepted"
+              }
+            }
+          ]
+        },
+        {
+          "label": "content is a number",
+          "args": [
+            {
+              "status": "accepted",
+              "payload": 42,
+              "result": {
+                "version": 1,
+                "outcome": "accepted"
+              }
+            }
+          ]
+        },
+        {
+          "label": "content is an empty list",
+          "args": [
+            {
+              "status": "accepted",
+              "payload": [],
+              "result": {
+                "version": 1,
+                "outcome": "accepted"
+              }
+            }
+          ]
+        },
+        {
+          "label": "ordinary confirmation, no tool",
+          "args": [
+            {
+              "status": "accepted",
+              "payload": {
+                "version": 1,
+                "prompt": "Approve the plan?"
+              },
+              "result": {
+                "version": 1,
+                "outcome": "accepted"
+              }
+            }
+          ]
+        },
+        {
+          "label": "confirmation of a document",
+          "args": [
+            {
+              "status": "accepted",
+              "payload": {
+                "version": 1,
+                "prompt": "Approve the plan?",
+                "target": {
+                  "type": "issue_document",
+                  "key": "plan",
+                  "revisionId": "revision-1"
+                }
+              },
+              "result": {
+                "version": 1,
+                "outcome": "accepted"
+              }
+            }
+          ]
+        },
+        {
+          "label": "tool action null",
+          "args": [
+            {
+              "status": "accepted",
+              "payload": {
+                "version": 1,
+                "toolAction": null
+              },
+              "result": {
+                "version": 1,
+                "outcome": "accepted"
+              }
+            }
+          ]
+        },
+        {
+          "label": "tool action empty",
+          "args": [
+            {
+              "status": "accepted",
+              "payload": {
+                "version": 1,
+                "toolAction": {}
+              },
+              "result": {
+                "version": 1,
+                "outcome": "accepted"
+              }
+            }
+          ]
+        },
+        {
+          "label": "tool action is a text",
+          "args": [
+            {
+              "status": "accepted",
+              "payload": {
+                "version": 1,
+                "toolAction": "action-1"
+              },
+              "result": {
+                "version": 1,
+                "outcome": "accepted"
+              }
+            }
+          ]
+        },
+        {
+          "label": "tool action is a list",
+          "args": [
+            {
+              "status": "accepted",
+              "payload": {
+                "version": 1,
+                "toolAction": [
+                  "action-1"
+                ]
+              },
+              "result": {
+                "version": 1,
+                "outcome": "accepted"
+              }
+            }
+          ]
+        },
+        {
+          "label": "only the request identifier",
+          "args": [
+            {
+              "status": "accepted",
+              "payload": {
+                "version": 1,
+                "toolAction": {
+                  "actionRequestId": "action-1"
+                }
+              },
+              "result": {
+                "version": 1,
+                "outcome": "accepted"
+              }
+            }
+          ]
+        },
+        {
+          "label": "only the tool name",
+          "args": [
+            {
+              "status": "accepted",
+              "payload": {
+                "version": 1,
+                "toolAction": {
+                  "toolName": "send_email"
+                }
+              },
+              "result": {
+                "version": 1,
+                "outcome": "accepted"
+              }
+            }
+          ]
+        },
+        {
+          "label": "empty identifiers",
+          "args": [
+            {
+              "status": "accepted",
+              "payload": {
+                "version": 1,
+                "toolAction": {
+                  "actionRequestId": "",
+                  "invocationId": "",
+                  "toolName": ""
+                }
+              },
+              "result": {
+                "version": 1,
+                "outcome": "accepted"
+              }
+            }
+          ]
+        },
+        {
+          "label": "identifiers with only spaces",
+          "args": [
+            {
+              "status": "accepted",
+              "payload": {
+                "version": 1,
+                "toolAction": {
+                  "actionRequestId": "  ",
+                  "invocationId": "  ",
+                  "toolName": "  "
+                }
+              },
+              "result": {
+                "version": 1,
+                "outcome": "accepted"
+              }
+            }
+          ]
+        },
+        {
+          "label": "identifiers with spaces around",
+          "args": [
+            {
+              "status": "accepted",
+              "payload": {
+                "version": 1,
+                "toolAction": {
+                  "actionRequestId": " action-1 ",
+                  "invocationId": " invocation-1 ",
+                  "toolName": " send_email "
+                }
+              },
+              "result": {
+                "version": 1,
+                "outcome": "accepted"
+              }
+            }
+          ]
+        },
+        {
+          "label": "identifiers are numbers",
+          "args": [
+            {
+              "status": "accepted",
+              "payload": {
+                "version": 1,
+                "toolAction": {
+                  "actionRequestId": 1,
+                  "invocationId": 2,
+                  "toolName": 3
+                }
+              },
+              "result": {
+                "version": 1,
+                "outcome": "accepted"
+              }
+            }
+          ]
+        },
+        {
+          "label": "identifiers are null",
+          "args": [
+            {
+              "status": "accepted",
+              "payload": {
+                "version": 1,
+                "toolAction": {
+                  "actionRequestId": null,
+                  "invocationId": null,
+                  "toolName": null
+                }
+              },
+              "result": {
+                "version": 1,
+                "outcome": "accepted"
+              }
+            }
+          ]
+        },
+        {
+          "label": "tool details directly in the content",
+          "args": [
+            {
+              "status": "accepted",
+              "payload": {
+                "version": 1,
+                "actionRequestId": "action-1",
+                "invocationId": "invocation-1",
+                "toolName": "send_email"
+              },
+              "result": {
+                "version": 1,
+                "outcome": "accepted"
+              }
+            }
+          ]
+        },
+        {
+          "label": "tool action only in the target",
+          "args": [
+            {
+              "status": "accepted",
+              "payload": {
+                "version": 1,
+                "target": {
+                  "type": "custom",
+                  "key": "tool_action_request",
+                  "revisionId": "action-1",
+                  "label": "Send email"
+                }
+              },
+              "result": {
+                "version": 1,
+                "outcome": "accepted"
+              }
+            }
+          ]
+        },
+        {
+          "label": "tool action request, other field name",
+          "args": [
+            {
+              "status": "accepted",
+              "payload": {
+                "version": 1,
+                "toolActionRequest": {
+                  "id": "action-1",
+                  "invocationId": "invocation-1",
+                  "toolName": "send_email"
+                }
+              },
+              "result": {
+                "version": 1,
+                "outcome": "accepted"
+              }
+            }
+          ]
+        },
+        {
+          "label": "extra unknown fields",
+          "args": [
+            {
+              "status": "accepted",
+              "payload": {
+                "version": 1,
+                "extra": "note",
+                "toolAction": {
+                  "actionRequestId": "action-1",
+                  "invocationId": "invocation-1",
+                  "toolName": "send_email",
+                  "extra": {
+                    "a": 1
+                  }
+                }
+              },
+              "result": {
+                "version": 1,
+                "outcome": "accepted",
+                "extra": true
+              }
+            }
+          ]
+        },
+        {
+          "label": "accents and symbols in the tool name",
+          "args": [
+            {
+              "status": "accepted",
+              "payload": {
+                "version": 1,
+                "toolAction": {
+                  "actionRequestId": "action-é-1",
+                  "invocationId": "invocation-1",
+                  "toolName": "créer/tâche:✓"
+                }
+              },
+              "result": {
+                "version": 1,
+                "outcome": "accepted"
+              }
+            }
+          ]
+        }
+      ],
+      "draw": {
+        "as": "table"
+      }
+    },
+    {
+      "id": "tool-action-result",
+      "title": "Different results of a card about a tool action",
+      "modules": [
+        "server/src/routes/issues/interaction-wake-context.ts"
+      ],
+      "functions": [
+        "readToolActionContinuationContext"
+      ],
+      "cases": [
+        {
+          "label": "result missing",
+          "args": [
+            {
+              "status": "accepted",
+              "payload": {
+                "version": 1,
+                "toolAction": {
+                  "actionRequestId": "action-1",
+                  "invocationId": "invocation-1",
+                  "toolName": "send_email"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "label": "result empty",
+          "args": [
+            {
+              "status": "accepted",
+              "payload": {
+                "version": 1,
+                "toolAction": {
+                  "actionRequestId": "action-1",
+                  "invocationId": "invocation-1",
+                  "toolName": "send_email"
+                }
+              },
+              "result": {}
+            }
+          ]
+        },
+        {
+          "label": "result is a text",
+          "args": [
+            {
+              "status": "accepted",
+              "payload": {
+                "version": 1,
+                "toolAction": {
+                  "actionRequestId": "action-1",
+                  "invocationId": "invocation-1",
+                  "toolName": "send_email"
+                }
+              },
+              "result": "done"
+            }
+          ]
+        },
+        {
+          "label": "result is a list",
+          "args": [
+            {
+              "status": "accepted",
+              "payload": {
+                "version": 1,
+                "toolAction": {
+                  "actionRequestId": "action-1",
+                  "invocationId": "invocation-1",
+                  "toolName": "send_email"
+                }
+              },
+              "result": [
+                "done"
+              ]
+            }
+          ]
+        },
+        {
+          "label": "result is false",
+          "args": [
+            {
+              "status": "accepted",
+              "payload": {
+                "version": 1,
+                "toolAction": {
+                  "actionRequestId": "action-1",
+                  "invocationId": "invocation-1",
+                  "toolName": "send_email"
+                }
+              },
+              "result": false
+            }
+          ]
+        },
+        {
+          "label": "tool action null in the result",
+          "args": [
+            {
+              "status": "accepted",
+              "payload": {
+                "version": 1,
+                "toolAction": {
+                  "actionRequestId": "action-1",
+                  "invocationId": "invocation-1",
+                  "toolName": "send_email"
+                }
+              },
+              "result": {
+                "version": 1,
+                "outcome": "accepted",
+                "toolAction": null
+              }
+            }
+          ]
+        },
+        {
+          "label": "tool action empty in the result",
+          "args": [
+            {
+              "status": "accepted",
+              "payload": {
+                "version": 1,
+                "toolAction": {
+                  "actionRequestId": "action-1",
+                  "invocationId": "invocation-1",
+                  "toolName": "send_email"
+                }
+              },
+              "result": {
+                "version": 1,
+                "outcome": "accepted",
+                "toolAction": {}
+              }
+            }
+          ]
+        },
+        {
+          "label": "tool ran with success",
+          "args": [
+            {
+              "status": "accepted",
+              "payload": {
+                "version": 1,
+                "toolAction": {
+                  "actionRequestId": "action-1",
+                  "invocationId": "invocation-1",
+                  "toolName": "send_email"
+                }
+              },
+              "result": {
+                "version": 1,
+                "outcome": "accepted",
+                "toolAction": {
+                  "status": "executed",
+                  "resultSummary": "Email sent"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "label": "tool ran with an error",
+          "args": [
+            {
+              "status": "accepted",
+              "payload": {
+                "version": 1,
+                "toolAction": {
+                  "actionRequestId": "action-1",
+                  "invocationId": "invocation-1",
+                  "toolName": "send_email"
+                }
+              },
+              "result": {
+                "version": 1,
+                "outcome": "accepted",
+                "toolAction": {
+                  "status": "failed",
+                  "errorCode": "timeout",
+                  "errorMessage": "No answer"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "label": "tool action only in the result",
+          "args": [
+            {
+              "status": "accepted",
+              "payload": {
+                "version": 1,
+                "prompt": "Send the email?"
+              },
+              "result": {
+                "version": 1,
+                "outcome": "accepted",
+                "toolAction": {
+                  "actionRequestId": "action-1",
+                  "invocationId": "invocation-1",
+                  "toolName": "send_email",
+                  "status": "executed"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "label": "content and result name different actions",
+          "args": [
+            {
+              "status": "accepted",
+              "payload": {
+                "version": 1,
+                "toolAction": {
+                  "actionRequestId": "action-1",
+                  "invocationId": "invocation-1",
+                  "toolName": "send_email"
+                }
+              },
+              "result": {
+                "version": 1,
+                "outcome": "accepted",
+                "toolAction": {
+                  "actionRequestId": "action-2",
+                  "invocationId": "invocation-2",
+                  "toolName": "delete_file",
+                  "status": "executed"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "label": "status accepted but result rejected",
+          "args": [
+            {
+              "status": "accepted",
+              "payload": {
+                "version": 1,
+                "toolAction": {
+                  "actionRequestId": "action-1",
+                  "invocationId": "invocation-1",
+                  "toolName": "send_email"
+                }
+              },
+              "result": {
+                "version": 1,
+                "outcome": "rejected",
+                "reason": "No"
+              }
+            }
+          ]
+        },
+        {
+          "label": "status rejected but result accepted",
+          "args": [
+            {
+              "status": "rejected",
+              "payload": {
+                "version": 1,
+                "toolAction": {
+                  "actionRequestId": "action-1",
+                  "invocationId": "invocation-1",
+                  "toolName": "send_email"
+                }
+              },
+              "result": {
+                "version": 1,
+                "outcome": "accepted"
+              }
+            }
+          ]
+        },
+        {
+          "label": "rejected, empty reason",
+          "args": [
+            {
+              "status": "rejected",
+              "payload": {
+                "version": 1,
+                "toolAction": {
+                  "actionRequestId": "action-1",
+                  "invocationId": "invocation-1",
+                  "toolName": "send_email"
+                }
+              },
+              "result": {
+                "version": 1,
+                "outcome": "rejected",
+                "reason": ""
+              }
+            }
+          ]
+        },
+        {
+          "label": "rejected, reason with only spaces",
+          "args": [
+            {
+              "status": "rejected",
+              "payload": {
+                "version": 1,
+                "toolAction": {
+                  "actionRequestId": "action-1",
+                  "invocationId": "invocation-1",
+                  "toolName": "send_email"
+                }
+              },
+              "result": {
+                "version": 1,
+                "outcome": "rejected",
+                "reason": "   "
+              }
+            }
+          ]
+        },
+        {
+          "label": "rejected, reason is a number",
+          "args": [
+            {
+              "status": "rejected",
+              "payload": {
+                "version": 1,
+                "toolAction": {
+                  "actionRequestId": "action-1",
+                  "invocationId": "invocation-1",
+                  "toolName": "send_email"
+                }
+              },
+              "result": {
+                "version": 1,
+                "outcome": "rejected",
+                "reason": 7
+              }
+            }
+          ]
+        },
+        {
+          "label": "rejected, reason on several lines",
+          "args": [
+            {
+              "status": "rejected",
+              "payload": {
+                "version": 1,
+                "toolAction": {
+                  "actionRequestId": "action-1",
+                  "invocationId": "invocation-1",
+                  "toolName": "send_email"
+                }
+              },
+              "result": {
+                "version": 1,
+                "outcome": "rejected",
+                "reason": "Wrong recipient.\nUse the team address."
+              }
+            }
+          ]
+        },
+        {
+          "label": "rejected, ordinary card without a tool",
+          "args": [
+            {
+              "status": "rejected",
+              "payload": {
+                "version": 1,
+                "prompt": "Approve the plan?"
+              },
+              "result": {
+                "version": 1,
+                "outcome": "rejected",
+                "reason": "Too long"
+              }
+            }
+          ]
+        }
+      ],
+      "draw": {
+        "as": "table"
+      }
+    }
+  ]
+}

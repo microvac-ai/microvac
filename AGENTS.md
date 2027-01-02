@@ -237,6 +237,8 @@ When you are asked to fix a bug, attempt to use test-driven development and prov
 
 Fill in every section of [`.github/PULL_REQUEST_TEMPLATE.md`](.github/PULL_REQUEST_TEMPLATE.md), however you create the pull request. Do not write an ad-hoc body. See "PR Requirements" in `CONTRIBUTING.md` for the details and thinking-path examples.
 
+If you change a business rule on purpose, announce it in an `evidence` block of the description, before you push. CI compares the rules before and after, and shows each change that is not announced as a surprise (`tools/evidence/README.md`).
+
 ## 12. Definition of Done
 
 A change is done when all are true:

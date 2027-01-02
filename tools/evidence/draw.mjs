@@ -99,7 +99,7 @@ function drawTable(behaviour) {
     `  before  ${value(behaviour.before, index)}`,
     `  after   ${value(behaviour.after, index)}`,
   ]);
-  return examples.length > MAX_LINES ? [...rows, `(${examples.length - MAX_LINES} more in the JSON)`] : rows;
+  return examples.length > MAX_LINES ? [...rows, `(${examples.length - MAX_LINES} more, not drawn)`] : rows;
 }
 
 function picture(behaviour) {
@@ -113,7 +113,7 @@ function picture(behaviour) {
   return [
     `${axis.name}, from left to right: ${axis.values[0].label} to ${axis.values.at(-1).label}`,
     ...drawn.flatMap((line) => [...(line.name ? [line.name] : []), ...(symbols ? drawSymbols(behaviour, line, symbols) : drawCurve(behaviour, line)).map((text) => `  ${text}`)]),
-    ...(lines.length > MAX_LINES ? [`(${lines.length - MAX_LINES} more in the JSON)`] : []),
+    ...(lines.length > MAX_LINES ? [`(${lines.length - MAX_LINES} more, not drawn)`] : []),
     ...(symbols ? [...symbols.values()].map((entry) => `${entry.symbol} = ${entry.meaning}`) : []),
   ];
 }

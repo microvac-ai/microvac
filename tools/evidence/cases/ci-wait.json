@@ -1,0 +1,677 @@
+{
+  "version": 1,
+  "title": "Waiting for CI must use a script monitor",
+  "behaviours": [
+    {
+      "id": "ci-wait-who-and-switch",
+      "title": "Who is asking, and is the rule switched on",
+      "modules": [
+        "server/src/microvac/pr-ci-monitor/agent-ci-guard.ts"
+      ],
+      "functions": [
+        "assertAgentCiWaitUsesScriptMonitor"
+      ],
+      "axes": [
+        {
+          "name": "actor",
+          "values": [
+            {
+              "label": "agent",
+              "value": {
+                "type": "agent"
+              }
+            },
+            {
+              "label": "board user",
+              "value": {
+                "type": "board"
+              }
+            },
+            {
+              "label": "user",
+              "value": {
+                "type": "user"
+              }
+            },
+            {
+              "label": "system",
+              "value": {
+                "type": "system"
+              }
+            },
+            {
+              "label": "nobody signed in",
+              "value": {
+                "type": "none"
+              }
+            },
+            {
+              "label": "agent in capitals",
+              "value": {
+                "type": "AGENT"
+              }
+            },
+            {
+              "label": "empty type",
+              "value": {
+                "type": ""
+              }
+            },
+            {
+              "label": "type is null",
+              "value": {
+                "type": null
+              }
+            },
+            {
+              "label": "type missing",
+              "value": {}
+            },
+            {
+              "label": "actor is null",
+              "value": null
+            },
+            {
+              "label": "actor missing",
+              "value": {
+                "$undefined": true
+              }
+            }
+          ]
+        },
+        {
+          "name": "rule",
+          "values": [
+            {
+              "label": "rule on",
+              "value": true
+            },
+            {
+              "label": "rule off",
+              "value": false
+            },
+            {
+              "label": "rule not given (default)",
+              "value": {
+                "$undefined": true
+              }
+            }
+          ]
+        },
+        {
+          "name": "monitor",
+          "values": [
+            {
+              "label": "no monitor",
+              "value": null
+            },
+            {
+              "label": "waits for a person",
+              "value": {
+                "nextCheckAt": "2026-01-15T12:00:00.000Z",
+                "notes": "Wait for the customer to reply"
+              }
+            },
+            {
+              "label": "waits for CI",
+              "value": {
+                "nextCheckAt": "2026-01-15T12:00:00.000Z",
+                "notes": "Wait for CI to finish on the pull request"
+              }
+            },
+            {
+              "label": "waits for CI with a script",
+              "value": {
+                "kind": "script",
+                "nextCheckAt": "2026-01-15T12:00:00.000Z",
+                "notes": "Wait for CI to finish on the pull request",
+                "script": "gh pr checks 411"
+              }
+            }
+          ]
+        }
+      ],
+      "args": [
+        {
+          "$axis": "actor"
+        },
+        {
+          "$axis": "monitor"
+        },
+        {
+          "$axis": "rule"
+        }
+      ],
+      "draw": {
+        "as": "symbols",
+        "along": "monitor"
+      }
+    },
+    {
+      "id": "ci-wait-note-wording",
+      "title": "Which wording in the note counts as waiting for CI",
+      "modules": [
+        "server/src/microvac/pr-ci-monitor/agent-ci-guard.ts"
+      ],
+      "functions": [
+        "assertAgentCiWaitUsesScriptMonitor"
+      ],
+      "axes": [
+        {
+          "name": "note",
+          "values": [
+            {
+              "label": "empty note",
+              "value": {
+                "notes": ""
+              }
+            },
+            {
+              "label": "only spaces",
+              "value": {
+                "notes": "   "
+              }
+            },
+            {
+              "label": "CI",
+              "value": {
+                "notes": "CI"
+              }
+            },
+            {
+              "label": "ci in small letters",
+              "value": {
+                "notes": "waiting for ci"
+              }
+            },
+            {
+              "label": "CI with punctuation",
+              "value": {
+                "notes": "Waiting (CI)."
+              }
+            },
+            {
+              "label": "CI/CD",
+              "value": {
+                "notes": "Wait for the CI/CD run"
+              }
+            },
+            {
+              "label": "CI on a second line",
+              "value": {
+                "notes": "Work is pushed.\nWaiting for CI"
+              }
+            },
+            {
+              "label": "continuous integration",
+              "value": {
+                "notes": "Wait for continuous integration"
+              }
+            },
+            {
+              "label": "GitHub Actions",
+              "value": {
+                "notes": "Wait for GitHub Actions to finish"
+              }
+            },
+            {
+              "label": "GitHub checks",
+              "value": {
+                "notes": "Wait for GitHub checks to pass"
+              }
+            },
+            {
+              "label": "PR checks",
+              "value": {
+                "notes": "Check PR checks again"
+              }
+            },
+            {
+              "label": "pull request checks",
+              "value": {
+                "notes": "Wait for pull request checks"
+              }
+            },
+            {
+              "label": "status checks",
+              "value": {
+                "notes": "Wait for the required status checks"
+              }
+            },
+            {
+              "label": "check run",
+              "value": {
+                "notes": "Wait for the check run to complete"
+              }
+            },
+            {
+              "label": "workflow run",
+              "value": {
+                "notes": "Wait for the workflow run"
+              }
+            },
+            {
+              "label": "pipeline",
+              "value": {
+                "notes": "Wait for the pipeline to turn green"
+              }
+            },
+            {
+              "label": "build",
+              "value": {
+                "notes": "Wait for the build to finish"
+              }
+            },
+            {
+              "label": "tests",
+              "value": {
+                "notes": "Wait for the tests to pass"
+              }
+            },
+            {
+              "label": "CI mentioned but not awaited",
+              "value": {
+                "notes": "CI is green, wait for the reviewer"
+              }
+            },
+            {
+              "label": "pull request review",
+              "value": {
+                "notes": "Wait for a review on the pull request"
+              }
+            },
+            {
+              "label": "deployment",
+              "value": {
+                "notes": "Wait for the deployment to finish"
+              }
+            },
+            {
+              "label": "words containing ci (decision, social)",
+              "value": {
+                "notes": "Wait for the social team decision"
+              }
+            },
+            {
+              "label": "check in with a person",
+              "value": {
+                "notes": "Check in with the customer tomorrow"
+              }
+            },
+            {
+              "label": "sales pipeline",
+              "value": {
+                "notes": "Review the sales pipeline next week"
+              }
+            }
+          ]
+        },
+        {
+          "name": "actor",
+          "values": [
+            {
+              "label": "agent",
+              "value": {
+                "type": "agent"
+              }
+            },
+            {
+              "label": "board user",
+              "value": {
+                "type": "board"
+              }
+            }
+          ]
+        }
+      ],
+      "args": [
+        {
+          "$axis": "actor"
+        },
+        {
+          "$axis": "note"
+        },
+        true
+      ],
+      "draw": {
+        "as": "symbols",
+        "along": "note"
+      }
+    },
+    {
+      "id": "ci-wait-monitor-fields",
+      "title": "Where CI is mentioned, and what kind of monitor it is",
+      "modules": [
+        "server/src/microvac/pr-ci-monitor/agent-ci-guard.ts"
+      ],
+      "functions": [
+        "assertAgentCiWaitUsesScriptMonitor"
+      ],
+      "axes": [
+        {
+          "name": "monitor",
+          "values": [
+            {
+              "label": "service is GitHub Actions",
+              "value": {
+                "serviceName": "GitHub Actions"
+              }
+            },
+            {
+              "label": "service is github",
+              "value": {
+                "serviceName": "github"
+              }
+            },
+            {
+              "label": "service is CI",
+              "value": {
+                "serviceName": "CI"
+              }
+            },
+            {
+              "label": "service is unrelated",
+              "value": {
+                "serviceName": "Payment provider"
+              }
+            },
+            {
+              "label": "link to an Actions run",
+              "value": {
+                "externalRef": "https://github.com/example/repo/actions/runs/123456"
+              }
+            },
+            {
+              "label": "link to PR checks",
+              "value": {
+                "externalRef": "https://github.com/example/repo/pull/411/checks"
+              }
+            },
+            {
+              "label": "link to a pull request",
+              "value": {
+                "externalRef": "https://github.com/example/repo/pull/411"
+              }
+            },
+            {
+              "label": "link to an unrelated page",
+              "value": {
+                "externalRef": "https://example.com/orders/411"
+              }
+            },
+            {
+              "label": "CI service, neutral note",
+              "value": {
+                "kind": "external_service",
+                "serviceName": "GitHub Actions",
+                "notes": "Look again later"
+              }
+            },
+            {
+              "label": "neutral service, CI note",
+              "value": {
+                "kind": "external_service",
+                "serviceName": "Example service",
+                "notes": "Wait for CI"
+              }
+            },
+            {
+              "label": "CI note, kind is null",
+              "value": {
+                "kind": null,
+                "notes": "Wait for CI"
+              }
+            },
+            {
+              "label": "CI note, kind is empty",
+              "value": {
+                "kind": "",
+                "notes": "Wait for CI"
+              }
+            },
+            {
+              "label": "CI note, unknown kind",
+              "value": {
+                "kind": "something_else",
+                "notes": "Wait for CI"
+              }
+            },
+            {
+              "label": "CI note, kind script, no script",
+              "value": {
+                "kind": "script",
+                "notes": "Wait for CI"
+              }
+            },
+            {
+              "label": "CI note, kind script, empty script",
+              "value": {
+                "kind": "script",
+                "notes": "Wait for CI",
+                "script": ""
+              }
+            },
+            {
+              "label": "CI note, kind script, script text",
+              "value": {
+                "kind": "script",
+                "notes": "Wait for CI",
+                "script": "gh pr checks 411"
+              }
+            },
+            {
+              "label": "CI note, script text, no kind",
+              "value": {
+                "notes": "Wait for CI",
+                "script": "gh pr checks 411"
+              }
+            },
+            {
+              "label": "CI note, script is an object",
+              "value": {
+                "notes": "Wait for CI",
+                "script": {
+                  "command": "gh pr checks 411"
+                }
+              }
+            },
+            {
+              "label": "CI note, script is null",
+              "value": {
+                "notes": "Wait for CI",
+                "script": null
+              }
+            },
+            {
+              "label": "CI note, type script",
+              "value": {
+                "type": "script",
+                "notes": "Wait for CI"
+              }
+            },
+            {
+              "label": "script monitor unrelated to CI",
+              "value": {
+                "kind": "script",
+                "notes": "Wait for the export file",
+                "script": "test -f export.csv"
+              }
+            }
+          ]
+        },
+        {
+          "name": "rule",
+          "values": [
+            {
+              "label": "rule on",
+              "value": true
+            },
+            {
+              "label": "rule off",
+              "value": false
+            }
+          ]
+        }
+      ],
+      "args": [
+        {
+          "type": "agent"
+        },
+        {
+          "$axis": "monitor"
+        },
+        {
+          "$axis": "rule"
+        }
+      ],
+      "draw": {
+        "as": "symbols",
+        "along": "monitor"
+      }
+    },
+    {
+      "id": "ci-wait-odd-monitors",
+      "title": "Empty and unusual monitor values",
+      "modules": [
+        "server/src/microvac/pr-ci-monitor/agent-ci-guard.ts"
+      ],
+      "functions": [
+        "assertAgentCiWaitUsesScriptMonitor"
+      ],
+      "axes": [
+        {
+          "name": "monitor",
+          "values": [
+            {
+              "label": "missing",
+              "value": {
+                "$undefined": true
+              }
+            },
+            {
+              "label": "null",
+              "value": null
+            },
+            {
+              "label": "empty object",
+              "value": {}
+            },
+            {
+              "label": "empty list",
+              "value": []
+            },
+            {
+              "label": "list with a CI monitor",
+              "value": [
+                {
+                  "notes": "Wait for CI"
+                }
+              ]
+            },
+            {
+              "label": "empty text",
+              "value": ""
+            },
+            {
+              "label": "plain text about CI",
+              "value": "Wait for CI"
+            },
+            {
+              "label": "zero",
+              "value": 0
+            },
+            {
+              "label": "number",
+              "value": 42
+            },
+            {
+              "label": "true",
+              "value": true
+            },
+            {
+              "label": "false",
+              "value": false
+            },
+            {
+              "label": "only a check time",
+              "value": {
+                "nextCheckAt": "2026-01-15T12:00:00.000Z"
+              }
+            },
+            {
+              "label": "all texts are null",
+              "value": {
+                "kind": null,
+                "notes": null,
+                "serviceName": null,
+                "externalRef": null
+              }
+            },
+            {
+              "label": "note is a number",
+              "value": {
+                "notes": 42
+              }
+            },
+            {
+              "label": "note is a list about CI",
+              "value": {
+                "notes": [
+                  "Wait for CI"
+                ]
+              }
+            },
+            {
+              "label": "CI in an unknown field",
+              "value": {
+                "comment": "Wait for CI"
+              }
+            },
+            {
+              "label": "CI monitor nested inside",
+              "value": {
+                "monitor": {
+                  "notes": "Wait for CI"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "actor",
+          "values": [
+            {
+              "label": "agent",
+              "value": {
+                "type": "agent"
+              }
+            },
+            {
+              "label": "board user",
+              "value": {
+                "type": "board"
+              }
+            },
+            {
+              "label": "actor is null",
+              "value": null
+            }
+          ]
+        }
+      ],
+      "args": [
+        {
+          "$axis": "actor"
+        },
+        {
+          "$axis": "monitor"
+        },
+        true
+      ],
+      "draw": {
+        "as": "symbols",
+        "along": "monitor"
+      }
+    }
+  ]
+}
