@@ -129,7 +129,7 @@ export function AllCompaniesHomePage({ SubjectsView }: { SubjectsView?: HomeSubj
             companyId={company.id}
             companyName={company.name}
             companyChip={<CompanyChip company={company} />}
-            subjects={SubjectsView && bySubject ? <SubjectsView companyId={company.id} companyPrefix={company.issuePrefix} since={data?.sinceFrom} /> : null}
+            subjects={SubjectsView && bySubject ? <SubjectsView companyId={company.id} companyPrefix={company.issuePrefix} since={data?.sinceFrom} period={since} /> : null}
             data={data}
             isPending={query?.isPending ?? true}
             isError={query?.isError ?? false}
@@ -214,12 +214,15 @@ function CompanyHomeBlock({
       ) : null}
 
       <div className="grid grid-cols-2 gap-3 sm:max-w-md">
-        <MetricCard
-          icon={CircleDot}
-          value={data ? data.counts.pendingDecisions : "—"}
-          label={t("microvac.home.counters.decisions")}
-          to="/decisions"
-        />
+        {/* This count has approvals only; the view by subject counts every decision itself. */}
+        {subjects ? null : (
+          <MetricCard
+            icon={CircleDot}
+            value={data ? data.counts.pendingDecisions : "—"}
+            label={t("microvac.home.counters.decisions")}
+            to="/decisions"
+          />
+        )}
         <MetricCard
           icon={AlertTriangle}
           value={data ? data.counts.blockedTasks : "—"}

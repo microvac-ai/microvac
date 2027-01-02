@@ -71,7 +71,8 @@ var NAMESPACE = "home-overview";
 var messages = {
   en: {
     home: {
-      since: "Since your last visit",
+      decisions: "Decisions that wait for you: {{count}}",
+      since: { last_visit: "Since your last visit", "24h": "Last 24 hours", "7d": "Last 7 days" },
       nothing: "No result reported in this period.",
       noGoal: "Without a goal",
       noSubject: "No subject yet. Agents create one when they start a task.",
@@ -105,7 +106,8 @@ var messages = {
   },
   fr: {
     home: {
-      since: "Depuis ta derni\xE8re visite",
+      decisions: "D\xE9cisions qui t'attendent : {{count}}",
+      since: { last_visit: "Depuis ta derni\xE8re visite", "24h": "Derni\xE8res 24 heures", "7d": "7 derniers jours" },
       nothing: "Aucun r\xE9sultat signal\xE9 sur cette p\xE9riode.",
       noGoal: "Sans objectif",
       noSubject: "Aucun sujet pour l'instant. Les agents en cr\xE9ent un quand ils commencent une t\xE2che.",
@@ -203,7 +205,7 @@ async function loadWaiting(companyId) {
     subjectId: subjects[taskOf(item) ?? ""]?.id ?? null
   }));
 }
-function SubjectHome({ companyId, companyPrefix, since }) {
+function SubjectHome({ companyId, companyPrefix, since, period }) {
   const { t } = import_ui2.i18n.useTranslation(NAMESPACE);
   const key = keyOf(companyId);
   const live = { enabled: since !== void 0, retry: false, refetchInterval: REFRESH_MS };
@@ -220,8 +222,9 @@ function SubjectHome({ companyId, companyPrefix, since }) {
   const groups = groupByGoal(subjects, goals.data, cards);
   const lineOf = (subject) => /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(SubjectRow, { companyId, companyPrefix, subject, waiting: cards.filter(({ subjectId }) => subjectId === subject.id) }, subject.id);
   return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "flex flex-col gap-6", "data-subject-home": companyId, children: [
+    waiting.data ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(import_ui2.Link, { to: `/${companyPrefix}/decisions`, className: "text-sm font-medium text-foreground hover:underline", children: t("home.decisions", { count: cards.length }) }) : null,
     /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("section", { className: "flex flex-col gap-2", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("h2", { className: HEADING, children: t("home.since") }),
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("h2", { className: HEADING, children: t(`home.since.${period}`) }),
       delivered.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("p", { className: "text-sm text-muted-foreground", children: t("home.nothing") }) : null,
       /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("ul", { className: "flex flex-col gap-2", children: delivered.map(({ taskId, subjectId, text, at }) => /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("li", { className: "text-sm", children: [
         /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(import_ui2.Link, { to: `/${companyPrefix}/issues/${taskId}`, className: "text-foreground hover:underline", children: text }),

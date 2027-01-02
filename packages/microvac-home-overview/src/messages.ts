@@ -4,7 +4,8 @@ export const NAMESPACE = "home-overview";
 export const messages = {
   en: {
     home: {
-      since: "Since your last visit",
+      decisions: "Decisions that wait for you: {{count}}",
+      since: { last_visit: "Since your last visit", "24h": "Last 24 hours", "7d": "Last 7 days" },
       nothing: "No result reported in this period.",
       noGoal: "Without a goal",
       noSubject: "No subject yet. Agents create one when they start a task.",
@@ -38,7 +39,8 @@ export const messages = {
   },
   fr: {
     home: {
-      since: "Depuis ta dernière visite",
+      decisions: "Décisions qui t'attendent : {{count}}",
+      since: { last_visit: "Depuis ta dernière visite", "24h": "Dernières 24 heures", "7d": "7 derniers jours" },
       nothing: "Aucun résultat signalé sur cette période.",
       noGoal: "Sans objectif",
       noSubject: "Aucun sujet pour l'instant. Les agents en créent un quand ils commencent une tâche.",

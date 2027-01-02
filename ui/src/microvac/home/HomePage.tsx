@@ -128,12 +128,15 @@ export function HomePage({ SubjectsView }: { SubjectsView?: HomeSubjectsView }) 
       ) : null}
 
       <div className="grid grid-cols-2 gap-3 sm:max-w-md">
-        <MetricCard
-          icon={CircleDot}
-          value={data ? data.counts.pendingDecisions : "—"}
-          label={t("microvac.home.counters.decisions")}
-          to="/decisions"
-        />
+        {/* This count has approvals only; the view by subject counts every decision itself. */}
+        {bySubject ? null : (
+          <MetricCard
+            icon={CircleDot}
+            value={data ? data.counts.pendingDecisions : "—"}
+            label={t("microvac.home.counters.decisions")}
+            to="/decisions"
+          />
+        )}
         <MetricCard
           icon={AlertTriangle}
           value={data ? data.counts.blockedTasks : "—"}
@@ -168,7 +171,7 @@ export function HomePage({ SubjectsView }: { SubjectsView?: HomeSubjectsView }) 
           <>
             <div className="flex">{periodButtons}</div>
             {query.isError ? <p role="alert" className="text-sm text-destructive">{query.error.message}</p> : null}
-            <SubjectsView companyId={selectedCompanyId} companyPrefix={selectedCompany?.issuePrefix ?? ""} since={data?.sinceFrom} />
+            <SubjectsView companyId={selectedCompanyId} companyPrefix={selectedCompany?.issuePrefix ?? ""} since={data?.sinceFrom} period={since} />
           </>
         ) : (
           <HomeDashboardTable

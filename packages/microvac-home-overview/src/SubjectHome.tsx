@@ -16,6 +16,8 @@ export interface SubjectHomeProps {
   companyPrefix: string;
   /** ISO date; absent while the host page loads it. */
   since?: string;
+  /** The period that `since` starts. */
+  period: "last_visit" | "24h" | "7d";
 }
 
 const REFRESH_MS = 60_000;
@@ -45,7 +47,7 @@ async function loadWaiting(companyId: string): Promise<Waiting[]> {
   }));
 }
 
-export function SubjectHome({ companyId, companyPrefix, since }: SubjectHomeProps) {
+export function SubjectHome({ companyId, companyPrefix, since, period }: SubjectHomeProps) {
   const { t } = i18n.useTranslation(NAMESPACE);
   const key = keyOf(companyId);
   const live = { enabled: since !== undefined, retry: false, refetchInterval: REFRESH_MS };
@@ -67,8 +69,11 @@ export function SubjectHome({ companyId, companyPrefix, since }: SubjectHomeProp
   );
   return (
     <div className="flex flex-col gap-6" data-subject-home={companyId}>
+      {waiting.data ? (
+        <Link to={`/${companyPrefix}/decisions`} className="text-sm font-medium text-foreground hover:underline">{t("home.decisions", { count: cards.length })}</Link>
+      ) : null}
       <section className="flex flex-col gap-2">
-        <h2 className={HEADING}>{t("home.since")}</h2>
+        <h2 className={HEADING}>{t(`home.since.${period}`)}</h2>
         {delivered.length === 0 ? <p className="text-sm text-muted-foreground">{t("home.nothing")}</p> : null}
         <ul className="flex flex-col gap-2">
           {delivered.map(({ taskId, subjectId, text, at }) => (
