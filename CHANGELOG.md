@@ -1,3 +1,28 @@
+# [0.2.0-rc.161](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.160...microvac-v0.2.0-rc.161) (2027-01-02)
+
+
+### Bug Fixes
+
+* **evidence:** do not compare a version that gives only errors ([b205e3c](https://github.com/microvac-ai/microvac/commit/b205e3cdaecf2d8080c2919213efe009fda41f3f))
+* **evidence:** replace every star of a package export ([a0736e6](https://github.com/microvac-ai/microvac/commit/a0736e65b7c625233ac8c0b19a92344750af5761))
+* **home:** count the open tasks of the whole tree of a subject ([fc37b23](https://github.com/microvac-ai/microvac/commit/fc37b2348be239638417eaaf097b1381dcd8c764))
+* **planning:** copy the publication text with the shared helper ([fda31e8](https://github.com/microvac-ai/microvac/commit/fda31e8c7c0bd07020a0e656500e4fddfc6cd5dd))
+
+
+### Features
+
+* **decisions:** group by subject and notify emergencies only ([453927f](https://github.com/microvac-ai/microvac/commit/453927f6da7eb3c3169321bd09625a517bf7d0a5))
+* **evidence:** run private functions and rules inside service files ([b0ef94b](https://github.com/microvac-ai/microvac/commit/b0ef94b540456fce18a7ef3c86cb63a64fdf2784))
+* **evidence:** show a behaviour before and after a change ([d363304](https://github.com/microvac-ai/microvac/commit/d363304c5e41c28912d121ee16b6d3dcd7e7b8f9))
+* **home:** add subjects and their link to a root task ([dfe8384](https://github.com/microvac-ai/microvac/commit/dfe83844ae11f90e99029892bd2df7aef6d3ae19))
+* **home:** count every decision and name the period in the view by subject ([8978ebd](https://github.com/microvac-ai/microvac/commit/8978ebd7f3004f95507b916f3fd6d393f85f7eb2))
+* **home:** keep the result of a task and read the home page by subject ([8d06414](https://github.com/microvac-ai/microvac/commit/8d0641435167b011d83d361b113834fb35b2fcd1))
+* **home:** let agents attach a task to a subject, and people correct it ([0593ae9](https://github.com/microvac-ai/microvac/commit/0593ae9577c8cead0f43a5da4b41db922f9bb1c5))
+* **home:** show the home page by subject ([80c909e](https://github.com/microvac-ai/microvac/commit/80c909ebc0bd6148a319c1bcfdc40f5d402608bc))
+* **planning:** record manual publication links ([#531](https://github.com/microvac-ai/microvac/issues/531)) ([045554f](https://github.com/microvac-ai/microvac/commit/045554fe52fc68dd9a7ebcc0485fe944092a6676))
+* **planning:** repousser/avancer via PATCH /schedule (MON-2211-3) ([#533](https://github.com/microvac-ai/microvac/issues/533)) ([32e8e32](https://github.com/microvac-ai/microvac/commit/32e8e3222b2484c740b54f2a791e1efa65b747dd))
+* **plugins:** let a plugin route find the root of a task ([9981a54](https://github.com/microvac-ai/microvac/commit/9981a544db2760f2dc6146ffb0251ccac071e202))
+
 # [0.2.0-rc.160](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.159...microvac-v0.2.0-rc.160) (2027-01-01)
 
 
