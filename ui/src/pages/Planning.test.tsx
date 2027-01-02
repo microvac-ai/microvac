@@ -277,6 +277,66 @@ describe("Planning", () => {
     await act(async () => root.unmount());
   });
 
+  it("postpones a scheduled publication to a later date via PATCH /schedule", async () => {
+    listMock.mockResolvedValue([
+      publication({ id: "pub-1", status: "scheduled", scheduledAt: "2099-01-10T09:00:00.000Z", version: 5, content: { text: "Scheduled content" } }),
+    ]);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const root = await renderPage(client);
+
+    const postponeButton = findButton("Postpone");
+    expect(postponeButton).toBeTruthy();
+    await act(async () => { postponeButton?.dispatchEvent(new MouseEvent("click", { bubbles: true })); });
+    await flushReact();
+
+    const input = container.querySelector('input[type="datetime-local"]') as HTMLInputElement;
+    expect(input).toBeTruthy();
+    const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")!.set!;
+    await act(async () => {
+      setter.call(input, "2099-01-15T10:00");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await flushReact();
+
+    const saveButton = findButton("Save date");
+    await act(async () => { saveButton?.dispatchEvent(new MouseEvent("click", { bubbles: true })); });
+    await flushReact();
+
+    expect(scheduleMock).toHaveBeenCalledWith("company-1", "pub-1", 5, expect.stringContaining("2099-01-15"));
+
+    await act(async () => root.unmount());
+  });
+
+  it("advances a scheduled publication to an earlier date directly, as a human, via PATCH /schedule", async () => {
+    listMock.mockResolvedValue([
+      publication({ id: "pub-1", status: "scheduled", scheduledAt: "2099-01-10T09:00:00.000Z", version: 5, content: { text: "Scheduled content" } }),
+    ]);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const root = await renderPage(client);
+
+    const advanceButton = findButton("Advance");
+    expect(advanceButton).toBeTruthy();
+    await act(async () => { advanceButton?.dispatchEvent(new MouseEvent("click", { bubbles: true })); });
+    await flushReact();
+
+    const input = container.querySelector('input[type="datetime-local"]') as HTMLInputElement;
+    expect(input).toBeTruthy();
+    const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")!.set!;
+    await act(async () => {
+      setter.call(input, "2099-01-05T10:00");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await flushReact();
+
+    const saveButton = findButton("Save date");
+    await act(async () => { saveButton?.dispatchEvent(new MouseEvent("click", { bubbles: true })); });
+    await flushReact();
+
+    expect(scheduleMock).toHaveBeenCalledWith("company-1", "pub-1", 5, expect.stringContaining("2099-01-05"));
+
+    await act(async () => root.unmount());
+  });
+
   it("shows the same validated and dated publications in the fil tab, regardless of section", async () => {
     listMock.mockResolvedValue([
       publication({ id: "pub-scheduled", status: "scheduled", scheduledAt: "2099-01-10T09:00:00.000Z", content: { text: "Scheduled post" } }),

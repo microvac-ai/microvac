@@ -11,10 +11,11 @@ import {
 import { z } from "zod";
 import { errorHandler } from "../middleware/error-handler.js";
 import { validateIssueMutationBody } from "../middleware/validate.js";
+import { readIssueRouteSources } from "./helpers/route-sources.js";
 
 const EXISTING_BRANCH_PATH = ["executionWorkspaceSettings", "workspaceStrategy", "existingBranch"];
 
-// Mirrors the route-level schema in routes/issues.ts.
+// Mirrors the route-level schema in routes/issues/issue-update.ts.
 const updateIssueRouteSchema = updateIssueSchema.extend({
   interrupt: z.boolean().optional(),
 });
@@ -182,7 +183,7 @@ describe("existingBranch issue create/update validation status", () => {
 describe("existingBranch issue mutation route registrations", () => {
   const routes = [
     {
-      source: readFileSync(new URL("../routes/issues.ts", import.meta.url), "utf8"),
+      source: readIssueRouteSources(),
       schemas: [
         "createIssueSchema",
         "createChildIssueSchema",
