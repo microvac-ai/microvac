@@ -174,6 +174,19 @@ describeDb("watch plan template proposal routes", () => {
     expect(templates).toHaveLength(0);
   });
 
+  it("accepts the issue's human identifier, not only its UUID (MON-1819)", async () => {
+    const { companyId, projectId, agentId, issueId } = await seedIssue();
+    const prefix = `P${companyId.replace(/-/g, "").slice(0, 6).toUpperCase()}`;
+    const identifier = `${prefix}-1`;
+    await db.update(issues).set({ issueNumber: 1, identifier }).where(eq(issues.id, issueId));
+
+    const res = await request(app(await agentActor(agentId, companyId)))
+      .post(`/api/issues/${identifier}/watch-plan-template-proposals`)
+      .send({ projectId, mode: "create", name: "PR microvac -> rc", checks, isDefault: true });
+    expect(res.status).toBe(201);
+    expect(res.body).toMatchObject({ kind: "request_confirmation", status: "pending", createdByAgentId: agentId });
+  });
+
   it("rejects an empty check list with 400 before filing a card", async () => {
     const { projectId, agentId, issueId, companyId } = await seedIssue();
     const res = await request(app(await agentActor(agentId, companyId)))

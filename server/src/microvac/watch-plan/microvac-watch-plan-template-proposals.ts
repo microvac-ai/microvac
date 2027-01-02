@@ -6,8 +6,8 @@
 import { Router, type Request } from "express";
 import type { Db } from "@paperclipai/db";
 import { issues } from "@paperclipai/db";
-import { eq } from "drizzle-orm";
-import { proposeWatchPlanTemplateRequestSchema } from "@paperclipai/shared";
+import { eq, or } from "drizzle-orm";
+import { isUuidLike, proposeWatchPlanTemplateRequestSchema } from "@paperclipai/shared";
 import { forbidden, notFound } from "../../errors.js";
 import { validate } from "../../middleware/validate.js";
 import { activeWatchPlanPlugin } from "./port.js";
@@ -19,8 +19,15 @@ import {
   proposeWatchPlanTemplate,
 } from "./template-proposals.js";
 
-async function loadIssue(db: Db, req: Request, issueId: string) {
-  const [issue] = await db.select({ id: issues.id, companyId: issues.companyId }).from(issues).where(eq(issues.id, issueId));
+// Same id-or-identifier lookup as routes/cases.ts's loadIssueByIdOrIdentifier:
+// the CLI and every other issue route accept a human identifier (e.g.
+// "MON-1819"), not just the UUID primary key.
+async function loadIssue(db: Db, req: Request, idOrIdentifier: string) {
+  const trimmed = idOrIdentifier.trim();
+  const identityWhere = isUuidLike(trimmed)
+    ? or(eq(issues.id, trimmed), eq(issues.identifier, trimmed.toUpperCase()))
+    : eq(issues.identifier, trimmed.toUpperCase());
+  const [issue] = await db.select({ id: issues.id, companyId: issues.companyId }).from(issues).where(identityWhere);
   if (!issue || !hasCompanyAccess(req, issue.companyId)) throw notFound("Issue not found");
   assertCompanyAccess(req, issue.companyId);
   return issue;
