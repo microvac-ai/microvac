@@ -136,7 +136,8 @@ describe("PublicationsLotReview", () => {
     const { root } = await render(items);
 
     expect(container.querySelectorAll('[data-testid="lot-review-card"]')).toHaveLength(2);
-    expect(cardFor("pub-1").querySelector("input")?.getAttribute("value")).toBe("https://cdn.example.com/a.png");
+    expect(cardFor("pub-1").querySelector("img")?.getAttribute("src")).toBe("https://cdn.example.com/a.png");
+    expect(cardFor("pub-2").querySelector("video")?.getAttribute("src")).toBe("https://cdn.example.com/b.mp4");
     expect(cardFor("pub-1").textContent).toContain("Image");
     expect(cardFor("pub-2").textContent).toContain("Video");
 
@@ -152,14 +153,14 @@ describe("PublicationsLotReview", () => {
     await act(async () => { correctButton?.dispatchEvent(new MouseEvent("click", { bubbles: true })); });
     await flushReact();
 
-    const sendButton = findButton("Send only these 1 decisions");
+    const sendButton = findButton("Send my verdict");
     expect(sendButton?.hasAttribute("disabled")).toBe(true);
 
     const textarea = card.querySelector(`#lot-comment-pub-1`) as HTMLTextAreaElement;
     await act(async () => setTextareaValue(textarea, "Fix the headline"));
     await flushReact();
 
-    expect(findButton("Send only these 1 decisions")?.hasAttribute("disabled")).toBe(false);
+    expect(findButton("Send my verdict")?.hasAttribute("disabled")).toBe(false);
 
     await act(async () => root.unmount());
   });
@@ -168,16 +169,15 @@ describe("PublicationsLotReview", () => {
     const items = [publication({ id: "pub-1" }), publication({ id: "pub-2" })];
     const { root } = await render(items);
 
-    expect(findButton("I've seen it all, it's all good")).toBeTruthy();
-    expect(findButton("Approve the other 2 and send")).toBeFalsy();
+    expect(findButton("All good, approve all 2")).toBeTruthy();
 
     const approveButton = Array.from(cardFor("pub-1").querySelectorAll("button")).find((b) => b.textContent === "Approve");
     await act(async () => { approveButton?.dispatchEvent(new MouseEvent("click", { bubbles: true })); });
     await flushReact();
 
-    expect(findButton("I've seen it all, it's all good")).toBeFalsy();
-    expect(findButton("Send only these 1 decisions")).toBeTruthy();
-    expect(findButton("Approve the other 1 and send")).toBeTruthy();
+    expect(findButton("All good, approve all 2")).toBeFalsy();
+    expect(findButton("Send only this verdict")).toBeTruthy();
+    expect(findButton("Approve the last one and send")).toBeTruthy();
 
     await act(async () => root.unmount());
   });
@@ -192,7 +192,7 @@ describe("PublicationsLotReview", () => {
     });
     const { root } = await render(items, { onSubmitDecisions });
 
-    const approveAll = findButton("I've seen it all, it's all good");
+    const approveAll = findButton("All good, approve all 2");
     await act(async () => { approveAll?.dispatchEvent(new MouseEvent("click", { bubbles: true })); });
     await flushReact();
 
@@ -216,7 +216,7 @@ describe("PublicationsLotReview", () => {
     await act(async () => setTextareaValue(textarea, "Off brand"));
     await flushReact();
 
-    const sendOnly = findButton("Send only these 1 decisions");
+    const sendOnly = findButton("Send only this verdict");
     await act(async () => { sendOnly?.dispatchEvent(new MouseEvent("click", { bubbles: true })); });
     await flushReact();
     await flushReact();
@@ -238,7 +238,7 @@ describe("PublicationsLotReview", () => {
     });
     const { root } = await render(items, { onSubmitDecisions });
 
-    const approveAll = findButton("I've seen it all, it's all good");
+    const approveAll = findButton("All good, approve all 2");
     await act(async () => { approveAll?.dispatchEvent(new MouseEvent("click", { bubbles: true })); });
     await flushReact();
     await flushReact();
@@ -286,21 +286,97 @@ describe("PublicationsLotReview", () => {
     await act(async () => root.unmount());
   });
 
-  it("edits content in place and saves it through onUpdateContent", async () => {
-    const items = [publication({ id: "pub-1", type: "linkedin_text", status: "text_review", content: { text: "Hello world", lotKey: "lot-1" } })];
+  async function click(element: Element | undefined | null) {
+    expect(element).toBeTruthy();
+    await act(async () => { element!.dispatchEvent(new MouseEvent("click", { bubbles: true })); });
+    await flushReact();
+  }
+
+  function cardButton(id: string, text: string): HTMLButtonElement | undefined {
+    return Array.from(cardFor(id).querySelectorAll("button")).find((button) => button.textContent === text);
+  }
+
+  const textPost = (overrides: Partial<Publication> = {}) =>
+    publication({ type: "linkedin_text", status: "text_review", content: { text: "Hello world", lotKey: "lot-1" }, ...overrides });
+
+  it("shows the text to read, and no form field before a verdict", async () => {
+    const { root } = await render([textPost()]);
+
+    expect(cardFor("pub-1").textContent).toContain("Hello world");
+    expect(cardFor("pub-1").querySelector("textarea, input")).toBeNull();
+
+    await act(async () => root.unmount());
+  });
+
+  it("retouches the judged stage only, then counts the item as approved without sending it", async () => {
+    const items = [textPost()];
     const onUpdateContent = vi.fn().mockResolvedValue(items[0]);
-    const { root } = await render(items, { onUpdateContent });
+    const { root, onSubmitDecisions } = await render(items, { onUpdateContent });
 
-    const textarea = cardFor("pub-1").querySelector("textarea") as HTMLTextAreaElement;
-    await act(async () => setTextareaValue(textarea, "Updated body"));
-    await flushReact();
+    await click(cardButton("pub-1", "Correct"));
+    await click(cardButton("pub-1", "Edit it myself"));
+    expect(findButton("Send my verdict")?.hasAttribute("disabled")).toBe(true);
+    await act(async () => setTextareaValue(cardFor("pub-1").querySelector("textarea")!, "Updated body"));
+    await click(cardButton("pub-1", "Keep my version"));
 
-    const saveButton = Array.from(cardFor("pub-1").querySelectorAll("button")).find((b) => b.textContent === "Save content");
-    expect(saveButton).toBeTruthy();
-    await act(async () => { saveButton?.dispatchEvent(new MouseEvent("click", { bubbles: true })); });
-    await flushReact();
+    expect(onUpdateContent).toHaveBeenCalledWith(items[0], { text: "Updated body" });
+    expect(cardButton("pub-1", "Approve")?.getAttribute("aria-pressed")).toBe("true");
+    expect(onSubmitDecisions).not.toHaveBeenCalled();
 
-    expect(onUpdateContent).toHaveBeenCalledWith(items[0], expect.objectContaining({ text: "Updated body" }));
+    await act(async () => root.unmount());
+  });
+
+  it("keeps the edited text on screen when the save fails", async () => {
+    const onUpdateContent = vi.fn().mockRejectedValue(new Error("Version conflict"));
+    const { root } = await render([textPost()], { onUpdateContent });
+
+    await click(cardButton("pub-1", "Correct"));
+    await click(cardButton("pub-1", "Edit it myself"));
+    await act(async () => setTextareaValue(cardFor("pub-1").querySelector("textarea")!, "Updated body"));
+    await click(cardButton("pub-1", "Keep my version"));
+
+    expect(cardFor("pub-1").textContent).toContain("Version conflict");
+    expect(cardFor("pub-1").querySelector("textarea")?.value).toBe("Updated body");
+    expect(cardButton("pub-1", "Approve")).toBeUndefined();
+
+    await act(async () => root.unmount());
+  });
+
+  it("orders the columns by their place in the lot and names a weekly lot by its week", async () => {
+    const content = (postId: string) => ({ text: postId, postId, lotKey: "L-2026-W50" });
+    const { root } = await render([
+      textPost({ id: "pub-10", content: content("P10") }),
+      textPost({ id: "pub-2", content: content("P02") }),
+    ]);
+
+    const ids = Array.from(container.querySelectorAll('[data-testid="lot-review-card"]')).map((card) => card.getAttribute("data-publication-id"));
+    expect(ids).toEqual(["pub-2", "pub-10"]);
+    expect(cardFor("pub-2").textContent).toContain("1 of 2");
+    expect(container.querySelector('[data-testid="lot-review-tab"]')?.textContent).toBe("Week 50 (2)");
+
+    await act(async () => root.unmount());
+  });
+
+  it("sums up the verdicts, names the column that lacks a comment, then confirms what was sent", async () => {
+    const items = [textPost({ id: "pub-1" }), textPost({ id: "pub-2" }), textPost({ id: "pub-3" })];
+    const onSubmitDecisions = vi.fn().mockResolvedValue({
+      results: [
+        { id: "pub-1", ok: true, publication: items[0] },
+        { id: "pub-2", ok: true, publication: items[1] },
+      ],
+    });
+    const { root } = await render(items, { onSubmitDecisions });
+    const status = () => container.querySelector('[data-testid="lot-review-status"]')?.textContent;
+
+    await click(cardButton("pub-1", "Approve"));
+    await click(cardButton("pub-2", "Correct"));
+    expect(status()).toBe("Write your comment on number 2 to send.");
+
+    await act(async () => setTextareaValue(cardFor("pub-2").querySelector("textarea")!, "Shorter"));
+    expect(status()).toBe("1 approved, 1 to correct, 1 without a verdict.");
+
+    await click(findButton("Send only these 2 verdicts"));
+    expect(container.querySelector('[data-testid="lot-review-sent"]')?.textContent).toBe("Sent: 1 approved, 1 to correct.");
 
     await act(async () => root.unmount());
   });

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Check, Pencil, X } from "lucide-react";
 import {
   currentReviewStage,
@@ -13,12 +13,13 @@ import { Textarea } from "@/components/ui/textarea";
 import {
   isVideoMediaUrl,
   publicationMediaUrl,
+  publicationStoryboard,
+  publicationText,
   type Publication,
   type PublicationVerdict,
 } from "@/api/publications";
 import {
   PublicationMediaPreview,
-  StageContentInputs,
   contentFromFields,
   fieldsFromContent,
   stageLabel,
@@ -46,14 +47,13 @@ function judgedStageLabel(item: Publication, stage: PublicationStageId): string 
   return stageLabel(stage);
 }
 
-/** What approving the judged stage does next (AC8: "rien ne laisse croire qu'approuver publie"). */
-function approvalEffectMessage(item: Publication, stage: PublicationStageId): string {
-  const stages = stagesForType(item.type);
-  const next = stages[stages.indexOf(stage) + 1];
-  return next
-    ? T("pages.Publications.lotApprovalMovesToStage", { stage: judgedStageLabel(item, next) })
-    : T("pages.Publications.lotApprovalMovesToPlanning");
-}
+/** The column takes the colour of its verdict; it stays blue while none is set. */
+const COLUMN_TINT: Record<LotVerdictChoice | "none", string> = {
+  none: "blue",
+  approve: "green",
+  rework: "amber",
+  reject: "red",
+};
 
 /** The most recent verdict against the stage under review, when it was a rework (AC9: previous comment + what changed). */
 function latestReworkVerdict(verdicts: PublicationVerdict[] | undefined, stage: PublicationStageId | null): PublicationVerdict | null {
@@ -85,9 +85,8 @@ function VerdictButton({
   return (
     <Button
       type="button"
-      size="sm"
       variant={active ? "secondary" : "ghost"}
-      className="item-verdict-action"
+      className={`item-verdict-action h-10 px-2 ${choice === "approve" ? "col-span-2" : ""}`}
       data-verdict={choice}
       data-item-id={itemId}
       aria-pressed={active}
@@ -101,21 +100,29 @@ function VerdictButton({
   );
 }
 
-function CardStageInfo({ item, stage }: { item: Publication; stage: PublicationStageId | null }) {
+function CardHeader({ item, stage, position, total }: {
+  item: Publication;
+  stage: PublicationStageId | null;
+  position: number;
+  total: number;
+}) {
+  const stages = stagesForType(item.type);
+  const next = stage ? stages[stages.indexOf(stage) + 1] : undefined;
   return (
-    <>
-      <div className="flex flex-wrap items-center gap-1.5">
-        <Badge variant="outline">{typeLabel(item.type)}</Badge>
-        {stage ? <Badge variant="outline" data-testid="lot-review-stage-badge">{judgedStageLabel(item, stage)}</Badge> : null}
+    <div className="space-y-1">
+      <div className="flex flex-wrap items-center justify-between gap-1.5">
+        <h2 className="text-sm font-semibold text-foreground">{T("pages.Publications.lotPosition", { position, total })}</h2>
+        {stage && stages.length > 1 ? (
+          <Badge variant="outline" data-testid="lot-review-stage-badge">{judgedStageLabel(item, stage)}</Badge>
+        ) : null}
       </div>
-      {stage ? (
+      <p className="text-xs text-muted-foreground">{typeLabel(item.type)}</p>
+      {next ? (
         <p className="text-xs text-muted-foreground" data-testid="lot-review-stage-hint">
-          {T("pages.Publications.lotStageJudged", { stage: judgedStageLabel(item, stage) })}
-          {" — "}
-          {approvalEffectMessage(item, stage)}
+          {T("pages.Publications.lotApprovalMovesToStage", { stage: judgedStageLabel(item, next) })}
         </p>
       ) : null}
-    </>
+    </div>
   );
 }
 
@@ -141,74 +148,95 @@ function CardPreviousComment({
   );
 }
 
+function CardContent({ item }: { item: Publication }) {
+  const text = publicationText(item.content);
+  const storyboard = publicationStoryboard(item.content);
+  const empty = text === "" && storyboard.length === 0 && publicationMediaUrl(item.content) === null;
+  return (
+    <div className="flex-1 space-y-3">
+      <PublicationMediaPreview content={item.content} />
+      {storyboard.length > 0 ? (
+        <ol className="list-decimal space-y-1.5 pl-5 text-sm text-foreground">
+          {storyboard.map((panel, index) => <li key={index}>{panel}</li>)}
+        </ol>
+      ) : null}
+      {text !== "" ? <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-foreground">{text}</p> : null}
+      {empty ? <p className="text-sm text-muted-foreground">{T("pages.Publications.noTextContent")}</p> : null}
+    </div>
+  );
+}
+
 function CardContentEditor({
   item,
+  stage,
   busy,
-  onSaveContent,
+  onSave,
+  onCancel,
 }: {
   item: Publication;
+  stage: PublicationStageId;
   busy: boolean;
-  onSaveContent: (content: Record<string, unknown>) => Promise<void>;
+  onSave: (base: Publication, content: Record<string, unknown>) => Promise<void>;
+  onCancel: () => void;
 }) {
-  const [fields, setFields] = useState<Record<string, string>>(() => fieldsFromContent(item.type, item.content));
-  const [savingEdit, setSavingEdit] = useState(false);
-  const [editError, setEditError] = useState<string | null>(null);
-
-  useEffect(() => {
-    setFields(fieldsFromContent(item.type, item.content));
-  }, [item.id, item.version, item.type, item.content]);
-
-  const dirty = JSON.stringify(fields) !== JSON.stringify(fieldsFromContent(item.type, item.content));
+  // The version the reader opened: an agent's later write must conflict, not be overwritten.
+  const [base] = useState(item);
+  const [value, setValue] = useState(() => fieldsFromContent(item.type, item.content)[stage] ?? "");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   async function handleSave() {
-    setSavingEdit(true);
-    setEditError(null);
+    setSaving(true);
+    setError(null);
     try {
-      await onSaveContent(contentFromFields(item.type, fields));
-    } catch (error) {
-      setEditError(error instanceof Error ? error.message : String(error));
-    } finally {
-      setSavingEdit(false);
+      // Only the judged stage: another field in the write would reopen its own approval.
+      await onSave(base, { [stage]: contentFromFields(base.type, { [stage]: value })[stage] });
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+      setSaving(false);
     }
   }
 
   return (
-    <div className="space-y-1.5">
-      <StageContentInputs
-        type={item.type}
-        values={fields}
-        onChange={(fieldStage, value) => setFields((previous) => ({ ...previous, [fieldStage]: value }))}
+    <div className="flex flex-1 flex-col gap-2">
+      <Textarea
+        aria-label={stageLabel(stage)}
+        className="flex-1 bg-background"
+        value={value}
+        onChange={(event) => setValue(event.target.value)}
+        rows={14}
       />
-      {dirty ? (
-        <div className="flex items-center gap-2">
-          <Button size="sm" variant="outline" disabled={busy || savingEdit} onClick={handleSave}>
-            {T("pages.Publications.saveContent")}
-          </Button>
-          {editError ? <span role="alert" className="text-xs text-destructive">{editError}</span> : null}
-        </div>
-      ) : null}
+      {error ? <p role="alert" className="text-xs text-destructive">{error}</p> : null}
+      <Button type="button" disabled={busy || saving || value.trim() === ""} onClick={handleSave}>
+        {T("pages.Publications.lotKeepMyVersion")}
+      </Button>
+      <Button type="button" variant="ghost" disabled={saving} onClick={onCancel}>{T("pages.Publications.cancel")}</Button>
     </div>
   );
 }
 
 function CardVerdictSection({
   itemId,
+  position,
   draft,
   busy,
+  onEdit,
   onSetDecision,
   onSetComment,
 }: {
   itemId: string;
+  position: number;
   draft: LotDraft;
   busy: boolean;
+  /** Absent when the judged stage is not text. */
+  onEdit?: () => void;
   onSetDecision: (decision: LotVerdictChoice | null) => void;
   onSetComment: (comment: string) => void;
 }) {
   const commentRequired = draft.decision === "rework" || draft.decision === "reject";
-  const commentMissing = commentRequired && draft.comment.trim() === "";
   return (
     <>
-      <div role="group" aria-label={T("pages.Publications.lotVerdictAriaLabel", { verdict: "" })} className="flex flex-wrap gap-1.5">
+      <div role="group" aria-label={T("pages.Publications.lotVerdictGroup", { value: position })} className="grid grid-cols-2 gap-1.5">
         <VerdictButton choice="approve" itemId={itemId} active={draft.decision === "approve"} disabled={busy}
           onClick={() => onSetDecision(draft.decision === "approve" ? null : "approve")} />
         <VerdictButton choice="rework" itemId={itemId} active={draft.decision === "rework"} disabled={busy}
@@ -230,10 +258,13 @@ function CardVerdictSection({
             aria-required={commentRequired}
             value={draft.comment}
             onChange={(event) => onSetComment(event.target.value)}
-            rows={2}
+            className="bg-background"
+            rows={3}
           />
-          {commentMissing ? <p role="alert" className="text-xs text-destructive">{T("pages.Publications.lotCommentRequired")}</p> : null}
         </div>
+      ) : null}
+      {draft.decision === "rework" && onEdit ? (
+        <Button type="button" variant="outline" disabled={busy} onClick={onEdit}>{T("pages.Publications.lotEditMyself")}</Button>
       ) : null}
     </>
   );
@@ -241,38 +272,60 @@ function CardVerdictSection({
 
 export function LotReviewCard({
   item,
+  position,
+  total,
   draft,
   verdicts,
   busy,
   failure,
+  editing,
+  onEditingChange,
   onSetDecision,
   onSetComment,
   onSaveContent,
 }: {
   item: Publication;
+  position: number;
+  total: number;
   draft: LotDraft;
   verdicts: PublicationVerdict[] | undefined;
   busy: boolean;
   failure: string | null;
+  editing: boolean;
+  onEditingChange: (editing: boolean) => void;
   onSetDecision: (decision: LotVerdictChoice | null) => void;
   onSetComment: (comment: string) => void;
-  onSaveContent: (content: Record<string, unknown>) => Promise<void>;
+  onSaveContent: (base: Publication, content: Record<string, unknown>) => Promise<void>;
 }) {
   const stage = currentReviewStage(item);
-  const lastRework = latestReworkVerdict(verdicts, stage);
+  const tint = COLUMN_TINT[draft.decision ?? "none"];
 
   return (
-    <div
-      className="flex w-[85vw] flex-shrink-0 snap-start flex-col gap-2.5 rounded-lg border border-border bg-card p-3 sm:w-80 xl:w-auto xl:min-w-0"
+    <article
+      className="flex min-w-0 snap-start flex-col gap-3 rounded-lg border p-3"
+      style={{ backgroundColor: `var(--decision-card-tint-${tint}-bg)`, borderColor: `var(--decision-card-tint-${tint}-border)` }}
       data-testid="lot-review-card"
       data-publication-id={item.id}
     >
-      <CardStageInfo item={item} stage={stage} />
-      <CardPreviousComment item={item} stage={stage} lastRework={lastRework} />
-      <PublicationMediaPreview content={item.content} />
-      <CardContentEditor item={item} busy={busy} onSaveContent={onSaveContent} />
-      <CardVerdictSection itemId={item.id} draft={draft} busy={busy} onSetDecision={onSetDecision} onSetComment={onSetComment} />
+      <CardHeader item={item} stage={stage} position={position} total={total} />
+      <CardPreviousComment item={item} stage={stage} lastRework={latestReworkVerdict(verdicts, stage)} />
+      {editing && stage ? (
+        <CardContentEditor item={item} stage={stage} busy={busy} onSave={onSaveContent} onCancel={() => onEditingChange(false)} />
+      ) : (
+        <>
+          <CardContent item={item} />
+          <CardVerdictSection
+            itemId={item.id}
+            position={position}
+            draft={draft}
+            busy={busy}
+            onEdit={stage === "media" ? undefined : () => onEditingChange(true)}
+            onSetDecision={onSetDecision}
+            onSetComment={onSetComment}
+          />
+        </>
+      )}
       {failure ? <p role="alert" className="text-xs text-destructive" data-testid="lot-review-item-failure">{failure}</p> : null}
-    </div>
+    </article>
   );
 }

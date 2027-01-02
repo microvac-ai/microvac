@@ -49,6 +49,33 @@ function saveDrafts(companyId: string, lotKey: string, drafts: Record<string, Lo
   }
 }
 
+/** The producer numbers the contents of a lot with `content.postId`; creation order settles the rest. */
+function compareInLot(a: Publication, b: Publication): number {
+  const place = (item: Publication) => (typeof item.content.postId === "string" ? item.content.postId : "");
+  return place(a).localeCompare(place(b), undefined, { numeric: true }) || a.createdAt.localeCompare(b.createdAt);
+}
+
+/** A key that ends with an ISO week ("L-2026-W50") reads as its week; any other key is shown as it is. */
+function lotLabel(key: string): string {
+  const week = /\d{4}-W(\d{2})$/.exec(key);
+  return week ? t("page.lotWeek", { value: Number(week[1]) }) : key;
+}
+
+/** "2 approved, 1 to correct", without the verdicts nobody gave. */
+function countVerdicts(decisions: readonly (PublicationVerdictDecision | null)[]): string {
+  const count = (decision: PublicationVerdictDecision | null) => decisions.filter((entry) => entry === decision).length;
+  const approved = count("approve");
+  const rework = count("rework");
+  const rejected = count("reject");
+  const pending = count(null);
+  return [
+    approved === 1 ? t("page.lotCountApprovedOne") : approved ? t("page.lotCountApproved", { value: approved }) : "",
+    rework ? t("page.lotCountRework", { value: rework }) : "",
+    rejected === 1 ? t("page.lotCountRejectedOne") : rejected ? t("page.lotCountRejected", { value: rejected }) : "",
+    pending ? t("page.lotCountPending", { value: pending }) : "",
+  ].filter(Boolean).join(", ");
+}
+
 /** Groups publications that are still under review by their `content.lotKey` (ADR 0042). */
 function groupIntoLots(publications: Publication[]): LotGroup[] {
   const map = new Map<string, Publication[]>();
@@ -60,7 +87,7 @@ function groupIntoLots(publications: Publication[]): LotGroup[] {
     items.push(item);
     map.set(key, items);
   }
-  return [...map.entries()].map(([key, items]) => ({ key, items })).sort((a, b) => a.key.localeCompare(b.key));
+  return [...map.entries()].map(([key, items]) => ({ key, items: items.sort(compareInLot) })).sort((a, b) => a.key.localeCompare(b.key));
 }
 
 /** Keeps the selected lot pointed at a lot that still exists, defaulting to the first one. */
@@ -108,6 +135,7 @@ function useLotReview(
   const [failedById, setFailedById] = useState<Record<string, string>>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [sentSummary, setSentSummary] = useState<string | null>(null);
 
   useEffect(() => {
     if (!selectedLotKey) { setDrafts({}); return; }
@@ -131,7 +159,7 @@ function useLotReview(
 
   const decidedItems = items.filter((item) => draftFor(item.id).decision !== null);
   const undecidedItems = items.filter((item) => draftFor(item.id).decision === null);
-  const hasMissingRequiredComment = decidedItems.some((item) => {
+  const missingCommentIndex = items.findIndex((item) => {
     const draft = draftFor(item.id);
     return (draft.decision === "rework" || draft.decision === "reject") && draft.comment.trim() === "";
   });
@@ -139,6 +167,7 @@ function useLotReview(
   async function submit(mode: SubmitMode) {
     if (submitting) return;
     setSubmitError(null);
+    setSentSummary(null);
     const decisions = buildBulkDecisions(mode, items, decidedItems, undecidedItems, draftFor);
     if (decisions.length === 0) return;
     setSubmitting(true);
@@ -152,6 +181,9 @@ function useLotReview(
         return next;
       });
       setFailedById(nextFailed);
+      const accepted = new Set(results.filter((result) => result.ok).map((result) => result.id));
+      const sent = decisions.filter((decision) => accepted.has(decision.id)).map((decision) => decision.decision);
+      if (sent.length > 0) setSentSummary(countVerdicts(sent));
       const failedCount = Object.keys(nextFailed).length;
       if (failedCount > 0) setSubmitError(t("page.lotPartialFailure", { value: failedCount }));
     } catch (error) {
@@ -161,16 +193,18 @@ function useLotReview(
     }
   }
 
-  return { draftFor, setDecision, setComment, decidedItems, undecidedItems, hasMissingRequiredComment, submit, submitting, submitError, failedById };
+  return { draftFor, setDecision, setComment, decidedItems, undecidedItems, missingCommentIndex, submit, submitting, submitError, sentSummary, failedById };
 }
 
 function LotPicker({
   lots,
   selectedLotKey,
+  disabled,
   onSelect,
 }: {
   lots: LotGroup[];
   selectedLotKey: string | null;
+  disabled: boolean;
   onSelect: (key: string) => void;
 }) {
   return (
@@ -180,67 +214,87 @@ function LotPicker({
           key={lot.key}
           type="button"
           size="sm"
+          className="border border-border aria-pressed:border-foreground"
           variant={lot.key === selectedLotKey ? "secondary" : "outline"}
           aria-pressed={lot.key === selectedLotKey}
+          disabled={disabled}
+          title={lot.key}
           onClick={() => onSelect(lot.key)}
           data-testid="lot-review-tab"
         >
-          {t("page.lotPillLabel", { lotKey: lot.key, count: lot.items.length })}
+          {t("page.lotPillLabel", { lotKey: lotLabel(lot.key), count: lot.items.length })}
         </Button>
       ))}
     </div>
   );
 }
 
-function LotActionsFooter({
-  items,
-  decidedItems,
-  undecidedItems,
-  hasAnyDecision,
-  hasMissingRequiredComment,
-  submitting,
-  busy,
-  onSubmit,
-  draftFor,
-}: {
-  items: Publication[];
-  decidedItems: Publication[];
-  undecidedItems: Publication[];
-  hasAnyDecision: boolean;
-  hasMissingRequiredComment: boolean;
-  submitting: boolean;
-  busy: boolean;
+function LotSendButtons({ decided, undecided, disabled, onSubmit }: {
+  decided: number;
+  undecided: number;
+  disabled: boolean;
   onSubmit: (mode: SubmitMode) => void;
-  draftFor: (id: string) => LotDraft;
 }) {
+  if (decided === 0) {
+    return (
+      <Button disabled={disabled} onClick={() => onSubmit("approveAll")}>
+        {undecided === 1 ? t("page.lotApproveAllOne") : t("page.lotApproveAll", { value: undecided })}
+      </Button>
+    );
+  }
+  if (undecided === 0) {
+    return (
+      <Button disabled={disabled} onClick={() => onSubmit("onlyDecided")}>
+        {decided === 1 ? t("page.lotSendMineOne") : t("page.lotSendMine", { value: decided })}
+      </Button>
+    );
+  }
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2">
-      <p className="text-xs text-muted-foreground">
-        {t("page.lotSummary", {
-          approved: items.filter((item) => draftFor(item.id).decision === "approve").length,
-          rework: items.filter((item) => draftFor(item.id).decision === "rework").length,
-          rejected: items.filter((item) => draftFor(item.id).decision === "reject").length,
-          pending: undecidedItems.length,
-        })}
-      </p>
+    <>
+      <Button variant="outline" disabled={disabled} onClick={() => onSubmit("onlyDecided")}>
+        {decided === 1 ? t("page.lotSendOnlyDecidedOne") : t("page.lotSendOnlyDecided", { value: decided })}
+      </Button>
+      <Button disabled={disabled} onClick={() => onSubmit("approveRestAndSend")}>
+        {undecided === 1 ? t("page.lotApproveRestAndSendOne") : t("page.lotApproveRestAndSend", { value: undecided })}
+      </Button>
+    </>
+  );
+}
+
+/** Stays in view under the columns: what is decided, what blocks the send, and the send itself. */
+function LotSendBar({ review, editing, busy }: { review: ReturnType<typeof useLotReview>; editing: boolean; busy: boolean }) {
+  const { decidedItems, undecidedItems, missingCommentIndex, draftFor } = review;
+  const decisions = [...decidedItems, ...undecidedItems].map((item) => draftFor(item.id).decision);
+  const status = editing
+    ? t("page.lotKeepVersionFirst")
+    : missingCommentIndex >= 0
+      ? t("page.lotCommentMissingOn", { value: missingCommentIndex + 1 })
+      : decidedItems.length === 0
+        ? t("page.lotNoVerdictYet")
+        : `${countVerdicts(decisions)}.`;
+  return (
+    // `md:-bottom-6` cancels the bottom padding of the page, and `after:` fills the
+    // gap above the mobile nav: the columns must not show through under the bar.
+    <div className="mobile-nav-composer sticky bottom-(--tc-composer-bottom) z-20 flex flex-wrap items-center justify-between gap-3 border-t border-border bg-background py-3 after:absolute after:inset-x-0 after:top-full after:h-2 after:bg-background md:-bottom-6 md:after:hidden">
+      <p role="status" className="text-sm text-muted-foreground" data-testid="lot-review-status">{status}</p>
       <div className="flex flex-wrap gap-2">
-        {!hasAnyDecision ? (
-          <Button size="sm" disabled={submitting || busy} onClick={() => onSubmit("approveAll")}>
-            {t("page.lotApproveAllButton")}
-          </Button>
-        ) : (
-          <>
-            <Button size="sm" variant="outline" disabled={submitting || busy || hasMissingRequiredComment}
-              onClick={() => onSubmit("onlyDecided")}>
-              {t("page.lotSendOnlyDecided", { value: decidedItems.length })}
-            </Button>
-            <Button size="sm" disabled={submitting || busy || hasMissingRequiredComment}
-              onClick={() => onSubmit("approveRestAndSend")}>
-              {t("page.lotApproveRestAndSend", { value: undecidedItems.length })}
-            </Button>
-          </>
-        )}
+        <LotSendButtons
+          decided={decidedItems.length}
+          undecided={undecidedItems.length}
+          disabled={busy || review.submitting || editing || missingCommentIndex >= 0}
+          onSubmit={review.submit}
+        />
       </div>
+    </div>
+  );
+}
+
+function LotSentNotice({ summary }: { summary: string | null }) {
+  return (
+    <div role="status">
+      {summary ? (
+        <p className="text-sm font-medium text-foreground" data-testid="lot-review-sent">{t("page.lotSent", { value: summary })}</p>
+      ) : null}
     </div>
   );
 }
@@ -277,11 +331,21 @@ export function PublicationsLotReview({
   }, [items, verdictQueries]);
 
   const review = useLotReview(companyId, selectedLotKey, items, onSubmitDecisions);
-  const hasAnyDecision = review.decidedItems.length > 0;
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const editing = items.some((item) => item.id === editingId);
+  const hasContentWithoutLot = publications.some((item) => publicationLotKey(item.content) === null);
+
+  async function keepMyVersion(base: Publication, content: Record<string, unknown>) {
+    await onUpdateContent(base, content);
+    review.setDecision(base.id, "approve");
+    review.setComment(base.id, "");
+    setEditingId(null);
+  }
 
   if (lots.length === 0) {
     return (
       <div className="space-y-2">
+        <LotSentNotice summary={review.sentSummary} />
         <EmptyState message={t("page.lotNoneToReview")} />
         <p className="text-xs text-muted-foreground" data-testid="lot-review-no-lot-hint">{t("page.lotNoLotHint")}</p>
       </div>
@@ -289,39 +353,36 @@ export function PublicationsLotReview({
   }
 
   return (
-    <div className="flex flex-col gap-3">
-      <p className="text-xs text-muted-foreground" data-testid="lot-review-no-lot-hint">{t("page.lotNoLotHint")}</p>
-      <LotPicker lots={lots} selectedLotKey={selectedLotKey} onSelect={setSelectedLotKey} />
-
+    <div className="flex flex-col gap-4">
+      <p className="text-sm text-muted-foreground">{t("page.lotIntro")}</p>
+      <LotPicker lots={lots} selectedLotKey={selectedLotKey} disabled={editing || review.submitting} onSelect={setSelectedLotKey} />
+      <LotSentNotice summary={review.sentSummary} />
       {review.submitError ? <p role="alert" className="text-sm text-destructive">{review.submitError}</p> : null}
 
-      <div className="flex gap-3 overflow-x-auto pb-2 snap-x snap-mandatory xl:grid xl:grid-cols-5 xl:overflow-visible xl:snap-none">
-        {items.map((item) => (
+      <div className="publication-lot-columns">
+        {items.map((item, index) => (
           <LotReviewCard
             key={item.id}
             item={item}
+            position={index + 1}
+            total={items.length}
             draft={review.draftFor(item.id)}
             verdicts={verdictsByItemId.get(item.id)}
-            busy={busy || review.submitting}
+            busy={busy || review.submitting || (editing && item.id !== editingId)}
             failure={review.failedById[item.id] ?? null}
+            editing={item.id === editingId}
+            onEditingChange={(next) => setEditingId(next ? item.id : null)}
             onSetDecision={(decision) => review.setDecision(item.id, decision)}
             onSetComment={(comment) => review.setComment(item.id, comment)}
-            onSaveContent={(content) => onUpdateContent(item, content).then(() => undefined)}
+            onSaveContent={keepMyVersion}
           />
         ))}
       </div>
 
-      <LotActionsFooter
-        items={items}
-        decidedItems={review.decidedItems}
-        undecidedItems={review.undecidedItems}
-        hasAnyDecision={hasAnyDecision}
-        hasMissingRequiredComment={review.hasMissingRequiredComment}
-        submitting={review.submitting}
-        busy={busy}
-        onSubmit={review.submit}
-        draftFor={review.draftFor}
-      />
+      {hasContentWithoutLot ? (
+        <p className="text-xs text-muted-foreground" data-testid="lot-review-no-lot-hint">{t("page.lotNoLotHint")}</p>
+      ) : null}
+      <LotSendBar review={review} editing={editing} busy={busy} />
     </div>
   );
 }

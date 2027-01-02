@@ -495,13 +495,13 @@ export function Publications() {
   // single-item selection state this page otherwise uses.
   async function submitLotDecisions(decisions: BulkPublicationDecision[]) {
     const response = await publicationsApi.bulkDecide(selectedCompanyId!, decisions);
-    invalidateList();
+    await invalidateList();
     return response;
   }
 
   async function updateLotItemContent(item: Publication, content: Record<string, unknown>) {
     const updated = await publicationsApi.updateContent(selectedCompanyId!, item.id, item.version, content);
-    invalidateList();
+    await invalidateList();
     return updated;
   }
 

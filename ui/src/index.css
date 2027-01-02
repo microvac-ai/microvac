@@ -25,6 +25,25 @@
   text-underline-offset: 3px;
 }
 
+/* Publications: one lot, its contents side by side. One column at a time on a phone. */
+.publication-lot-columns {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 86%;
+  align-items: start;
+  gap: calc(var(--spacing) * 3);
+  overflow-x: auto;
+  padding-bottom: calc(var(--spacing) * 3);
+  scroll-snap-type: x mandatory;
+}
+@media (width >= 48rem) {
+  .publication-lot-columns {
+    grid-auto-columns: minmax(calc(var(--spacing) * 50), calc(var(--spacing) * 112));
+    align-items: stretch;
+    scroll-snap-type: x proximity;
+  }
+}
+
 /* offline-recovery:start */
 .paperclip-offline {
   --offline-background: #171716;
