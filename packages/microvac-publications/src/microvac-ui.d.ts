@@ -20,22 +20,72 @@ export declare const icons: {
   readonly X: AnyComponent;
 };
 
-/** A publication row as the board API returns it (mirrors `ui/src/api/publications.ts`). */
+/** A publication row as the board API returns it (mirrors `src/publications-api.ts`). */
 export interface Publication {
   id: string;
+  companyId: string;
+  type: string;
   status: string;
+  stageApprovals: Record<string, unknown>;
+  content: Record<string, unknown>;
+  scheduledAt: string | null;
+  proposedAt: string | null;
   requestedScheduledAt: string | null;
+  outcomeLink: string | null;
+  version: number;
+  createdByAgentId: string | null;
+  createdByUserId: string | null;
+  createdByRunId: string | null;
+  createdAt: string;
+  updatedAt: string;
 }
 
-export declare const api: { get<T>(path: string): Promise<T> };
-export declare const queryKeys: { publications: { list(companyId: string): readonly unknown[] } };
+export declare const api: {
+  get<T>(path: string): Promise<T>;
+  post<T>(path: string, body: unknown): Promise<T>;
+  patch<T>(path: string, body: unknown): Promise<T>;
+};
+export declare const queryKeys: {
+  publications: {
+    list(companyId: string): readonly unknown[];
+    detail(id: string): readonly unknown[];
+    verdicts(id: string): readonly unknown[];
+  };
+};
+export interface ReactQueryResult<T> {
+  data?: T;
+  error: unknown;
+  status: "pending" | "error" | "success";
+  fetchStatus: "fetching" | "paused" | "idle";
+  failureReason?: unknown;
+  isPending: boolean;
+  refetch: () => unknown;
+}
 export declare function useQuery<T>(options: {
   queryKey: readonly unknown[];
   queryFn: () => Promise<T>;
   enabled?: boolean;
   refetchInterval?: number;
   refetchOnWindowFocus?: boolean;
-}): { data?: T; error: unknown; isPending: boolean };
+}): ReactQueryResult<T>;
+export declare function useMutation<TData, TVariables>(options: {
+  mutationFn: (variables: TVariables) => Promise<TData>;
+  onSuccess?: (data: TData, variables: TVariables) => void;
+  onError?: (error: unknown, variables: TVariables) => void;
+}): { mutate: (variables: TVariables) => void; isPending: boolean };
+export declare function useQueryClient(): {
+  invalidateQueries: (options: { queryKey: readonly unknown[] }) => Promise<void>;
+};
+/** Runs one query per item, e.g. per-item verdict fetches in a lot review grid (1.16, MON-2241). */
+export declare function useQueries<T>(options: {
+  queries: readonly { queryKey: readonly unknown[]; queryFn: () => Promise<T>; enabled?: boolean }[];
+}): ReactQueryResult<T>[];
+
+/** The selected company, or `null` outside the company tree (1.10). */
+export declare function useSelectedCompany(): { companyId: string | null; company: { issuePrefix: string } | null };
+
+/** Sets the board's top bar trail for a plugin page (1.12). */
+export declare function useBreadcrumbs(crumbs: readonly { label: string; href?: string }[]): void;
 
 export type PluginMessages = { [key: string]: string | PluginMessages };
 export type PluginTranslate = (key: string, values?: Record<string, unknown>) => string;
