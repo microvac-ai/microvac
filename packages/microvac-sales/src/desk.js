@@ -56,7 +56,6 @@ export const DEFAULT_PRODUCTS = Object.freeze([
  *   card(companyId: string, interactionId: string): Promise<CardState | null>,
  *   issueExists(companyId: string, issueId: string): Promise<boolean>,
  *   comment(companyId: string, issueId: string, body: string, reason: string): Promise<void>,
- *   notify(companyId: string, title: string, body: string, topic: string): Promise<void>,
  *   runsSince(companyId: string, agentId: string, since: Date): Promise<number>,
  *   readAsset(companyId: string, assetId: string): Promise<{ bytes: Uint8Array, contentType: string } | null>,
  *   newId(): string,
@@ -171,7 +170,6 @@ export class SalesDesk {
     });
     const body = [`**Sales quotas: alert for ${state.usage.month}**`, "", ...lines].join("\n");
     for (const issueId of issues) await this.port.comment(companyId, issueId, body, "quota_alert");
-    await this.port.notify(companyId, `Sales quotas: alert for ${state.usage.month}`, lines.map((line) => line.slice(2)).join("\n"), "quota");
     await this.mutate(companyId, (next) => ({
       ...next,
       usage: { ...rollUsage(next.usage, this.port.now()), alerts: [...new Set([...rollUsage(next.usage, this.port.now()).alerts, ...due])] },

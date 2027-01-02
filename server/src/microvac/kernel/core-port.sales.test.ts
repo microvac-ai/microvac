@@ -65,7 +65,6 @@ function fakePort(store: PluginStateStore): CorePort {
     issueExists: async (companyId, issueId) => companyId === "c1" && issueId === ISSUE,
     goalExists: async () => false,
     comment: async () => undefined,
-    notify: async () => undefined,
     runsSince: async () => 0,
     readAsset: async () => null,
     newId: () => `id-${++ids}`,
