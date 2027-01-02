@@ -16945,6 +16945,8 @@
       "nothingPublishedYet": "Nothing published yet.",
       "nothingScheduled": "Nothing scheduled.",
       "planning": "Planning",
+      "postponeDate": "Postpone",
+      "advanceDate": "Advance",
       "proposedDateValue": "Proposed: {{value}}",
       "sectionAwaitingDate": "Awaiting a date",
       "sectionDueOrLate": "Due today or late",
