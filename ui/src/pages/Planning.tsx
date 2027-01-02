@@ -195,6 +195,7 @@ function usePlanningPage() {
     bulkConfirmMutation,
     cancellationMutation,
     advanceDecisionMutation,
+    invalidateList,
   };
 }
 
@@ -216,6 +217,7 @@ export function Planning() {
     bulkConfirmMutation,
     cancellationMutation,
     advanceDecisionMutation,
+    invalidateList,
   } = usePlanningPage();
   const { awaitingDate, advanceRequests, scheduled, dueOrLate, published, cancelled } = sections;
 
