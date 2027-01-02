@@ -1,3 +1,15 @@
+# [0.2.0-rc.163](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.162...microvac-v0.2.0-rc.163) (2027-01-02)
+
+
+### Bug Fixes
+
+* **ui:** generate the styles that only a plugin uses, and translate "just now" ([a2d6363](https://github.com/microvac-ai/microvac/commit/a2d6363edf170905c16bf05148108c2abbc6f488))
+
+
+### Features
+
+* **home:** show the state and the progress of each subject ([aaf570d](https://github.com/microvac-ai/microvac/commit/aaf570d1e84f0bcffdd86be54be77b24878cdde8))
+
 # [0.2.0-rc.162](https://github.com/microvac-ai/microvac/compare/microvac-v0.2.0-rc.161...microvac-v0.2.0-rc.162) (2027-01-02)
 
 
