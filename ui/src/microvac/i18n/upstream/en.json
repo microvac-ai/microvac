@@ -13395,6 +13395,7 @@
       "diffdayDAgo": "{{diffDay}}d ago",
       "diffhrHAgo": "{{diffHr}}h ago",
       "diffminMAgo": "{{diffMin}}m ago",
+      "justNow": "just now",
       "gatewayOverhead": "Gateway overhead",
       "inferenceCharge": "Inference charge",
       "jetbrainsAi": "JetBrains AI",

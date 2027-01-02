@@ -13395,6 +13395,7 @@
       "diffdayDAgo": "il y a {{diffDay}} j",
       "diffhrHAgo": "il y a {{diffHr}} h",
       "diffminMAgo": "il y a {{diffMin}} min",
+      "justNow": "à l'instant",
       "gatewayOverhead": "Surcoût de passerelle",
       "inferenceCharge": "Frais d'inférence",
       "jetbrainsAi": "JetBrains AI",
