@@ -1,0 +1,73 @@
+{
+  "version": 1,
+  "title": "Budget rules",
+  "behaviours": [
+    {
+      "id": "stop-and-warning",
+      "title": "Hard stop and warning of a budget policy",
+      "modules": ["server/src/modules/budgets/domain/policy.ts"],
+      "functions": ["hardStopReached", "softIncidentDue"],
+      "axes": [
+        {"name": "hard stop", "values": [{"label": "on", "value": true}, {"label": "off", "value": false}]},
+        {
+          "name": "usage without a price",
+          "values": [{"label": "allowed", "value": "allow"}, {"label": "blocked", "value": "block"}]
+        },
+        {"name": "costs without a price", "values": [{"label": "none", "value": 0}, {"label": "one", "value": 1}]},
+        {"name": "warnings", "values": [{"label": "on", "value": true}, {"label": "off", "value": false}]},
+        {
+          "name": "spend",
+          "values": [
+            {"label": "0 %", "value": "0"},
+            {"label": "5 %", "value": "50"},
+            {"label": "10 %", "value": "100"},
+            {"label": "15 %", "value": "150"},
+            {"label": "20 %", "value": "200"},
+            {"label": "25 %", "value": "250"},
+            {"label": "30 %", "value": "300"},
+            {"label": "35 %", "value": "350"},
+            {"label": "40 %", "value": "400"},
+            {"label": "45 %", "value": "450"},
+            {"label": "50 %", "value": "500"},
+            {"label": "55 %", "value": "550"},
+            {"label": "60 %", "value": "600"},
+            {"label": "65 %", "value": "650"},
+            {"label": "70 %", "value": "700"},
+            {"label": "75 %", "value": "750"},
+            {"label": "80 %", "value": "800"},
+            {"label": "85 %", "value": "850"},
+            {"label": "90 %", "value": "900"},
+            {"label": "95 %", "value": "950"},
+            {"label": "100 %", "value": "1000"},
+            {"label": "105 %", "value": "1050"},
+            {"label": "110 %", "value": "1100"},
+            {"label": "115 %", "value": "1150"},
+            {"label": "120 %", "value": "1200"}
+          ]
+        }
+      ],
+      "args": [
+        {
+          "metric": "billed_cents",
+          "isActive": true,
+          "amount": 1000,
+          "warnPercent": 80,
+          "hardStopEnabled": {"$axis": "hard stop"},
+          "notifyEnabled": {"$axis": "warnings"},
+          "unpricedUsagePolicy": {"$axis": "usage without a price"}
+        },
+        {"totalExact": {"$axis": "spend"}, "unpricedEventCount": {"$axis": "costs without a price"}, "unknownBrowserRunCount": 0}
+      ],
+      "draw": {
+        "as": "symbols",
+        "along": "spend",
+        "legend": [
+          {"symbol": ".", "meaning": "nothing", "shows": {"hardStopReached": false, "softIncidentDue": false}},
+          {"symbol": "W", "meaning": "warning", "shows": {"hardStopReached": false, "softIncidentDue": true}},
+          {"symbol": "S", "meaning": "stop", "shows": {"hardStopReached": true, "softIncidentDue": false}},
+          {"symbol": "B", "meaning": "stop and warning", "shows": {"hardStopReached": true, "softIncidentDue": true}}
+        ]
+      }
+    }
+  ]
+}
