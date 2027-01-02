@@ -1,6 +1,6 @@
 {
-  "inputSha256": "846782d8c754f6b02f27a263f0536807fa149d249676a3bf0a6c96ca0bb882df",
-  "outputSha256": "846782d8c754f6b02f27a263f0536807fa149d249676a3bf0a6c96ca0bb882df",
+  "inputSha256": "815e9fcaefaf3783f5566b896f6b62867ec12593f7cb5a6a072f0ba7dc9fb09e",
+  "outputSha256": "815e9fcaefaf3783f5566b896f6b62867ec12593f7cb5a6a072f0ba7dc9fb09e",
   "patchSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-  "basis": "PR #537 (subjects in the home plugin, ADR 0048): the only lockfile change is the zod dependency of the packages/microvac-home-overview importer. It resolves to zod 4.6.7, which the lockfile already contained; no package is added or updated. This repository does not run the upstream lockfile-refresh workflow, so the change is reviewed in the pull request. No correction patch is needed: input equals output."
+  "basis": "MON-2244: lockfile change from commit 6aaa05e66d adds '@paperclipai/shared' (workspace:* link) and devDependency '@tanstack/react-query' (^5.90.21 -> 5.102.8) for packages/microvac-publications. Reviewed manually: 6 lines added, no other package touched. No correction patch is needed; input equals output."
 }
