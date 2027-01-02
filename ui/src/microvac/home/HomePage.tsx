@@ -1,16 +1,16 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, CircleDot } from "lucide-react";
+import { CircleDot } from "lucide-react";
 import type { HomeDashboardResult, HomeDashboardSince } from "@paperclipai/shared";
 import { HOME_DASHBOARD_SINCE_VALUES } from "@paperclipai/shared";
 import { Button } from "@/components/ui/button";
-import { MetricCard } from "@/components/MetricCard";
 import { EmptyState } from "@/components/EmptyState";
 import { useCompany } from "@/context/CompanyContext";
 import { useTranslation } from "@/i18n";
 import { useResourceMemberships, starredResourceIds } from "@/hooks/useResourceMemberships";
 import { homeDashboardApi, homeDashboardQueryKeys } from "./api";
 import { loadHomeDisplayPrefs, loadHomeSince, saveHomeDisplayPrefs, saveHomeSince } from "./preferences";
+import { HomeCounters } from "./HomeCounters";
 import { HomeDashboardTable } from "./HomeDashboardTable";
 import { HomeQuotaAlert } from "./HomeQuotaAlert";
 import { HomeDisplayFilterButton } from "./HomeDisplayFilterButton";
@@ -111,23 +111,7 @@ export function HomePage({ SubjectsView }: { SubjectsView?: HomeSubjectsView }) 
 
       <HomeQuotaAlert alert={data?.quotaAlert} />
 
-      {/* The view by subject has its own counters; here, the count of decisions has approvals only. */}
-      {bySubject ? null : (
-        <div className="grid grid-cols-2 gap-3 sm:max-w-md">
-          <MetricCard
-            icon={CircleDot}
-            value={data ? data.counts.pendingDecisions : "—"}
-            label={t("microvac.home.counters.decisions")}
-            to="/decisions"
-          />
-          <MetricCard
-            icon={AlertTriangle}
-            value={data ? data.counts.blockedTasks : "—"}
-            label={t("microvac.home.counters.blocked")}
-            to="/blocked"
-          />
-        </div>
-      )}
+      {bySubject ? null : <HomeCounters counts={data?.counts} />}
 
       <section className="flex flex-col gap-2" aria-labelledby="home-progress-heading">
         <div className="flex items-center gap-2">
