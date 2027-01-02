@@ -1,0 +1,33 @@
+SET
+SET
+ plugin_controls_this_guc_freely 
+---------------------------------
+ forged-ceo
+(1 row)
+
+RESET
+RESET
+TRUNCATE TABLE
+BEGIN
+SET
+SET
+psql:/tmp/s3.sql:32: NOTICE:  scenario3a PASSED: plugin EXECUTE on admit() denied: permission denied for function admit
+DO
+DO
+psql:/tmp/s3.sql:42: NOTICE:  scenario3b PASSED: plugin direct INSERT on admission denied: permission denied for table admission
+psql:/tmp/s3.sql:51: NOTICE:  scenario3c PASSED: plugin direct SELECT on admission denied: permission denied for table admission
+DO
+DO
+psql:/tmp/s3.sql:68: NOTICE:  scenario3d PASSED: forged GUC alone was ignored, mutation refused: mon2237: no authenticated admission for this transaction, refusing status change
+RESET
+ROLLBACK
+ audit_rows_from_forged_guc_attempt 
+------------------------------------
+                                  0
+(1 row)
+
+  status   | version 
+-----------+---------
+ in_review |       2
+(1 row)
+

@@ -1,0 +1,27 @@
+=== 1a_first_reserve ===
+cmd-same-commit|t|pending
+
+=== 1b_concurrent_same_key_blocked ===
+observed
+
+=== 1c_after_commit_resume ===
+cmd-same-commit|t|succeeded
+
+=== 1d_single_row_no_double_effect ===
+rows=1 status=succeeded|2
+
+=== 2_key_conflict_different_params ===
+cmd-same-commit|f|succeeded
+
+=== 3_different_key_independent ===
+cmd-different-key|t|pending
+
+=== 4a_first_reserve ===
+cmd-same-rollback|t|pending
+
+=== 4b_after_rollback_resume ===
+cmd-same-rollback|t|pending
+
+=== 4c_single_effect_after_rollback_retry ===
+rows=1
+
